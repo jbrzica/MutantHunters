@@ -8,6 +8,7 @@
 	  Q  use Medkit                  N  lab / scientists panel
 	  R  use Regen Serum             L  open/close your lab door
 	  B  shop panel (buying still requires standing at the shop counter)
+	  P  gear panel: backpacks, enchantments, tier progress
 
 	ContextActionService ignores key presses while the player is typing in chat.
 ]]
@@ -64,6 +65,13 @@ local BINDINGS: { { Name: string, Key: Enum.KeyCode, Run: () -> () } } = {
 		Key = Enum.KeyCode.B,
 		Run = function()
 			ClientState.PanelRequested:Fire("Shop")
+		end,
+	},
+	{
+		Name = "MH_Gear",
+		Key = Enum.KeyCode.P,
+		Run = function()
+			ClientState.PanelRequested:Fire("Gear")
 		end,
 	},
 	{

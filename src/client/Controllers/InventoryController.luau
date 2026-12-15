@@ -2,10 +2,12 @@
 --[[
 	InventoryController
 	===================
-	The three big panels:
+	The four big panels:
 	  * Mutants     - your collection: place in lab / store / sell
 	  * Scientists  - research queue, scientist upgrades, hiring (the "Lab" button)
 	  * Shop        - armor, weapon upgrades, consumables, loot overview
+	  * Gear        - level/tier progress, backpacks (buy / equip), enchantments (apply / move /
+	                  remove) and the active bonuses (v0.2)
 
 	Panels open from HUD buttons / keybinds (ClientState.PanelRequested) or from ProximityPrompts
 	that have the attribute OpensPanel (shop counter, scientist counter in the hub).
@@ -36,7 +38,12 @@ local C = UIKit.Colors
 
 local InventoryController = {}
 
-local TITLES = { Mutants = "Mutant Collection", Scientists = "Lab: Research & Scientists", Shop = "Shop" }
+local TITLES = {
+	Mutants = "Mutant Collection",
+	Scientists = "Lab: Research & Scientists",
+	Shop = "Shop",
+	Gear = "Gear: Backpacks & Enchantments",
+}
 
 local panel: Frame
 local titleLabel: TextLabel
@@ -371,7 +378,170 @@ local function drawShop(s: any)
 	end
 end
 
-local DRAWERS: { [string]: (any) -> () } = { Mutants = drawMutants, Scientists = drawScientists, Shop = drawShop }
+-- "Tier1Boss" -> "Tier 1 boss"
+local function bossName(bossKey: string?): string
+	if not bossKey then
+		return ""
+	end
+	local tier = string.match(bossKey, "^Tier(%d+)Boss$")
+	return if tier then "Tier " .. tier .. " boss" else bossKey
+end
+
+local BUY_BLOCK_TEXT = { Level = "Level too low", Boss = "Boss needed", Coins = "Need coins" }
+
+local function drawGear(s: any)
+	infoLabel.Text = "Gear changes only in safe zones, out of combat. Buy backpacks at the Equipment Shop."
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
+	end
+
+	-- Progression
+	header(nextOrder(), string.format("Level %d / %d   (Tier %d)", s.Level, s.MaxLevel or 40, s.Tier or 1))
+	for _, tier in s.Tiers or {} do
+		local unlocked = tier.LevelMet and tier.BossMet
+		local needs = {}
+		if not tier.LevelMet then
+			table.insert(needs, "level " .. tier.MinLevel)
+		end
+		if not tier.BossMet then
+			table.insert(needs, "defeat the " .. bossName(tier.RequiredBossKey))
+		end
+		local details = if unlocked
+			then (if tier.Implemented then "Unlocked" else "Unlocked (area coming in a future update)")
+			else "Needs " .. table.concat(needs, " and ")
+		row(
+			nextOrder(),
+			string.format("Tier %d: %s", tier.Tier, tier.Name),
+			if unlocked then C.Green else C.Muted,
+			details,
+			{}
+		)
+	end
+
+	-- Backpacks
+	local equipped: any = nil
+	for _, backpack in s.Backpacks or {} do
+		if backpack.Equipped then
+			equipped = backpack
+		end
+	end
+	local carried = player:GetAttribute("CarriedCount")
+	header(
+		nextOrder(),
+		string.format(
+			"Backpack: %s  (%d/%d capsules)",
+			if equipped then equipped.DisplayName else "?",
+			if type(carried) == "number" then carried else 0,
+			s.CarryCapacity or 1
+		)
+	)
+	for _, backpack in s.Backpacks or {} do
+		local title = string.format(
+			"%s  -  %d slot%s%s",
+			backpack.DisplayName,
+			backpack.Capacity,
+			if backpack.Capacity == 1 then "" else "s",
+			if backpack.Grade == "Elite" then "  [ELITE]" else ""
+		)
+		local reqs = { "Tier " .. backpack.Tier, "level " .. backpack.MinLevel }
+		if backpack.BossKey then
+			table.insert(reqs, bossName(backpack.BossKey))
+		end
+		local details = table.concat(reqs, ", ")
+		if #backpack.AppliedEnchantments > 0 then
+			details ..= "   (enchanted)"
+		end
+		local id = backpack.Id
+		local button: ButtonSpec
+		if backpack.Equipped then
+			button = { Text = "Equipped", Color = C.Gray, Enabled = false, OnClick = function() end } :: ButtonSpec
+		elseif backpack.Owned then
+			button = {
+				Text = "Equip",
+				Color = C.Blue,
+				OnClick = function()
+					fire("EquipBackpack", id)
+				end,
+			} :: ButtonSpec
+		else
+			local block = backpack.BuyBlock
+			button = {
+				Text = if block
+						and BUY_BLOCK_TEXT[block]
+						and block ~= "Coins"
+					then BUY_BLOCK_TEXT[block]
+					else "Buy " .. Format.abbreviate(backpack.Cost),
+				Color = C.Green,
+				Enabled = block == nil,
+				OnClick = function()
+					fire("BuyBackpack", id)
+				end,
+			} :: ButtonSpec
+		end
+		row(
+			nextOrder(),
+			title,
+			if backpack.Grade == "Elite" then C.Yellow elseif backpack.Owned then C.Text else C.Muted,
+			details,
+			{ button }
+		)
+	end
+
+	-- Enchantments
+	local bonuses = s.ActiveBonuses or {}
+	header(nextOrder(), string.format("Enchantments (%d/%d)", #(s.Enchantments or {}), s.MaxEnchantments or 0))
+	row(
+		nextOrder(),
+		"Active bonuses (equipped backpack only)",
+		C.Text,
+		if #bonuses > 0 then table.concat(bonuses, ", ") else "None. Apply an enchantment to your backpack.",
+		{}
+	)
+	if #(s.Enchantments or {}) == 0 then
+		header(nextOrder(), "No enchantments yet. Enemies and bosses can drop them.")
+	end
+	local backpackNames: { [string]: string } = {}
+	for _, backpack in s.Backpacks or {} do
+		backpackNames[backpack.Id] = backpack.DisplayName
+	end
+	for _, enchant in s.Enchantments or {} do
+		local id = enchant.Id
+		local where = if enchant.AppliedTo then "On " .. (backpackNames[enchant.AppliedTo] or "?") else "Not applied"
+		local onEquipped = equipped ~= nil and enchant.AppliedTo == equipped.Id
+		local buttons: { ButtonSpec } = {}
+		if not onEquipped and equipped then
+			local targetId = equipped.Id
+			table.insert(buttons, {
+				Text = if enchant.AppliedTo then "Move here" else "Apply",
+				Color = C.Green,
+				OnClick = function()
+					fire("ApplyEnchantment", id, targetId)
+				end,
+			})
+		end
+		if enchant.AppliedTo then
+			table.insert(buttons, {
+				Text = "Remove",
+				Color = C.Red,
+				OnClick = function()
+					fire("RemoveEnchantment", id)
+				end,
+			})
+		end
+		row(
+			nextOrder(),
+			enchant.Name,
+			if onEquipped then C.Green else C.Text,
+			enchant.Effect .. "   " .. where,
+			buttons
+		)
+	end
+end
+
+local DRAWERS: { [string]: (any) -> () } =
+	{ Mutants = drawMutants, Scientists = drawScientists, Shop = drawShop, Gear = drawGear }
 
 local function redraw()
 	local name = openPanel

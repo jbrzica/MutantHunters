@@ -324,6 +324,9 @@ tryPickup = function(player: Player, id: string)
 		return
 	end
 	destroyCapsuleVisual(id) -- carried capsules are shown as the bundle instead
+	-- Picking something up means the spawn move is over: end the anti-teleport grace now, so the
+	-- grace can never be used to teleport a freshly picked-up capsule home.
+	checkGraceUntil[player] = nil
 	if not lastCarrierPosition[player] then
 		lastCarrierPosition[player] = root.Position
 	end
