@@ -10,7 +10,8 @@
 	  ProgressionService.LevelChanged -> Signal(player, newLevel, oldLevel)
 
 	Tier access is enforced on the server: a player found inside a tier zone they haven't unlocked
-	is sent back to the hub. (Only Tier 1 exists in the prototype; the check is ready for Tier 2+.)
+	is pushed a few studs back out of it (v0.3; see ejectFromZone). Every route into a tier (main
+	gate, alternative gate, cave exit) ends in the same zone check, so no route can skip it.
 	Unlocking tier N needs BOTH the tier's level (11 / 21 / 31) AND the previous tier's final boss.
 	Premium purchases must never call MarkBossDefeated or skip CanEnterTier.
 
@@ -28,6 +29,7 @@ local BiomeConfig = require(Shared.Config.BiomeConfig)
 local PvPConfig = require(Shared.Config.PvPConfig)
 local CombatConfig = require(Shared.Config.CombatConfig)
 local ProgressionMath = require(Shared.Logic.ProgressionMath)
+local WorldLogic = require(Shared.Logic.WorldLogic)
 
 local Loadout = require(script.Parent.Parent.Util.Loadout)
 
@@ -61,6 +63,31 @@ local function checkTierUnlocks(player: Player, data: any)
 	end
 end
 
+--[[
+	A player stands in a tier zone they haven't unlocked. Push them just outside the zone box (a few
+	studs, NOT back to the hub: a long teleport would be a free trip home). If that spot is also
+	locked, fall back to the hub spawn; CapsuleService's anti-teleport check then drops anything they
+	carry where they stood, so the fallback can't be used to extract capsules either.
+]]
+local function ejectFromZone(player: Player, zone: any, reason: string)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not character or not root or not root:IsA("BasePart") then
+		return
+	end
+	local p = root.Position
+	local pushed = WorldLogic.pushOutside(zone, { p.X, p.Y, p.Z }, 6)
+	local target = Vector3.new(pushed[1], pushed[2] + 3, pushed[3])
+	local landing = ZoneService:GetZoneAt(target)
+	local landingOk = landing.Tier == nil or (ProgressionService:CanEnterTier(player, landing.Tier))
+	if not landingOk then
+		target = MapService:GetRefs().HubSpawn.Position + Vector3.new(0, 4, 0)
+	end
+	character:PivotTo(CFrame.new(target))
+	ZoneService:Refresh(player)
+	RemoteService:Notify(player, WorldLogic.accessMessage(reason, zone.Tier, BiomeConfig), "Warning")
+end
+
 function ProgressionService:Start()
 	PlayerDataService.PlayerReady:Connect(function(player: Player, data: any)
 		refresh(player, data)
@@ -70,11 +97,7 @@ function ProgressionService:Start()
 		if zone.Tier then
 			local allowed, reason = ProgressionService:CanEnterTier(player, zone.Tier)
 			if not allowed then
-				local character = player.Character
-				if character then
-					character:PivotTo(CFrame.new(MapService:GetRefs().HubGatePosition))
-				end
-				RemoteService:Notify(player, "This area is locked (" .. reason .. ").", "Warning")
+				ejectFromZone(player, zone, reason)
 			end
 		end
 	end)

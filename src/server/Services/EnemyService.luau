@@ -14,6 +14,21 @@
 	    ParticipationFraction of its health gets rewards and the "boss defeated" progression flag.
 	    Damaging the boss makes you PvP-vulnerable for a short time (boss fights are contested).
 	  - NPC physics is owned by the server (SetNetworkOwner(nil)), so clients can't move them.
+
+	WORLD v0.3
+	  - Every enemy comes from a MARKER (enemy spawn / guardian / boss arena, see MapBuilder), in the
+	    generated greybox and in an authored map alike.
+	  - Regular enemies are scaled ONCE at spawn for their difficulty region (WorldLogic.scaleEnemy).
+	    Guardians and bosses are tuned by hand (RegionScaling = false).
+	  - AI only runs for enemies with a player within WorldConfig.EnemyActivationRange (idle caves
+	    cost almost nothing).
+	  - Bosses and guardians RESET (full health, damage forgotten) after BossResetSeconds without a
+	    valid target, so nobody can chip them down over many visits.
+	  - Bosses with Phase2At enrage below that health share: faster slams, more damage.
+	  - Only bosses with Progression = true count for tier unlocks (the Rot King). Mini-bosses and
+	    the cave boss are optional content.
+	  - A guardian drops ONE guarded capsule, reserved for its fighters (CapsuleService).
+	  - EnemyKilled(enemyId, players, position) tells QuestService who gets kill credit.
 ]]
 
 local Players = game:GetService("Players")
@@ -22,7 +37,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CombatConfig = require(Shared.Config.CombatConfig)
 local BiomeConfig = require(Shared.Config.BiomeConfig)
+local WorldConfig = require(Shared.Config.WorldConfig)
+local LootTables = require(Shared.Config.LootTables)
 local LootRoller = require(Shared.Logic.LootRoller)
+local WorldLogic = require(Shared.Logic.WorldLogic)
+local Signal = require(Shared.Util.Signal)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local RemoteService = require(script.Parent.RemoteService)
@@ -40,11 +59,18 @@ local Build = require(script.Parent.Parent.World.Build)
 
 local EnemyService = {}
 
+-- (enemyId: string, players: { Player }, position: Vector3): fired when an enemy dies, with every
+-- player who earned credit (bosses: all participants; guardians: eligible fighters; others: top damage).
+EnemyService.EnemyKilled = Signal.new()
+
 type EnemyState = {
 	EnemyId: string,
 	Info: any,
 	IsBoss: boolean,
 	Tier: number,
+	Region: string,
+	Phase: number,
+	LostTargetAt: number?, -- when a boss/guardian last had no target (for the reset)
 	Model: Model,
 	Humanoid: Humanoid,
 	Root: BasePart,
@@ -90,7 +116,12 @@ local function updateHealthLabel(state: EnemyState)
 		string.format("%s\n%d / %d", state.Info.DisplayName, math.ceil(state.Humanoid.Health), state.Info.MaxHealth)
 end
 
-local spawnEnemy: (enemyId: string, info: any, home: Vector3, tier: number, isBoss: boolean) -> ()
+local spawnEnemy: (enemyId: string, info: any, home: Vector3, tier: number, isBoss: boolean, region: string) -> ()
+
+-- Phase 2 multiplies boss damage (bosses without Phase2DamageMultiplier stay at 1).
+local function damageMultiplier(state: EnemyState): number
+	return if state.Phase >= 2 then state.Info.Phase2DamageMultiplier or 1 else 1
+end
 
 local function giveRewards(player: Player, state: EnemyState)
 	local info = state.Info
@@ -117,27 +148,31 @@ local function onDied(state: EnemyState)
 	enemies[state.Model] = nil
 	local info = state.Info
 	local position = state.Root.Position
+	local credited: { Player } = {}
 
 	if state.IsBoss then
 		local threshold = info.MaxHealth * info.ParticipationFraction
-		local participants = 0
 		for player, damage in state.Damage do
 			if damage >= threshold and player.Parent == Players then
-				participants += 1
+				table.insert(credited, player)
 				giveRewards(player, state)
-				ProgressionService:MarkBossDefeated(player, info.BossKey)
+				if info.Progression then
+					ProgressionService:MarkBossDefeated(player, info.BossKey)
+				end
 				RemoteService:Notify(player, info.DisplayName .. " has been defeated! Grab the capsules!", "Success")
 			end
 		end
+		local weights = if info.Progression then LootTables.Boss else LootTables.MiniBoss
 		for i = 1, info.CapsuleDrops do
 			local angle = (i / info.CapsuleDrops) * math.pi * 2
 			CapsuleService:SpawnDrop(
 				position + Vector3.new(math.cos(angle) * 6, 0, math.sin(angle) * 6),
 				state.Tier,
-				info.CapsuleLuck
+				info.CapsuleLuck,
+				{ Weights = weights }
 			)
 		end
-		print(string.format("[EnemyService] %s defeated (%d participants)", info.DisplayName, participants))
+		print(string.format("[EnemyService] %s defeated (%d participants)", info.DisplayName, #credited))
 	else
 		local best: Player?, bestDamage = nil, 0
 		for player, damage in state.Damage do
@@ -148,20 +183,54 @@ local function onDied(state: EnemyState)
 		if best then
 			giveRewards(best, state)
 		end
-		if random01() < info.CapsuleDropChance then
-			CapsuleService:SpawnDrop(position, state.Tier, info.CapsuleLuck)
+		if info.Guardian then
+			-- The guarded capsule: reserved for everyone who did a real share of the fight.
+			local byUserId: { [number]: number } = {}
+			for player, damage in state.Damage do
+				if player.Parent == Players then
+					byUserId[player.UserId] = damage
+				end
+			end
+			local eligible = WorldLogic.guardEligible(byUserId, info.MaxHealth, WorldConfig.GuardianEligibleFraction)
+			for player in state.Damage do
+				if eligible[player.UserId] and player.Parent == Players then
+					table.insert(credited, player)
+					RemoteService:Notify(
+						player,
+						"Guardian down! Its capsule is reserved for you for a short time.",
+						"Success"
+					)
+				end
+			end
+			CapsuleService:SpawnDrop(position, state.Tier, info.CapsuleLuck, {
+				Weights = LootTables.Guardian[state.Region] or LootTables.Guardian.A,
+				Reservation = {
+					Until = workspace:GetServerTimeNow() + WorldConfig.GuardedReserveSeconds,
+					Eligible = eligible,
+				},
+			})
+		else
+			if best then
+				table.insert(credited, best)
+			end
+			if random01() < info.CapsuleDropChance then
+				CapsuleService:SpawnDrop(position, state.Tier, info.CapsuleLuck, {
+					Weights = LootTables.EnemyDrop[state.Region] or LootTables.EnemyDrop.A,
+				})
+			end
 		end
 	end
+	EnemyService.EnemyKilled:Fire(state.EnemyId, credited, position)
 
 	task.delay(2, function()
 		state.Model:Destroy()
 	end)
 	task.delay(info.RespawnSeconds, function()
-		spawnEnemy(state.EnemyId, info, state.Home, state.Tier, state.IsBoss)
+		spawnEnemy(state.EnemyId, info, state.Home, state.Tier, state.IsBoss, state.Region)
 	end)
 end
 
-spawnEnemy = function(enemyId: string, info: any, home: Vector3, tier: number, isBoss: boolean)
+spawnEnemy = function(enemyId: string, info: any, home: Vector3, tier: number, isBoss: boolean, region: string)
 	local model, humanoid, root = ModelFactory.createEnemy(enemyId, info, isBoss)
 	local height = info.Size[2] / 2 + humanoid.HipHeight + 1
 	model:PivotTo(CFrame.new(home + Vector3.new(0, height, 0)))
@@ -183,6 +252,9 @@ spawnEnemy = function(enemyId: string, info: any, home: Vector3, tier: number, i
 		Info = info,
 		IsBoss = isBoss,
 		Tier = tier,
+		Region = region,
+		Phase = 1,
+		LostTargetAt = nil,
 		Model = model,
 		Humanoid = humanoid,
 		Root = root,
@@ -230,7 +302,7 @@ local function bossSlam(state: EnemyState)
 			if root and isValidTarget(state, player) then
 				local offset = root.Position - ground
 				if Vector3.new(offset.X, 0, offset.Z).Magnitude <= info.SlamRadius then
-					CombatService:DamagePlayer(player, info.SlamDamage, nil)
+					CombatService:DamagePlayer(player, info.SlamDamage * damageMultiplier(state), nil)
 				end
 			end
 		end
@@ -268,6 +340,34 @@ local function updateEnemy(state: EnemyState, now: number)
 	end
 	state.Target = target
 
+	-- Boss phase 2 (enrage) below Phase2At of max health.
+	if
+		state.IsBoss
+		and state.Phase == 1
+		and info.Phase2At
+		and state.Humanoid.Health <= info.MaxHealth * info.Phase2At
+	then
+		state.Phase = 2
+		for player in state.Damage do
+			if player.Parent == Players then
+				RemoteService:Notify(player, info.DisplayName .. " is enraged! Slams come faster.", "Warning")
+			end
+		end
+	end
+	-- Reset: bosses and guardians heal fully when nobody has fought them for a while.
+	if state.IsBoss or info.Guardian then
+		if target then
+			state.LostTargetAt = nil
+		elseif not state.LostTargetAt then
+			state.LostTargetAt = now
+		elseif now - state.LostTargetAt >= WorldConfig.BossResetSeconds and state.Humanoid.Health < info.MaxHealth then
+			state.Humanoid.Health = info.MaxHealth
+			state.Damage = {}
+			state.Phase = 1
+			state.LostTargetAt = nil
+		end
+	end
+
 	local targetRoot = if target then aliveRoot(target) else nil
 	if target and targetRoot then
 		local offset = targetRoot.Position - position
@@ -276,13 +376,16 @@ local function updateEnemy(state: EnemyState, now: number)
 			state.Humanoid:MoveTo(position) -- stop and attack
 			if now >= state.NextAttack then
 				state.NextAttack = now + info.AttackCooldown
-				CombatService:DamagePlayer(target, info.Damage, nil)
+				CombatService:DamagePlayer(target, info.Damage * damageMultiplier(state), nil)
 			end
 		else
 			state.Humanoid:MoveTo(targetRoot.Position)
 		end
 		if state.IsBoss and now >= state.NextSlam then
-			state.NextSlam = now + info.SlamInterval
+			local interval = if state.Phase >= 2
+				then info.Phase2SlamInterval or info.SlamInterval
+				else info.SlamInterval
+			state.NextSlam = now + interval
 			bossSlam(state)
 		end
 	elseif fromHome > 4 then
@@ -290,10 +393,34 @@ local function updateEnemy(state: EnemyState, now: number)
 	end
 end
 
-function EnemyService:Init()
-	enemyFolder = Instance.new("Folder")
-	enemyFolder.Name = "Enemies"
-	enemyFolder.Parent = workspace
+function EnemyService:Init() end
+
+local function tierOpen(tier: number): boolean
+	local info = BiomeConfig.Tiers[tier]
+	return info ~= nil and info.Implemented == true
+end
+
+-- Positions of every living player character (for the activation range check).
+local function playerPositions(): { Vector3 }
+	local list = {}
+	for _, player in Players:GetPlayers() do
+		local root = aliveRoot(player)
+		if root then
+			table.insert(list, root.Position)
+		end
+	end
+	return list
+end
+
+local function isActive(state: EnemyState, positions: { Vector3 }): boolean
+	local range = WorldConfig.EnemyActivationRange
+	local here = state.Root.Position
+	for _, p in positions do
+		if (p - here).Magnitude <= range or (p - state.Home).Magnitude <= range then
+			return true
+		end
+	end
+	return false
 end
 
 function EnemyService:Start()
@@ -312,19 +439,30 @@ function EnemyService:Start()
 	end)
 
 	local refs = MapService:GetRefs()
-	for tier, setup in CombatConfig.TierEnemies do
-		local points = refs.EnemySpawns[tier]
-		local info = CombatConfig.Enemies[setup.EnemyId]
-		if points and #points > 0 and info and BiomeConfig.Tiers[tier] and BiomeConfig.Tiers[tier].Implemented then
-			for i = 1, setup.Count do
-				spawnEnemy(setup.EnemyId, info, points[(i - 1) % #points + 1], tier, false)
-			end
+	enemyFolder = refs.RuntimeFolders.Enemies
+	for _, marker in refs.EnemySpawns do
+		local info = CombatConfig.Enemies[marker.EnemyId]
+		if not info then
+			warn("[EnemyService] enemy spawn marker uses unknown EnemyId " .. marker.EnemyId)
+		elseif tierOpen(marker.Tier) then
+			local scaled = WorldLogic.scaleEnemy(info, marker.Region, WorldConfig)
+			spawnEnemy(marker.EnemyId, scaled, marker.Position, marker.Tier, false, marker.Region)
 		end
 	end
-	for bossKey, info in CombatConfig.Bosses do
-		local center = refs.BossArenaCenters[info.Tier]
-		if center then
-			spawnEnemy(bossKey, info, center, info.Tier, true)
+	for _, guard in refs.Guardians do
+		local info = CombatConfig.Enemies[guard.EnemyId]
+		if not info or not info.Guardian then
+			warn("[EnemyService] guardian marker " .. guard.GuardId .. " needs a Guardian enemy id")
+		elseif tierOpen(guard.Tier) then
+			spawnEnemy(guard.EnemyId, info, guard.Position, guard.Tier, false, guard.Region)
+		end
+	end
+	for bossId, arena in refs.BossArenas do
+		local info = CombatConfig.Bosses[bossId]
+		if not info then
+			warn("[EnemyService] boss arena marker uses unknown BossId " .. bossId)
+		elseif tierOpen(arena.Tier) then
+			spawnEnemy(bossId, info, arena.Center, arena.Tier, true, arena.Region)
 		end
 	end
 
@@ -332,9 +470,19 @@ function EnemyService:Start()
 		while true do
 			task.wait(AI_INTERVAL)
 			local now = os.clock()
+			local positions = playerPositions()
 			for _, state in enemies do
 				if not state.Dead and state.Humanoid.Health > 0 then
-					updateEnemy(state, now)
+					-- Hurt bosses/guardians keep updating while nobody is near, so their reset still runs.
+					local needsReset = (state.IsBoss or state.Info.Guardian == true)
+						and state.Humanoid.Health < state.Info.MaxHealth
+					if needsReset or isActive(state, positions) then
+						updateEnemy(state, now)
+					elseif state.Target then
+						-- nobody near any more: forget the target and walk home (once)
+						state.Target = nil
+						state.Humanoid:MoveTo(state.Home)
+					end
 				end
 			end
 		end

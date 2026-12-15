@@ -7,7 +7,7 @@
 
 local GameConfig = {}
 
-GameConfig.MaxPlayers = 12 -- also set "Max Players" in Game Settings > Places on the Roblox website
+-- Server capacity lives in MapLayout.MaxPlayers (16 since v0.3), next to the lab plots it controls.
 
 -- Interaction distances (studs). The server re-checks these; a little tolerance is added for lag.
 GameConfig.PickupDistance = 10

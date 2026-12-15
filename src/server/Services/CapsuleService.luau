@@ -24,6 +24,14 @@
 	  - Disconnect, character removed without dying, teleport cheat: ALL carried capsules.
 	  Carried capsules are never saved, so logging out is never a risk-free extraction.
 
+	WORLD v0.3
+	  - Rarity comes from Shared/Config/LootTables: a table per SOURCE (world capsule, enemy drop,
+	    guardian, mini-boss, boss...) and per difficulty REGION (A outer, B inner, C deep).
+	  - Natural capsules spawn per region pool (WorldConfig.CapsuleRegions + the cave pool), each
+	    with its own maximum and interval, only on spawn markers of that region.
+	  - GUARDED capsules: the capsule a guardian drops is reserved for the players who fought it
+	    (WorldLogic.canPickupGuarded) for WorldConfig.GuardedReserveSeconds, then anyone may take it.
+
 	SECURITY CHECKS ON EVERY ACTION
 	  - Player data loaded, character alive.
 	  - Distance from the server's view of the character (pickup / deposit pad).
@@ -43,6 +51,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared.Config.GameConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local BiomeConfig = require(Shared.Config.BiomeConfig)
+local WorldConfig = require(Shared.Config.WorldConfig)
+local CaveConfig = require(Shared.Config.CaveConfig)
+local LootTables = require(Shared.Config.LootTables)
+local WorldLogic = require(Shared.Logic.WorldLogic)
 local PvPConfig = require(Shared.Config.PvPConfig)
 local LabConfig = require(Shared.Config.LabConfig)
 local CapsuleLedger = require(Shared.Logic.CapsuleLedger)
@@ -63,7 +75,7 @@ local ModelFactory = require(script.Parent.Parent.World.ModelFactory)
 
 local CapsuleService = {}
 
-local MAX_WORLD_CAPSULES = 80 -- hard cap including drops (protects performance)
+local MAX_WORLD_CAPSULES = WorldConfig.MaxWorldCapsules -- hard cap including drops (protects performance)
 -- After a (re)spawn the game itself moves the character (hub spawn -> own lab). Skip the
 -- anti-teleport check for this long so that move is not mistaken for a cheat.
 local SPAWN_GRACE_SECONDS = 3
@@ -78,7 +90,8 @@ local lastCarrierPosition: { [Player]: Vector3 } = {}
 local checkGraceUntil: { [Player]: number } = {}
 local rng = Random.new()
 local capsuleFolder: Folder
-local rarityWeights: { [string]: number } = {}
+-- Guarded capsules: id -> { Until = server time, Eligible = { [userId] = true } }
+local reservations: { [string]: { Until: number, Eligible: { [number]: boolean } } } = {}
 local raycastParams = RaycastParams.new()
 
 local function now(): number
@@ -150,41 +163,75 @@ local function createVisual(id: string, rarity: string, tier: number, position: 
 	end)
 end
 
-local function rollRarity(luck: number): string
-	local weights = WeightedRandom.applyLuck(RarityConfig.Order, rarityWeights, luck, RarityConfig.LuckExponentPerStep)
-	return WeightedRandom.pick(RarityConfig.Order, weights, rng:NextNumber()) or "Common"
+-- Rolls a rarity from a LootTables weights table. Luck > 1 shifts weight toward rarer capsules.
+local function rollRarity(weights: { [string]: number }, luck: number): string
+	local lucky = WeightedRandom.applyLuck(RarityConfig.Order, weights, luck, RarityConfig.LuckExponentPerStep)
+	return WeightedRandom.pick(RarityConfig.Order, lucky, rng:NextNumber()) or "Common"
 end
 
-local function freeSpawnPoints(tier: number): { any }
+-- The world-capsule table of a region ("A" if unknown).
+local function worldWeights(region: string?): { [string]: number }
+	return LootTables.WorldCapsule[region or "A"] or LootTables.WorldCapsule.A
+end
+
+-- A natural spawn POOL: the spawn markers of one tier + region (or the cave), with its own budget.
+type Pool = { Tier: number, Region: string?, Cave: boolean, MaxAlive: number, Interval: number }
+
+local function inPool(sp: any, pool: Pool): boolean
+	if sp.Tier ~= pool.Tier or sp.Cave ~= pool.Cave then
+		return false
+	end
+	return pool.Region == nil or sp.Region == pool.Region
+end
+
+local function freeSpawnPoints(pool: Pool): { any }
 	local list = {}
 	for _, sp in MapService:GetRefs().CapsuleSpawns do
-		if sp.Tier == tier and not ledger:isSpawnPointOccupied(sp.Index) then
+		if inPool(sp, pool) and not ledger:isSpawnPointOccupied(sp.Index) then
 			table.insert(list, sp)
 		end
 	end
 	return list
 end
 
-local function spawnNatural(tier: number)
-	local free = freeSpawnPoints(tier)
-	local sp = WeightedRandom.pickFromArray(free, rng:NextNumber())
+local function aliveInPool(pool: Pool): number
+	local alive = 0
+	for _, sp in MapService:GetRefs().CapsuleSpawns do
+		if inPool(sp, pool) and ledger:isSpawnPointOccupied(sp.Index) then
+			alive += 1
+		end
+	end
+	return alive
+end
+
+local function spawnNatural(pool: Pool)
+	local sp = WeightedRandom.pickFromArray(freeSpawnPoints(pool), rng:NextNumber())
 	if not sp then
 		return
 	end
-	local rarity = rollRarity(sp.Luck)
+	local rarity = rollRarity(worldWeights(sp.Region), sp.Luck)
 	local id = HttpService:GenerateGUID(false)
-	local record = ledger:create(id, rarity, tier, now(), sp.Index)
+	local record = ledger:create(id, rarity, sp.Tier, now(), sp.Index)
 	if record then
-		createVisual(id, rarity, tier, sp.Position + Vector3.new(0, capsuleHeight(rarity), 0))
+		createVisual(id, rarity, sp.Tier, sp.Position + Vector3.new(0, capsuleHeight(rarity), 0))
 	end
 end
 
--- Spawns a capsule at a position (enemy / boss drops). Dropped capsules despawn after a while.
-function CapsuleService:SpawnDrop(position: Vector3, tier: number, luck: number): string?
+export type DropOptions = {
+	Weights: { [string]: number }?, -- LootTables table (default: the world table of the drop's region)
+	Reservation: { Until: number, Eligible: { [number]: boolean } }?, -- guarded capsule
+}
+
+--[[
+	Spawns a capsule at a position (enemy / guardian / boss drops). Dropped capsules despawn after a
+	while. Without options.Weights, the region of the zone at `position` picks the world table.
+]]
+function CapsuleService:SpawnDrop(position: Vector3, tier: number, luck: number, options: DropOptions?): string?
 	if ledger:countWorld() >= MAX_WORLD_CAPSULES then
 		return nil
 	end
-	local rarity = rollRarity(luck)
+	local weights = options and options.Weights or worldWeights(ZoneService:GetZoneAt(position).Region)
+	local rarity = rollRarity(weights, luck)
 	local id = HttpService:GenerateGUID(false)
 	local record = ledger:create(id, rarity, tier, now(), nil)
 	if not record then
@@ -192,6 +239,9 @@ function CapsuleService:SpawnDrop(position: Vector3, tier: number, luck: number)
 	end
 	record.Dropped = true
 	record.DroppedAt = now()
+	if options and options.Reservation then
+		reservations[id] = options.Reservation
+	end
 	local ground = groundBelow(position)
 	createVisual(id, rarity, tier, ground + Vector3.new(0, capsuleHeight(rarity), 0))
 	return id
@@ -200,8 +250,11 @@ end
 -- Moves a WORLD capsule back to a free natural spawn point (used when it lands in a safe zone).
 local function relocate(record: CapsuleLedger.CapsuleRecord)
 	local part = parts[record.Id]
-	local sp = WeightedRandom.pickFromArray(freeSpawnPoints(record.Tier), rng:NextNumber())
-		or WeightedRandom.pickFromArray(MapService:GetRefs().CapsuleSpawns, rng:NextNumber())
+	-- any free surface spawn point of the same tier (never a cave point: it would move the capsule far)
+	local sp = WeightedRandom.pickFromArray(
+		freeSpawnPoints({ Tier = record.Tier, Region = nil, Cave = false, MaxAlive = 0, Interval = 0 }),
+		rng:NextNumber()
+	)
 	if not part or not sp then
 		ledger:remove(record.Id)
 		destroyCapsuleVisual(record.Id)
@@ -308,6 +361,12 @@ tryPickup = function(player: Player, id: string)
 		)
 		return
 	end
+	local reservation = reservations[id]
+	if reservation and not WorldLogic.canPickupGuarded(reservation, player.UserId, now()) then
+		local left = math.ceil(reservation.Until - now())
+		RemoteService:Notify(player, string.format("Reserved for the guardian's fighters (%d s).", left), "Warning")
+		return
+	end
 	local capacity = EquipmentService:GetCapacity(player)
 	-- Authoritative state change (no yields between the checks above and this line)
 	local ok, reason = ledger:tryPickup(id, player.UserId, now(), capacity)
@@ -324,6 +383,7 @@ tryPickup = function(player: Player, id: string)
 		return
 	end
 	destroyCapsuleVisual(id) -- carried capsules are shown as the bundle instead
+	reservations[id] = nil -- once picked up it is an ordinary capsule (if dropped, anyone may take it)
 	-- Picking something up means the spawn move is over: end the anti-teleport grace now, so the
 	-- grace can never be used to teleport a freshly picked-up capsule home.
 	checkGraceUntil[player] = nil
@@ -588,6 +648,11 @@ local function despawnOldDrops()
 			destroyCapsuleVisual(id)
 		end
 	end
+	for id, reservation in reservations do
+		if t >= reservation.Until or not ledger:get(id) then
+			reservations[id] = nil -- expired: the capsule is an ordinary dropped capsule now
+		end
+	end
 end
 
 local function hookCharacter(player: Player, character: Model)
@@ -616,16 +681,11 @@ local function hookCharacter(player: Player, character: Model)
 end
 
 function CapsuleService:Init()
-	capsuleFolder = Instance.new("Folder")
-	capsuleFolder.Name = "Capsules"
-	capsuleFolder.Parent = workspace
 	raycastParams.FilterType = Enum.RaycastFilterType.Exclude
-	for id, info in RarityConfig.Rarities do
-		rarityWeights[id] = info.Weight
-	end
 end
 
 function CapsuleService:Start()
+	capsuleFolder = MapService:GetRefs().RuntimeFolders.Capsules
 	-- Character hooks (death drops)
 	PlayerDataService.PlayerReady:Connect(function(player: Player)
 		local cleaner = Cleaner.new()
@@ -686,18 +746,36 @@ function CapsuleService:Start()
 		dropCarried(player, "voluntary")
 	end)
 
-	-- Natural spawning per implemented tier
-	for tier, info in BiomeConfig.Tiers do
-		if info.Implemented then
+	-- Natural spawning: one loop per region pool (+ the cave), only in implemented tiers.
+	local pools: { Pool } = {}
+	for _, setup in WorldConfig.CapsuleRegions do
+		table.insert(pools, {
+			Tier = setup.Tier,
+			Region = setup.Region,
+			Cave = false,
+			MaxAlive = setup.MaxAlive,
+			Interval = setup.Interval,
+		})
+	end
+	table.insert(pools, {
+		Tier = 1,
+		Region = nil,
+		Cave = true,
+		MaxAlive = CaveConfig.CapsuleMaxAlive,
+		Interval = CaveConfig.CapsuleInterval,
+	})
+	for _, pool in pools do
+		local tierInfo = BiomeConfig.Tiers[pool.Tier]
+		if tierInfo and tierInfo.Implemented then
 			task.spawn(function()
-				-- Fill the forest quickly at server start, then spawn at the normal rate
-				for _ = 1, info.MaxWorldCapsules do
-					spawnNatural(tier)
+				-- Fill the pool quickly at server start, then spawn at the normal rate
+				for _ = 1, pool.MaxAlive do
+					spawnNatural(pool)
 				end
 				while true do
-					task.wait(info.CapsuleSpawnInterval)
-					if ledger:countWorld(tier) < info.MaxWorldCapsules and ledger:countWorld() < MAX_WORLD_CAPSULES then
-						spawnNatural(tier)
+					task.wait(pool.Interval)
+					if aliveInPool(pool) < pool.MaxAlive and ledger:countWorld() < MAX_WORLD_CAPSULES then
+						spawnNatural(pool)
 					end
 				end
 			end)

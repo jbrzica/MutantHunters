@@ -24,6 +24,8 @@ local specs = {
 	require("./ProgressionMath.spec"),
 	require("./RateLimiter.spec"),
 	require("./ZoneMath.spec"),
+	require("./World.spec"),
+	require("./Quest.spec"),
 	require("./LootRoller.spec"),
 	require("./DataSchema.spec"),
 	require("./ProfileStore.spec"),

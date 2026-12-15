@@ -5,6 +5,13 @@ local ProgressionMath = require("../src/shared/Logic/ProgressionMath")
 local EquipmentConfig = require("../src/shared/Config/EquipmentConfig")
 local EnchantmentConfig = require("../src/shared/Config/EnchantmentConfig")
 local ProgressionConfig = require("../src/shared/Config/ProgressionConfig")
+local ResearchLogic = require("../src/shared/Logic/ResearchLogic")
+local MutantLogic = require("../src/shared/Logic/MutantLogic")
+local QuestLogic = require("../src/shared/Logic/QuestLogic")
+local EggLogic = require("../src/shared/Logic/EggLogic")
+local EconomyConfig = require("../src/shared/Config/EconomyConfig")
+local QuestConfig = require("../src/shared/Config/QuestConfig")
+local EggConfig = require("../src/shared/Config/EggConfig")
 
 local STARTER = {
 	StartingCoins = 100,
@@ -22,6 +29,10 @@ local function prepare(t: any, data: any): any
 	BackpackLogic.repair(data, EquipmentConfig)
 	EnchantLogic.repair(data, EnchantmentConfig, EquipmentConfig)
 	data.Level, data.Xp = ProgressionMath.clampProgress(data.Level, data.Xp, ProgressionConfig)
+	ResearchLogic.repair(data)
+	MutantLogic.repairSlots(data.Mutants, EconomyConfig.LabMutantSlots)
+	QuestLogic.repair(data, QuestConfig)
+	EggLogic.repair(data, EggConfig)
 	return data
 end
 
@@ -107,8 +118,8 @@ return function(t)
 			t.expect(from).toBe(0)
 			t.expect(d.SchemaVersion).toBe(DataSchema.CURRENT_VERSION)
 		end)
-		t.it("schema version is 2 and new players get the starter backpack and empty enchantments", function()
-			t.expect(DataSchema.CURRENT_VERSION).toBe(2)
+		t.it("schema version is 3 and new players get the starter backpack and empty enchantments", function()
+			t.expect(DataSchema.CURRENT_VERSION).toBe(3)
 			local d = DataSchema.createDefault(STARTER, t.idMaker("n"), 0)
 			t.expect(d.Equipment.OwnedBackpacks.T1_Pouch).toBe(true)
 			t.expect(d.Equipment.EquippedBackpack).toBe("T1_Pouch")
@@ -116,9 +127,9 @@ return function(t)
 			t.expect(d.Lab.UpgradeLevel).toBe(1)
 			t.expect(d.Progression.HighestTierUnlocked).toBe(1)
 		end)
-		t.it("migrates a v1 save to v2 without losing or resetting anything", function()
+		t.it("migrates a v1 save to the current version without losing or resetting anything", function()
 			local d = prepare(t, v1Save())
-			t.expect(d.SchemaVersion).toBe(2)
+			t.expect(d.SchemaVersion).toBe(3)
 			t.expect(d.Coins).toBe(12345)
 			t.expect(d.Level).toBe(7)
 			t.expect(d.Xp).toBe(321)
@@ -181,6 +192,37 @@ return function(t)
 			t.expect(d.Coins).toBe(0)
 			t.expect(d.Level).toBe(1)
 			t.expect(d.Xp).toBe(0)
+		end)
+		t.it("migrates a v2 save to v3: adds empty quest/story/egg data, keeps everything else", function()
+			local d = prepare(t, v1Save())
+			d.SchemaVersion = 2
+			d.Quests, d.Story, d.Collection = nil, nil, nil
+			d.Coins = 777
+			prepare(t, d)
+			t.expect(d.SchemaVersion).toBe(3)
+			t.expect(d.Coins).toBe(777)
+			t.expect(next(d.Quests.Active)).toBeNil()
+			t.expect(next(d.Quests.Claimed)).toBeNil()
+			t.expect(d.Story.Chapters.CH1).toBe(true) -- chapter 1 always unlocked
+			t.expect(next(d.Collection.Eggs)).toBeNil()
+			t.expect(d.Stats.QuestsCompleted).toBe(0)
+		end)
+		t.it("v3 quest data survives a reload and broken quest entries are repaired, not wiped", function()
+			local d = prepare(t, v1Save())
+			d.Quests.Claimed.Q1_ScatteredNotes = true
+			d.Quests.Active.Q2_DeadTerminals = { AcceptedAt = 5, Progress = { 1, 99 }, Marks = {} }
+			d.Quests.Active.Q_DoesNotExist = { AcceptedAt = 1, Progress = { 1 } }
+			d.Story.Shortcuts.SC_ServiceLift = true
+			d.Collection.Eggs.e1 = { Type = "EGG_MYSTERY_STARTER", ObtainedAt = 1 }
+			d.Collection.Eggs.e2 = { Type = "EGG_REMOVED_TYPE", ObtainedAt = 1 }
+			prepare(t, d)
+			t.expect(d.Quests.Claimed.Q1_ScatteredNotes).toBe(true)
+			t.expect(d.Quests.Active.Q2_DeadTerminals.Progress[1]).toBe(1)
+			t.expect(d.Quests.Active.Q2_DeadTerminals.Progress[2]).toBe(3) -- clamped to the 3-step sequence
+			t.expect(d.Quests.Active.Q_DoesNotExist).toBeNil()
+			t.expect(d.Story.Shortcuts.SC_ServiceLift).toBe(true)
+			t.expect(d.Collection.Eggs.e1.Type).toBe("EGG_MYSTERY_STARTER")
+			t.expect(d.Collection.Eggs.e2).toBeNil()
 		end)
 	end)
 end

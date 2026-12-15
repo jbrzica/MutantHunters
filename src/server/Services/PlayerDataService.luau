@@ -36,6 +36,10 @@ local MutantLogic = require(Shared.Logic.MutantLogic)
 local BackpackLogic = require(Shared.Logic.BackpackLogic)
 local EnchantLogic = require(Shared.Logic.EnchantLogic)
 local ProgressionMath = require(Shared.Logic.ProgressionMath)
+local QuestLogic = require(Shared.Logic.QuestLogic)
+local EggLogic = require(Shared.Logic.EggLogic)
+local QuestConfig = require(Shared.Config.QuestConfig)
+local EggConfig = require(Shared.Config.EggConfig)
 
 local DataFolder = script.Parent.Parent:WaitForChild("Data")
 local DataSchema = require(DataFolder.DataSchema)
@@ -98,14 +102,19 @@ local function prepare(data: any): any
 	data.Level, data.Xp = ProgressionMath.clampProgress(data.Level, data.Xp, ProgressionConfig)
 	local researchFixes = ResearchLogic.repair(data)
 	local slotFixes = MutantLogic.repairSlots(data.Mutants, EconomyConfig.LabMutantSlots)
-	if researchFixes + slotFixes + backpackFixes + enchantFixes > 0 then
+	-- v0.3: quest/story/egg containers fixed, unknown quests and eggs dropped, chapter 1 unlocked
+	local questFixes = QuestLogic.repair(data, QuestConfig)
+	local eggFixes = EggLogic.repair(data, EggConfig)
+	if researchFixes + slotFixes + backpackFixes + enchantFixes + questFixes + eggFixes > 0 then
 		warn(
 			string.format(
-				"[PlayerDataService] repaired %d research, %d slot, %d backpack and %d enchantment problems",
+				"[PlayerDataService] repaired %d research, %d slot, %d backpack, %d enchantment, %d quest, %d egg problems",
 				researchFixes,
 				slotFixes,
 				backpackFixes,
-				enchantFixes
+				enchantFixes,
+				questFixes,
+				eggFixes
 			)
 		)
 	end

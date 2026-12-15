@@ -2,26 +2,38 @@
 --[[
 	MapBuilder
 	==========
-	Builds the whole greybox map from Shared/Config/MapLayout when the server starts:
-	  - central hub (safe zone) with spawn, shop, scientist stall, sell station, info board
-	  - 12 laboratories (walls, door, deposit pad, research benches, mutant pedestals, owner sign)
-	  - Tier 1 "Contaminated Forest": trees, toxic pools, capsule spawns, enemy spawns,
-	    a parkour tower and a boss arena
-	  - locked gates for Tiers 2-4
+	Prepares the world when the server starts and gives every service direct references to the
+	important parts (MapService keeps them). Supports two MAP MODES (WorldConfig.MapMode):
 
-	Everything is made of plain Parts: no paid assets, no asset IDs.
-	MapService calls MapBuilder.build() once and keeps the returned references.
+	  "Generated"  Workspace.World is built by code (World/WorldGenerator.luau). A World folder made by
+	               code carries the attribute MH_Generated = true and is rebuilt every start.
+	  "Authored"   Workspace.World was built by hand in Studio. Code NEVER deletes, moves or rebuilds
+	               anything inside it: gameplay only READS its markers (World/Markers.luau).
+	  "Auto"       Authored if a Workspace.World without MH_Generated exists, otherwise Generated.
+
+	Either way the same markers are read, so every service works the same in both modes.
+	Things the code creates while the game runs (lab interiors, capsules, enemies, NPC models, quest
+	objects, events) go in Workspace.Runtime, which is never part of the authored map.
+
+	Missing or broken markers are collected in refs.Problems and printed as one clear error list.
+	Missing REQUIRED markers (hub spawn, lab plots) stop the start with an error, because the game
+	cannot work without them.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MapLayout = require(Shared.Config.MapLayout)
-local BiomeConfig = require(Shared.Config.BiomeConfig)
+local WorldConfig = require(Shared.Config.WorldConfig)
+local CaveConfig = require(Shared.Config.CaveConfig)
 local GameConfig = require(Shared.Config.GameConfig)
 local EconomyConfig = require(Shared.Config.EconomyConfig)
 local ScientistConfig = require(Shared.Config.ScientistConfig)
 
 local Build = require(script.Parent.Build)
+local Markers = require(script.Parent.Markers)
+local WorldGenerator = require(script.Parent.WorldGenerator)
+
+local Tags = Markers.Tags
 
 export type LabRefs = {
 	Index: number,
@@ -39,37 +51,57 @@ export type LabRefs = {
 	Spawn: BasePart,
 	EntrancePosition: Vector3,
 	Center: Vector3,
-	Facing: number,
+	Facing: Vector3, -- world direction the door faces (out of the lab)
+	ZoneBox: MapLayout.ZoneBox,
 }
 
-export type SpawnPoint = { Index: number, Position: Vector3, Luck: number, Tier: number }
+export type SpawnPoint = {
+	Index: number,
+	Position: Vector3,
+	Luck: number,
+	Tier: number,
+	Region: string,
+	Cave: boolean,
+}
+export type EnemySpawn = { Position: Vector3, EnemyId: string, Tier: number, Region: string }
+export type GuardianRef = { GuardId: string, EnemyId: string, Position: Vector3, Tier: number, Region: string }
+export type BossArenaRef = { BossId: string, Center: Vector3, Tier: number, Region: string }
+export type LandmarkRef = { LandmarkId: string, Position: Vector3, Radius: number }
+export type ShortcutRef = { ShortcutId: string, A: Vector3?, B: Vector3? }
 
 export type MapRefs = {
-	Root: Model,
+	Mode: string, -- "Generated" | "Authored"
+	World: Instance,
+	Runtime: Folder,
+	RuntimeFolders: { Capsules: Folder, Enemies: Folder, PlayerBases: Folder, QuestObjects: Folder, Events: Folder },
 	HubSpawn: SpawnLocation,
 	Labs: { LabRefs },
-	ShopCounter: BasePart,
+	Stations: { [string]: BasePart }, -- StationId -> counter part
+	ShopCounter: BasePart, -- weapons/armor shop (InventoryService)
+	GearCounters: { BasePart }, -- every station where gear may be bought/changed (EquipmentService)
 	ScientistCounter: BasePart,
 	SellCounter: BasePart,
 	SellPrompt: ProximityPrompt,
-	HubGatePosition: Vector3, -- just inside the hub at the Tier 1 gate (used to send players back)
 	CapsuleSpawns: { SpawnPoint },
-	EnemySpawns: { [number]: { Vector3 } }, -- per tier
-	BossArenaCenters: { [number]: Vector3 }, -- per tier
+	EnemySpawns: { EnemySpawn },
+	Guardians: { GuardianRef },
+	BossArenas: { [string]: BossArenaRef }, -- by BossId
+	Npcs: { [string]: CFrame }, -- NpcId -> where the NPC stands
+	QuestObjects: { [string]: Vector3 }, -- ObjectId -> position
+	Landmarks: { LandmarkRef },
+	Courses: { [string]: { BasePart } }, -- CourseId -> checkpoint pads in order (1 = start)
+	Shortcuts: { [string]: ShortcutRef },
+	Gates: { [string]: Vector3 }, -- ConnectionId -> position
+	ZoneOverrides: { MapLayout.ZoneBox }, -- authored MH_Zone boxes (checked before the config zones)
+	Problems: { string },
 }
 
 local MapBuilder = {}
 
 local COLORS = {
-	HubFloor = Color3.fromRGB(110, 115, 120),
-	HubWall = Color3.fromRGB(70, 75, 85),
 	LabFloor = Color3.fromRGB(200, 205, 210),
 	LabWall = Color3.fromRGB(235, 238, 240),
 	DoorClosed = Color3.fromRGB(220, 60, 60),
-	Forest = Color3.fromRGB(75, 100, 45),
-	Toxic = Color3.fromRGB(120, 255, 60),
-	Trunk = Color3.fromRGB(80, 60, 45),
-	Arena = Color3.fromRGB(60, 40, 70),
 }
 
 local function folder(name: string, parent: Instance): Folder
@@ -79,242 +111,45 @@ local function folder(name: string, parent: Instance): Folder
 	return f
 end
 
----------------------------------------------------------------------------------------------------
--- HUB
----------------------------------------------------------------------------------------------------
-
-local function buildStall(parent: Instance, position: Vector3, title: string, color: Color3): BasePart
-	local model = Instance.new("Model")
-	model.Name = title
-	model.Parent = parent
-	local counter = Build.part({
-		Name = "Counter",
-		Size = Vector3.new(14, 4, 4),
-		Position = position + Vector3.new(0, 2, 0),
-		Color = color,
-		Material = Enum.Material.Metal,
-		Parent = model,
-	})
-	for _, dx in { -6, 6 } do
-		Build.part({
-			Name = "Post",
-			Size = Vector3.new(1, 10, 1),
-			Position = position + Vector3.new(dx, 5, -3),
-			Color = Color3.fromRGB(50, 50, 55),
-			Parent = model,
-		})
-	end
-	Build.part({
-		Name = "Roof",
-		Size = Vector3.new(16, 1, 8),
-		Position = position + Vector3.new(0, 10.5, -2),
-		Color = color,
-		Parent = model,
-	})
-	Build.sign("Sign", position + Vector3.new(0, 12.5, -2), Vector3.new(0, 0, 1), Vector2.new(16, 3), title, model)
-	return counter
-end
-
-local function buildHub(root: Model, refs: any)
-	local hub = Instance.new("Model")
-	hub.Name = "Hub"
-	hub.Parent = root
-	local layout = MapLayout.Hub
-	local size = layout.Size
-	Build.part({
-		Name = "HubFloor",
-		Size = Vector3.new(size[1], 2, size[2]),
-		Position = Build.vec(layout.Center) - Vector3.new(0, 1, 0),
-		Color = COLORS.HubFloor,
-		Material = Enum.Material.Concrete,
-		Parent = hub,
-	})
-	-- Safe zone walls (gap on the east side for the Tier 1 gate)
-	local halfX, halfZ, wallH = size[1] / 2, size[2] / 2, 12
-	local walls = folder("Walls", hub)
-	Build.part({
-		Name = "NorthWall",
-		Size = Vector3.new(size[1], wallH, 2),
-		Position = Vector3.new(0, wallH / 2, -halfZ),
-		Color = COLORS.HubWall,
-		Parent = walls,
-	})
-	Build.part({
-		Name = "SouthWall",
-		Size = Vector3.new(size[1], wallH, 2),
-		Position = Vector3.new(0, wallH / 2, halfZ),
-		Color = COLORS.HubWall,
-		Parent = walls,
-	})
-	Build.part({
-		Name = "WestWall",
-		Size = Vector3.new(2, wallH, size[2]),
-		Position = Vector3.new(-halfX, wallH / 2, 0),
-		Color = COLORS.HubWall,
-		Parent = walls,
-	})
-	local gap = 24
-	local segment = (size[2] - gap) / 2
-	Build.part({
-		Name = "EastWallNorth",
-		Size = Vector3.new(2, wallH, segment),
-		Position = Vector3.new(halfX, wallH / 2, -(gap / 2 + segment / 2)),
-		Color = COLORS.HubWall,
-		Parent = walls,
-	})
-	Build.part({
-		Name = "EastWallSouth",
-		Size = Vector3.new(2, wallH, segment),
-		Position = Vector3.new(halfX, wallH / 2, gap / 2 + segment / 2),
-		Color = COLORS.HubWall,
-		Parent = walls,
-	})
-
-	-- Spawn
-	local spawn = Instance.new("SpawnLocation")
-	spawn.Name = "HubSpawn"
-	spawn.Anchored = true
-	spawn.Neutral = true
-	spawn.Duration = 0 -- no default ForceField; we use our own protection rules
-	spawn.Size = Vector3.new(12, 1, 12)
-	spawn.CFrame = CFrame.new(Build.vec(layout.SpawnPosition) + Vector3.new(0, 0.5, 0))
-	spawn.Color = Color3.fromRGB(90, 200, 120)
-	spawn.Material = Enum.Material.Neon
-	spawn.Parent = hub
-	refs.HubSpawn = spawn
-
-	-- Stations
-	local stations = folder("Stations", hub)
-	local shop = buildStall(stations, Build.vec(layout.ShopPosition), "EQUIPMENT SHOP", Color3.fromRGB(200, 120, 40))
-	local shopPrompt = Build.prompt(shop, "Open Shop", "Equipment", 0, GameConfig.StationDistance - 4)
-	shopPrompt:SetAttribute("OpensPanel", "Shop")
-	refs.ShopCounter = shop
-
-	local sci = buildStall(
-		stations,
-		Build.vec(layout.ScientistStallPosition),
-		"SCIENTIST UPGRADES",
-		Color3.fromRGB(60, 140, 220)
-	)
-	local sciPrompt = Build.prompt(sci, "Manage Scientists", "Scientists", 0, GameConfig.StationDistance - 4)
-	sciPrompt:SetAttribute("OpensPanel", "Scientists")
-	refs.ScientistCounter = sci
-
-	local sell =
-		buildStall(stations, Build.vec(layout.SellStationPosition), "SELL STATION", Color3.fromRGB(230, 200, 50))
-	refs.SellPrompt = Build.prompt(sell, "Sell All Loot", "Sell Station", 0.3, GameConfig.StationDistance - 4)
-	refs.SellCounter = sell
-
-	-- Info board
-	local info = Build.vec(layout.InfoBoardPosition)
-	Build.sign(
-		"InfoBoard",
-		info + Vector3.new(0, 7, 0),
-		Vector3.new(0, 0, -1),
-		Vector2.new(22, 12),
-		"MUTANT HUNTERS\n\n1. Go east into the Contaminated Forest\n2. Pick up a capsule and carry it home\n3. Deposit it in YOUR lab\n4. Scientists turn capsules into mutants\n5. Mutants earn coins\n\nThe hub and labs are SAFE. Outside, carriers can be attacked!",
-		hub
-	)
-
-	-- Tier 1 gate (east)
-	local gateX = MapLayout.Tier1.GatePosition[1]
-	for _, dz in { -13, 13 } do
-		Build.part({
-			Name = "GatePillar",
-			Size = Vector3.new(4, 20, 4),
-			Position = Vector3.new(gateX, 10, dz),
-			Color = Color3.fromRGB(60, 90, 40),
-			Parent = hub,
-		})
-	end
-	Build.part({
-		Name = "GateBeam",
-		Size = Vector3.new(4, 3, 30),
-		Position = Vector3.new(gateX, 21.5, 0),
-		Color = Color3.fromRGB(60, 90, 40),
-		Parent = hub,
-	})
-	Build.sign(
-		"GateSign",
-		Vector3.new(gateX - 2.5, 21.5, 0),
-		Vector3.new(-1, 0, 0),
-		Vector2.new(26, 3),
-		"TIER 1: CONTAMINATED FOREST  -  DANGER",
-		hub,
-		Color3.fromRGB(255, 230, 80)
-	)
-	refs.HubGatePosition = Vector3.new(gateX - 12, 3, 0)
-
-	-- Locked gates for future tiers (west wall)
-	for _, gate in MapLayout.LockedGates do
-		local p = Build.vec(gate.Position)
-		local tierInfo = BiomeConfig.Tiers[gate.Tier]
-		local color = Build.rgb(tierInfo.Color)
-		Build.part({
-			Name = "LockedGatePillarA",
-			Size = Vector3.new(3, 16, 3),
-			Position = p + Vector3.new(2, 8, -9),
-			Color = color,
-			Parent = hub,
-		})
-		Build.part({
-			Name = "LockedGatePillarB",
-			Size = Vector3.new(3, 16, 3),
-			Position = p + Vector3.new(2, 8, 9),
-			Color = color,
-			Parent = hub,
-		})
-		Build.part({
-			Name = "LockedBarrier",
-			Size = Vector3.new(1, 14, 15),
-			Position = p + Vector3.new(2, 7, 0),
-			Color = Color3.fromRGB(200, 40, 40),
-			Material = Enum.Material.ForceField,
-			Transparency = 0.3,
-			Parent = hub,
-		})
-		local requirement = if tierInfo.RequiredBossKey then " + defeat the previous boss" else ""
-		Build.sign(
-			"LockedSign",
-			p + Vector3.new(4, 17.5, 0),
-			Vector3.new(1, 0, 0),
-			Vector2.new(18, 4),
-			string.format(
-				"TIER %d: %s\nCOMING SOON\nRequires level %d%s",
-				gate.Tier,
-				string.upper(tierInfo.Name),
-				tierInfo.MinLevel,
-				requirement
-			),
-			hub,
-			color
-		)
-	end
+-- Lab zone (inside the walls). Labs are turned by multiples of 90 degrees, so the box is axis-aligned.
+local function labZone(index: number, c: Vector3): MapLayout.ZoneBox
+	local half = MapLayout.Lab.Size / 2 - 0.5
+	return {
+		Name = "Lab" .. index,
+		Min = { c.X - half, c.Y - 5, c.Z - half },
+		Max = { c.X + half, c.Y + 60, c.Z + half },
+		Safe = true,
+	}
 end
 
 ---------------------------------------------------------------------------------------------------
--- LABORATORIES
+-- LABORATORIES (built at runtime on every lab plot marker, inside Workspace.Runtime.PlayerBases)
 ---------------------------------------------------------------------------------------------------
 
-local function buildLab(parent: Instance, index: number): LabRefs
-	local centerArr, facing = MapLayout.GetLabPlacement(index)
-	local c = Build.vec(centerArr)
+local function buildLab(parent: Instance, index: number, plot: CFrame): LabRefs
+	-- `plot` = the lab plot marker's CFrame. Its position is the lab center on the floor, its local
+	-- +Z axis points out of the door (toward the hub plaza).
+	local c = plot.Position
 	local L = MapLayout.Lab
 	local S, H, D = L.Size, L.WallHeight, L.DoorWidth
-	local f = facing
+	local facing = plot:VectorToWorldSpace(Vector3.new(0, 0, 1))
 	local model = Instance.new("Model")
 	model.Name = "Lab_" .. index
 	model:SetAttribute("LabIndex", index)
 	model.Parent = parent
 
+	-- Lab-local offsets -> world. `at` gives a position, `cf` a rotated CFrame (for non-square parts).
+	local function cf(x: number, y: number, z: number): CFrame
+		return plot * CFrame.new(x, y, z)
+	end
 	local function at(x: number, y: number, z: number): Vector3
-		return c + Vector3.new(x, y, z * f) -- z offsets are mirrored for south-row labs
+		return cf(x, y, z).Position
 	end
 
 	Build.part({
 		Name = "Floor",
 		Size = Vector3.new(S, 0.2, S),
-		Position = at(0, 0.1, 0),
+		CFrame = cf(0, 0.1, 0),
 		Color = COLORS.LabFloor,
 		Material = Enum.Material.SmoothPlastic,
 		Parent = model,
@@ -322,21 +157,21 @@ local function buildLab(parent: Instance, index: number): LabRefs
 	Build.part({
 		Name = "BackWall",
 		Size = Vector3.new(S, H, 1),
-		Position = at(0, H / 2, -S / 2),
+		CFrame = cf(0, H / 2, -S / 2),
 		Color = COLORS.LabWall,
 		Parent = model,
 	})
 	Build.part({
 		Name = "LeftWall",
 		Size = Vector3.new(1, H, S),
-		Position = at(-S / 2, H / 2, 0),
+		CFrame = cf(-S / 2, H / 2, 0),
 		Color = COLORS.LabWall,
 		Parent = model,
 	})
 	Build.part({
 		Name = "RightWall",
 		Size = Vector3.new(1, H, S),
-		Position = at(S / 2, H / 2, 0),
+		CFrame = cf(S / 2, H / 2, 0),
 		Color = COLORS.LabWall,
 		Parent = model,
 	})
@@ -344,14 +179,14 @@ local function buildLab(parent: Instance, index: number): LabRefs
 	Build.part({
 		Name = "FrontWallLeft",
 		Size = Vector3.new(segment, H, 1),
-		Position = at(-(D / 2 + segment / 2), H / 2, S / 2),
+		CFrame = cf(-(D / 2 + segment / 2), H / 2, S / 2),
 		Color = COLORS.LabWall,
 		Parent = model,
 	})
 	Build.part({
 		Name = "FrontWallRight",
 		Size = Vector3.new(segment, H, 1),
-		Position = at(D / 2 + segment / 2, H / 2, S / 2),
+		CFrame = cf(D / 2 + segment / 2, H / 2, S / 2),
 		Color = COLORS.LabWall,
 		Parent = model,
 	})
@@ -359,7 +194,7 @@ local function buildLab(parent: Instance, index: number): LabRefs
 	Build.part({
 		Name = "Lintel",
 		Size = Vector3.new(D, H - doorHeight, 1),
-		Position = at(0, doorHeight + (H - doorHeight) / 2, S / 2),
+		CFrame = cf(0, doorHeight + (H - doorHeight) / 2, S / 2),
 		Color = COLORS.LabWall,
 		Parent = model,
 	})
@@ -367,7 +202,7 @@ local function buildLab(parent: Instance, index: number): LabRefs
 	local door = Build.part({
 		Name = "Door",
 		Size = Vector3.new(D, doorHeight, 0.6),
-		Position = at(0, doorHeight / 2, S / 2),
+		CFrame = cf(0, doorHeight / 2, S / 2),
 		Color = COLORS.DoorClosed,
 		Material = Enum.Material.ForceField,
 		Transparency = 0.2,
@@ -380,7 +215,7 @@ local function buildLab(parent: Instance, index: number): LabRefs
 	local signLabel = Build.sign(
 		"OwnerSign",
 		at(0, H + 1.6, S / 2 + 0.2),
-		Vector3.new(0, 0, f),
+		facing,
 		Vector2.new(S - 4, 3),
 		"LAB " .. index .. " - AVAILABLE",
 		model
@@ -390,7 +225,7 @@ local function buildLab(parent: Instance, index: number): LabRefs
 	local panel = Build.part({
 		Name = "DoorPanel",
 		Size = Vector3.new(2, 3, 0.5),
-		Position = at(D / 2 + 3, 4, S / 2 - 1),
+		CFrame = cf(D / 2 + 3, 4, S / 2 - 1),
 		Color = Color3.fromRGB(40, 40, 50),
 		Material = Enum.Material.Metal,
 		Parent = model,
@@ -416,7 +251,7 @@ local function buildLab(parent: Instance, index: number): LabRefs
 		local bench = Build.part({
 			Name = "ResearchBench" .. (k + 1),
 			Size = Vector3.new(4, 3, 6),
-			Position = at(S / 2 - 4, 1.5, -10 + k * 8),
+			CFrame = cf(S / 2 - 4, 1.5, -10 + k * 8),
 			Color = Color3.fromRGB(90, 110, 140),
 			Material = Enum.Material.Metal,
 			Parent = model,
@@ -450,7 +285,7 @@ local function buildLab(parent: Instance, index: number): LabRefs
 	local spawn = Build.part({
 		Name = "LabSpawnPad",
 		Size = Vector3.new(6, 0.2, 6),
-		Position = at(-2, 0.3, 4),
+		CFrame = cf(-2, 0.3, 4),
 		Color = Color3.fromRGB(90, 200, 120),
 		Material = Enum.Material.Neon,
 		Transparency = 0.5,
@@ -474,277 +309,416 @@ local function buildLab(parent: Instance, index: number): LabRefs
 		Spawn = spawn,
 		EntrancePosition = at(0, 3, S / 2 + 7),
 		Center = c,
-		Facing = f,
+		Facing = facing,
+		ZoneBox = labZone(index, c),
 	}
 end
 
 ---------------------------------------------------------------------------------------------------
--- TIER 1: CONTAMINATED FOREST
+-- MODE + RUNTIME
 ---------------------------------------------------------------------------------------------------
 
-local function isClear(x: number, z: number, avoid: { { number } }, radius: number): boolean
-	for _, p in avoid do
-		local dx, dz = x - p[1], z - p[2]
-		if dx * dx + dz * dz < radius * radius then
-			return false
-		end
-	end
-	return true
-end
+-- Decides the map mode and makes sure Workspace.World exists. Never touches an authored world.
+local function prepareWorld(): (string, Instance)
+	local mode = WorldConfig.MapMode
+	local existing = workspace:FindFirstChild("World")
+	local isGenerated = existing ~= nil and existing:GetAttribute("MH_Generated") == true
 
-local function buildTier1(root: Model, refs: any)
-	local area = Instance.new("Model")
-	area.Name = "Tier1_ContaminatedForest"
-	area.Parent = root
-	local layout = MapLayout.Tier1
-	local gc, gs = layout.GroundCenter, layout.GroundSize
-	local minX, maxX = gc[1] - gs[1] / 2, gc[1] + gs[1] / 2
-	local minZ, maxZ = gc[3] - gs[2] / 2, gc[3] + gs[2] / 2
-
-	Build.part({
-		Name = "Ground",
-		Size = Vector3.new(gs[1], 2, gs[2]),
-		Position = Vector3.new(gc[1], -1, gc[3]),
-		Color = COLORS.Forest,
-		Material = Enum.Material.Grass,
-		Parent = area,
-	})
-	-- Bridge from the hub gate to the forest
-	local gateX = layout.GatePosition[1]
-	Build.part({
-		Name = "Bridge",
-		Size = Vector3.new(minX - gateX, 2, 24),
-		Position = Vector3.new((gateX + minX) / 2, -1, 0),
-		Color = Color3.fromRGB(90, 80, 60),
-		Material = Enum.Material.WoodPlanks,
-		Parent = area,
-	})
-
-	-- Toxic barrier around the forest so players don't walk off the edge
-	local barrier = folder("Barrier", area)
-	local function wall(name: string, size: Vector3, pos: Vector3)
-		Build.part({
-			Name = name,
-			Size = size,
-			Position = pos,
-			Color = COLORS.Toxic,
-			Material = Enum.Material.ForceField,
-			Transparency = 0.5,
-			Parent = barrier,
-		})
-	end
-	local bh = 30
-	wall("North", Vector3.new(gs[1], bh, 2), Vector3.new(gc[1], bh / 2, minZ))
-	wall("South", Vector3.new(gs[1], bh, 2), Vector3.new(gc[1], bh / 2, maxZ))
-	wall("East", Vector3.new(2, bh, gs[2]), Vector3.new(maxX, bh / 2, gc[3]))
-	local westSeg = (gs[2] - 24) / 2
-	wall("WestNorth", Vector3.new(2, bh, westSeg), Vector3.new(minX, bh / 2, minZ + westSeg / 2))
-	wall("WestSouth", Vector3.new(2, bh, westSeg), Vector3.new(minX, bh / 2, maxZ - westSeg / 2))
-
-	-- Parkour tower: a spiral of platforms leading to a high-luck capsule spawn
-	local parkour = folder("Parkour", area)
-	local pb = Build.vec(layout.ParkourBase)
-	local steps, radius, rise = 10, 14, 4.5
-	for i = 1, steps do
-		local angle = i * 0.8
-		local pos = pb + Vector3.new(math.cos(angle) * radius, i * rise, math.sin(angle) * radius)
-		local hue = (i / steps) * 0.3
-		Build.part({
-			Name = "Step" .. i,
-			Size = Vector3.new(7, 1, 7),
-			Position = pos,
-			Color = Color3.fromHSV(0.25 + hue, 0.7, 0.9),
-			Material = Enum.Material.SmoothPlastic,
-			Parent = parkour,
-		})
-	end
-	local topY = (steps + 1) * rise
-	Build.part({
-		Name = "Summit",
-		Size = Vector3.new(12, 1, 12),
-		Position = pb + Vector3.new(0, topY, 0),
-		Color = Color3.fromRGB(255, 200, 60),
-		Material = Enum.Material.Neon,
-		Parent = parkour,
-	})
-	Build.part({
-		Name = "Pillar",
-		Size = Vector3.new(4, topY - 1, 4),
-		Position = pb + Vector3.new(0, (topY - 1) / 2, 0),
-		Color = Color3.fromRGB(70, 70, 60),
-		Parent = parkour,
-	})
-	Build.sign(
-		"ParkourSign",
-		pb + Vector3.new(-radius - 6, 6, 0),
-		Vector3.new(-1, 0, 0),
-		Vector2.new(12, 4),
-		"PARKOUR TOWER\nRare capsules at the top!",
-		parkour,
-		Color3.fromRGB(255, 220, 90)
-	)
-
-	-- Boss arena
-	local arena = folder("BossArena", area)
-	local ac = Build.vec(layout.BossArenaCenter)
-	local ar = layout.BossArenaRadius
-	Build.disc("ArenaFloor", ac + Vector3.new(0, 0.15, 0), ar * 2, 0.3, COLORS.Arena, Enum.Material.Slate, arena)
-	local segments = 24
-	for i = 0, segments - 1 do
-		local a = (i / segments) * math.pi * 2
-		if math.abs(a - math.pi) > 0.45 then -- leave an entrance facing west (toward the hub)
-			local pos = ac + Vector3.new(math.cos(a) * ar, 4, math.sin(a) * ar)
-			Build.part({
-				Name = "ArenaWall",
-				Size = Vector3.new(1.5, 8, 2 * math.pi * ar / segments + 0.6),
-				CFrame = CFrame.new(pos) * CFrame.Angles(0, -a, 0),
-				Color = Color3.fromRGB(50, 30, 55),
-				Material = Enum.Material.Slate,
-				Parent = arena,
-			})
-		end
-	end
-	Build.sign(
-		"ArenaSign",
-		ac + Vector3.new(-ar - 4, 10, 0),
-		Vector3.new(-1, 0, 0),
-		Vector2.new(16, 4),
-		"BOSS ARENA\nTHE ROT KING",
-		arena,
-		Color3.fromRGB(255, 80, 80)
-	)
-
-	-- Capsule spawn points
-	local spawnsFolder = folder("CapsuleSpawns", area)
-	local avoid: { { number } } = {}
-	for i, sp in layout.CapsuleSpawns do
-		local pos = Build.vec(sp.Position)
-		if sp.Parkour then
-			pos = pb + Vector3.new(0, topY + 0.5, 0)
-		end
-		local marker = Build.disc(
-			"CapsuleSpawn" .. i,
-			pos + Vector3.new(0, 0.05, 0),
-			5,
-			0.1,
-			Color3.fromRGB(150, 255, 150),
-			Enum.Material.Neon,
-			spawnsFolder
-		)
-		marker.Transparency = 0.6
-		marker.CanCollide = false
-		marker.CanQuery = false
-		table.insert(refs.CapsuleSpawns, { Index = i, Position = pos, Luck = sp.Luck, Tier = 1 })
-		table.insert(avoid, { pos.X, pos.Z })
-	end
-	local enemySpawns = {}
-	for _, p in layout.EnemySpawns do
-		table.insert(enemySpawns, Build.vec(p))
-		table.insert(avoid, { p[1], p[3] })
-	end
-	refs.EnemySpawns[1] = enemySpawns
-	refs.BossArenaCenters[1] = ac
-
-	-- Trees (fixed random seed = same forest every time)
-	local trees = folder("Trees", area)
-	local rng = Random.new(layout.TreeSeed)
-	local placed = 0
-	local tries = 0
-	while placed < layout.TreeCount and tries < layout.TreeCount * 20 do
-		tries += 1
-		local x = rng:NextNumber(minX + 10, maxX - 10)
-		local z = rng:NextNumber(minZ + 10, maxZ - 10)
-		local nearBridge = x < minX + 40 and math.abs(z) < 25
-		local nearArena = (Vector3.new(x, 0, z) - ac).Magnitude < ar + 12
-		local nearParkour = (Vector3.new(x, 0, z) - pb).Magnitude < radius + 14
-		if not nearBridge and not nearArena and not nearParkour and isClear(x, z, avoid, 12) then
-			placed += 1
-			local height = rng:NextNumber(12, 22)
-			local trunkWidth = rng:NextNumber(1.6, 2.6)
-			Build.part({
-				Name = "Trunk",
-				Shape = Enum.PartType.Cylinder,
-				Size = Vector3.new(height, trunkWidth, trunkWidth),
-				CFrame = CFrame.new(x, height / 2, z) * CFrame.Angles(0, 0, math.rad(90)),
-				Color = COLORS.Trunk,
-				Material = Enum.Material.Wood,
-				Parent = trees,
-			})
-			local canopy = rng:NextNumber(9, 15)
-			Build.part({
-				Name = "Canopy",
-				Shape = Enum.PartType.Ball,
-				Size = Vector3.new(canopy, canopy, canopy),
-				Position = Vector3.new(x, height + canopy * 0.3, z),
-				Color = Color3.fromHSV(rng:NextNumber(0.2, 0.3), 0.6, rng:NextNumber(0.35, 0.55)),
-				Material = Enum.Material.Grass,
-				CanCollide = false,
-				CanQuery = false, -- shots and raycasts pass through leaves
-				Parent = trees,
-			})
-			table.insert(avoid, { x, z })
-		end
+	if mode == "Auto" then
+		mode = if existing and not isGenerated then "Authored" else "Generated"
 	end
 
-	-- Toxic pools (decoration)
-	local pools = folder("ToxicPools", area)
-	local poolCount = 0
-	tries = 0
-	while poolCount < 8 and tries < 200 do
-		tries += 1
-		local x = rng:NextNumber(minX + 30, maxX - 30)
-		local z = rng:NextNumber(minZ + 30, maxZ - 30)
-		local nearArena = (Vector3.new(x, 0, z) - ac).Magnitude < ar + 15
-		if not nearArena and isClear(x, z, avoid, 14) then
-			poolCount += 1
-			local pool = Build.disc(
-				"ToxicPool",
-				Vector3.new(x, 0.05, z),
-				rng:NextNumber(10, 18),
-				0.2,
-				COLORS.Toxic,
-				Enum.Material.Neon,
-				pools
+	if mode == "Authored" then
+		if not existing then
+			error(
+				'[MapBuilder] MapMode is "Authored" but Workspace.World does not exist. Build it in Studio '
+					.. '(see MAP_BUILDING_GUIDE.md) or set WorldConfig.MapMode = "Auto".'
 			)
-			pool.CanCollide = false
-			pool.Transparency = 0.2
-			table.insert(avoid, { x, z })
 		end
+		return "Authored", existing :: Instance
 	end
-end
 
----------------------------------------------------------------------------------------------------
-
-function MapBuilder.build(): MapRefs
-	local existing = workspace:FindFirstChild("Map")
+	-- Generated mode. Only a World that code made itself may be replaced.
 	if existing then
+		if not isGenerated then
+			error(
+				'[MapBuilder] MapMode is "Generated" but Workspace.World was built by hand (no MH_Generated '
+					.. 'attribute). Refusing to delete it. Use MapMode "Auto"/"Authored", or rename the folder.'
+			)
+		end
 		existing:Destroy()
 	end
-	-- If the place was made from Studio's "Baseplate" template, remove the template's floor and
-	-- spawn so they don't overlap the generated hub (everything is generated by code).
+	-- Studio's "Baseplate" template adds a floor and a spawn that overlap the generated hub. Only in
+	-- generated mode, and only those two exact template objects, are removed.
 	for _, name in { "Baseplate", "SpawnLocation" } do
 		local templatePart = workspace:FindFirstChild(name)
 		if templatePart and templatePart:IsA("BasePart") then
 			templatePart:Destroy()
 		end
 	end
-	local root = Instance.new("Model")
-	root.Name = "Map"
+	-- Sculpted terrain is never overwritten: the generator only writes terrain into an empty place.
+	local terrainEmpty = workspace.Terrain:CountCells() == 0
+	if not terrainEmpty then
+		warn("[MapBuilder] Terrain already exists: generated mode keeps it and adds only parts and markers.")
+	end
+	return "Generated", WorldGenerator.generate(terrainEmpty)
+end
 
+local function prepareRuntime(): Folder
+	local old = workspace:FindFirstChild("Runtime")
+	if old then
+		if old:GetAttribute("MH_Runtime") ~= true then
+			error(
+				"[MapBuilder] Workspace.Runtime exists but was not created by the game. Rename it: "
+					.. "Runtime is reserved for objects the server creates while running."
+			)
+		end
+		old:Destroy()
+	end
+	local runtime = Instance.new("Folder")
+	runtime.Name = "Runtime"
+	runtime:SetAttribute("MH_Runtime", true)
+	runtime.Parent = workspace
+	return runtime
+end
+
+---------------------------------------------------------------------------------------------------
+-- MARKERS
+---------------------------------------------------------------------------------------------------
+
+local function partOf(instance: Instance, problems: { string }): BasePart?
+	if instance:IsA("BasePart") then
+		return instance
+	end
+	table.insert(problems, instance:GetFullName() .. " is tagged as a marker but is not a Part")
+	return nil
+end
+
+local function region(instance: Instance, problems: { string }): string
+	local value = Markers.attr(instance, "Region", "string", problems)
+	if value and WorldConfig.RegionScaling[value] then
+		return value
+	end
+	if value then
+		table.insert(problems, instance:GetFullName() .. ': Region must be "A", "B" or "C"')
+	end
+	return "A"
+end
+
+local function stationPrompt(counter: BasePart, station: any): ProximityPrompt?
+	local distance = GameConfig.StationDistance - 4
+	if station.Id == "SellStation" then
+		return Build.prompt(counter, "Sell All Loot", "Sell Station", 0.3, distance)
+	elseif station.Panel then
+		local prompt = Build.prompt(counter, "Open", station.Title, 0, distance)
+		prompt:SetAttribute("OpensPanel", station.Panel)
+		return prompt
+	end
+	return nil
+end
+
+local function readHub(world: Instance, refs: any, problems: { string }, fatal: { string })
+	local spawns = Markers.collect(world, Tags.HubSpawn)
+	if #spawns == 0 or not spawns[1]:IsA("SpawnLocation") then
+		table.insert(fatal, "missing a SpawnLocation tagged " .. Tags.HubSpawn .. " (the hub spawn)")
+	else
+		refs.HubSpawn = spawns[1]
+	end
+
+	local byId: { [string]: BasePart } = {}
+	for _, instance in Markers.collect(world, Tags.Station) do
+		local part = partOf(instance, problems)
+		local id = Markers.attr(instance, "StationId", "string", problems)
+		if part and id then
+			byId[id] = part
+		end
+	end
+	refs.Stations = byId
+	refs.GearCounters = {}
+	for _, station in MapLayout.Hub.Stations do
+		local counter = byId[station.Id]
+		if not counter then
+			table.insert(problems, "missing hub station marker " .. Tags.Station .. " with StationId " .. station.Id)
+		else
+			local prompt = stationPrompt(counter, station)
+			if station.Id == "SellStation" then
+				refs.SellPrompt = prompt
+			end
+			if station.Panel == "Shop" or station.Panel == "Gear" then
+				table.insert(refs.GearCounters, counter)
+			end
+		end
+	end
+	refs.ShopCounter = byId.WeaponShop
+	refs.ScientistCounter = byId.ScientistStation
+	refs.SellCounter = byId.SellStation
+	for _, required in { "WeaponShop", "ScientistStation", "SellStation", "BackpackShop", "EnchantStation" } do
+		if not byId[required] then
+			table.insert(fatal, "missing required station " .. required)
+		end
+	end
+end
+
+local function readLabs(world: Instance, refs: any, problems: { string }, fatal: { string })
+	local plots: { [number]: BasePart } = {}
+	for _, instance in Markers.collect(world, Tags.LabPlot) do
+		local part = partOf(instance, problems)
+		local index = Markers.attr(instance, "LabIndex", "number", problems)
+		if part and index then
+			if plots[index] then
+				table.insert(problems, "two lab plots have LabIndex " .. index .. ": " .. part:GetFullName())
+			end
+			plots[index] = part
+		end
+	end
+	for i = 1, MapLayout.Lab.Count do
+		local plot = plots[i]
+		if not plot then
+			table.insert(fatal, string.format("missing lab plot %d (%s with LabIndex = %d)", i, Tags.LabPlot, i))
+		else
+			-- Only the plot's position and yaw are used (tilted plots are flattened).
+			local p = plot.Position
+			local look = plot.CFrame:VectorToWorldSpace(Vector3.new(0, 0, 1))
+			local yaw = math.atan2(look.X, look.Z)
+			local snapped = math.floor(yaw / (math.pi / 2) + 0.5) * (math.pi / 2)
+			if math.abs(yaw - snapped) > 0.02 then
+				table.insert(problems, plot:GetFullName() .. " is not turned by a multiple of 90 degrees (snapped)")
+			end
+			local plotCFrame = CFrame.new(p.X, p.Y + plot.Size.Y / 2, p.Z) * CFrame.Angles(0, snapped, 0)
+			refs.Labs[i] = buildLab(refs.RuntimeFolders.PlayerBases, i, plotCFrame)
+		end
+	end
+end
+
+local function readGameplay(world: Instance, refs: any, problems: { string })
+	for i, instance in Markers.collect(world, Tags.CapsuleSpawn) do
+		local tier = Markers.attr(instance, "Tier", "number", problems)
+		local luck = instance:GetAttribute("Luck")
+		if tier and instance:IsA("BasePart") then
+			table.insert(refs.CapsuleSpawns, {
+				Index = i,
+				Position = instance.Position,
+				Luck = if type(luck) == "number" then luck else 1,
+				Tier = tier,
+				Region = region(instance, problems),
+				Cave = instance:GetAttribute("Cave") == true,
+			})
+		end
+	end
+	for _, instance in Markers.collect(world, Tags.EnemySpawn) do
+		local enemyId = Markers.attr(instance, "EnemyId", "string", problems)
+		local tier = Markers.attr(instance, "Tier", "number", problems)
+		if enemyId and tier and instance:IsA("BasePart") then
+			table.insert(
+				refs.EnemySpawns,
+				{ Position = instance.Position, EnemyId = enemyId, Tier = tier, Region = region(instance, problems) }
+			)
+		end
+	end
+	for _, instance in Markers.collect(world, Tags.Guardian) do
+		local guardId = Markers.attr(instance, "GuardId", "string", problems)
+		local enemyId = Markers.attr(instance, "EnemyId", "string", problems)
+		local tier = Markers.attr(instance, "Tier", "number", problems)
+		if guardId and enemyId and tier and instance:IsA("BasePart") then
+			table.insert(refs.Guardians, {
+				GuardId = guardId,
+				EnemyId = enemyId,
+				Position = instance.Position,
+				Tier = tier,
+				Region = region(instance, problems),
+			})
+		end
+	end
+	for _, instance in Markers.collect(world, Tags.BossArena) do
+		local bossId = Markers.attr(instance, "BossId", "string", problems)
+		local tier = Markers.attr(instance, "Tier", "number", problems)
+		if bossId and tier and instance:IsA("BasePart") then
+			refs.BossArenas[bossId] =
+				{ BossId = bossId, Center = instance.Position, Tier = tier, Region = region(instance, problems) }
+		end
+	end
+	for _, instance in Markers.collect(world, Tags.Npc) do
+		local npcId = Markers.attr(instance, "NpcId", "string", problems)
+		if npcId and instance:IsA("BasePart") then
+			refs.Npcs[npcId] = instance.CFrame
+		end
+	end
+	for _, instance in Markers.collect(world, Tags.QuestObject) do
+		local objectId = Markers.attr(instance, "ObjectId", "string", problems)
+		if objectId and instance:IsA("BasePart") then
+			refs.QuestObjects[objectId] = instance.Position
+		end
+	end
+	for _, instance in Markers.collect(world, Tags.Landmark) do
+		local landmarkId = Markers.attr(instance, "LandmarkId", "string", problems)
+		local radius = Markers.attr(instance, "Radius", "number", problems)
+		if landmarkId and radius and instance:IsA("BasePart") then
+			table.insert(refs.Landmarks, { LandmarkId = landmarkId, Position = instance.Position, Radius = radius })
+		end
+	end
+	local courses: { [string]: { [number]: BasePart } } = {}
+	for _, instance in Markers.collect(world, Tags.Checkpoint) do
+		local courseId = Markers.attr(instance, "CourseId", "string", problems)
+		local index = Markers.attr(instance, "Index", "number", problems)
+		local part = partOf(instance, problems)
+		if courseId and index and part then
+			part.CanTouch = true -- QuestService listens to Touched on checkpoints
+			courses[courseId] = courses[courseId] or {}
+			courses[courseId][index] = part
+		end
+	end
+	for courseId, pads in courses do
+		local ordered = {}
+		for i = 1, #pads do
+			ordered[i] = pads[i]
+		end
+		local count = 0
+		for _ in pads do
+			count += 1
+		end
+		if count ~= #ordered or #ordered < 2 then
+			table.insert(problems, "parkour course " .. courseId .. " needs checkpoints numbered 1..N without gaps")
+		else
+			refs.Courses[courseId] = ordered
+		end
+	end
+	for _, instance in Markers.collect(world, Tags.Shortcut) do
+		local shortcutId = Markers.attr(instance, "ShortcutId", "string", problems)
+		local endName = Markers.attr(instance, "End", "string", problems)
+		if shortcutId and endName and instance:IsA("BasePart") then
+			local entry = refs.Shortcuts[shortcutId] or { ShortcutId = shortcutId }
+			if endName == "A" then
+				entry.A = instance.Position
+			elseif endName == "B" then
+				entry.B = instance.Position
+			else
+				table.insert(problems, instance:GetFullName() .. ': End must be "A" or "B"')
+			end
+			refs.Shortcuts[shortcutId] = entry
+		end
+	end
+	for _, instance in Markers.collect(world, Tags.Gate) do
+		local connectionId = Markers.attr(instance, "ConnectionId", "string", problems)
+		if connectionId and instance:IsA("BasePart") then
+			refs.Gates[connectionId] = instance.Position
+		end
+	end
+	-- Optional authored zone boxes (must be axis-aligned: rotation 0/90/180/270 around Y only).
+	for _, instance in Markers.collect(world, Tags.Zone) do
+		local name = Markers.attr(instance, "ZoneName", "string", problems)
+		if name and instance:IsA("BasePart") then
+			local tier = instance:GetAttribute("Tier")
+			local layer = instance:GetAttribute("CaveLayer")
+			local regionValue = instance:GetAttribute("Region")
+			local size = instance.CFrame:VectorToWorldSpace(instance.Size)
+			local half = Vector3.new(math.abs(size.X), math.abs(size.Y), math.abs(size.Z)) / 2
+			local p = instance.Position
+			table.insert(refs.ZoneOverrides, {
+				Name = name,
+				Min = { p.X - half.X, p.Y - half.Y, p.Z - half.Z },
+				Max = { p.X + half.X, p.Y + half.Y, p.Z + half.Z },
+				Safe = instance:GetAttribute("Safe") == true,
+				Tier = if type(tier) == "number" then tier else nil,
+				Region = if type(regionValue) == "string" then regionValue else nil,
+				CaveLayer = if type(layer) == "number" then layer else nil,
+			})
+		end
+	end
+end
+
+-- Config entries that should have a marker. Missing ones are reported (the feature just stays off).
+local function checkExpected(refs: any, problems: { string })
+	for _, arena in WorldConfig.BossArenas do
+		if not refs.BossArenas[arena.BossId] then
+			table.insert(problems, "missing boss arena marker for " .. arena.BossId)
+		end
+	end
+	for _, arena in CaveConfig.BossArenas do
+		if not refs.BossArenas[arena.BossId] then
+			table.insert(problems, "missing boss arena marker for " .. arena.BossId)
+		end
+	end
+	for _, placement in CaveConfig.NpcPlacements do
+		if not refs.Npcs[placement.NpcId] then
+			table.insert(problems, "missing NPC marker for " .. placement.NpcId)
+		end
+	end
+	for _, placement in CaveConfig.ObjectPlacements do
+		if not refs.QuestObjects[placement.ObjectId] then
+			table.insert(problems, "missing quest object marker for " .. placement.ObjectId)
+		end
+	end
+	for _, list in { CaveConfig.Courses, CaveConfig.SurfaceCourses } do
+		for _, course in list do
+			if not refs.Courses[course.CourseId] then
+				table.insert(problems, "missing parkour checkpoints for " .. course.CourseId)
+			end
+		end
+	end
+	for _, shortcut in CaveConfig.Shortcuts do
+		local entry = refs.Shortcuts[shortcut.ShortcutId]
+		if not entry or not entry.A or not entry.B then
+			table.insert(problems, "shortcut " .. shortcut.ShortcutId .. " needs both End A and End B markers")
+		end
+	end
+	if #refs.CapsuleSpawns == 0 then
+		table.insert(problems, "no capsule spawn markers: no capsules will appear")
+	end
+	if #refs.EnemySpawns == 0 then
+		table.insert(problems, "no enemy spawn markers: no regular enemies will appear")
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+
+function MapBuilder.build(): MapRefs
+	local mode, world = prepareWorld()
+	local runtime = prepareRuntime()
+	local runtimeFolders = {
+		Capsules = folder("Capsules", runtime),
+		Enemies = folder("Enemies", runtime),
+		PlayerBases = folder("PlayerBases", runtime),
+		QuestObjects = folder("QuestObjects", runtime),
+		Events = folder("Events", runtime),
+	}
 	local refs: any = {
-		Root = root,
+		Mode = mode,
+		World = world,
+		Runtime = runtime,
+		RuntimeFolders = runtimeFolders,
 		Labs = {},
 		CapsuleSpawns = {},
 		EnemySpawns = {},
-		BossArenaCenters = {},
+		Guardians = {},
+		BossArenas = {},
+		Npcs = {},
+		QuestObjects = {},
+		Landmarks = {},
+		Courses = {},
+		Shortcuts = {},
+		Gates = {},
+		ZoneOverrides = {},
+		Problems = {},
 	}
-	buildHub(root, refs)
-	local labsFolder = folder("Labs", root)
-	for i = 1, MapLayout.Lab.Count do
-		refs.Labs[i] = buildLab(labsFolder, i)
+	local fatal: { string } = {}
+	readHub(world, refs, refs.Problems, fatal)
+	readLabs(world, refs, refs.Problems, fatal)
+	readGameplay(world, refs, refs.Problems)
+	checkExpected(refs, refs.Problems)
+
+	if #refs.Problems > 0 then
+		warn(
+			string.format(
+				"[MapBuilder] %s world has %d marker problem(s):\n  - %s",
+				mode,
+				#refs.Problems,
+				table.concat(refs.Problems, "\n  - ")
+			)
+		)
 	end
-	buildTier1(root, refs)
-	root.Parent = workspace
+	if #fatal > 0 then
+		error("[MapBuilder] the world cannot be used:\n  - " .. table.concat(fatal, "\n  - "))
+	end
 	return refs :: MapRefs
 end
 

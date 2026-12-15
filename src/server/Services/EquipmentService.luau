@@ -90,10 +90,17 @@ local function isNearShop(player: Player): boolean
 	if not root or not root:IsA("BasePart") then
 		return false
 	end
-	local counter = MapService:GetRefs().ShopCounter
-	return ZoneService:IsInSafeZone(player)
-		and (root.Position - counter.Position).Magnitude
-			<= GameConfig.StationDistance + GameConfig.DistanceTolerance
+	if not ZoneService:IsInSafeZone(player) then
+		return false
+	end
+	-- Any gear station counts (weapons/armor, backpacks, enchantments are separate stalls since v0.3).
+	local limit = GameConfig.StationDistance + GameConfig.DistanceTolerance
+	for _, counter in MapService:GetRefs().GearCounters do
+		if (root.Position - counter.Position).Magnitude <= limit then
+			return true
+		end
+	end
+	return false
 end
 
 local function gearContext(player: Player): { InCombat: boolean, InSafeZone: boolean, CarriedCount: number }

@@ -36,6 +36,14 @@ export type PlayerData = {
 	Lab: { UpgradeLevel: number }, -- v2
 	Progression: { HighestTierUnlocked: number }, -- v2 (tier unlock notification shown once)
 	DefeatedBosses: { [string]: boolean },
+	Quests: {
+		Active: { [string]: any },
+		Claimed: { [string]: boolean },
+		LastClaimAt: { [string]: number },
+		Completions: { [string]: number },
+	}, -- v3
+	Story: { [string]: { [string]: boolean } }, -- v3: Npcs, Clues, Chapters, Flags, Shortcuts, Titles, Discoveries
+	Collection: { Eggs: { [string]: any }, Index: { [string]: number } }, -- v3: unopened eggs + hatch index
 	Stats: { [string]: number },
 	CreatedAt: number,
 }
@@ -47,8 +55,11 @@ local DataSchema = {}
 	  1: v0.1 prototype
 	  2: v0.2 backpacks (OwnedBackpacks, EquippedBackpack), Enchantments, Lab.UpgradeLevel,
 	     Progression.HighestTierUnlocked, Stats.EnchantmentsFound
+	  3: v0.3 world/cave storyline: Quests (Active, Claimed, LastClaimAt, Completions),
+	     Story (Npcs, Clues, Chapters, Flags, Shortcuts, Titles, Discoveries),
+	     Collection (Eggs, Index), Stats.QuestsCompleted, Stats.EggsHatched
 ]]
-DataSchema.CURRENT_VERSION = 2
+DataSchema.CURRENT_VERSION = 3
 
 --[[
 	Creates data for a brand new player.
@@ -87,6 +98,17 @@ function DataSchema.createDefault(starter: any, makeId: () -> string, now: numbe
 		Lab = { UpgradeLevel = 1 },
 		Progression = { HighestTierUnlocked = 1 },
 		DefeatedBosses = {},
+		Quests = { Active = {}, Claimed = {}, LastClaimAt = {}, Completions = {} },
+		Story = {
+			Npcs = {},
+			Clues = {},
+			Chapters = { CH1 = true },
+			Flags = {},
+			Shortcuts = {},
+			Titles = {},
+			Discoveries = {},
+		},
+		Collection = { Eggs = {}, Index = {} },
 		Stats = {
 			CapsulesDeposited = 0,
 			ResearchCompleted = 0,
@@ -96,6 +118,8 @@ function DataSchema.createDefault(starter: any, makeId: () -> string, now: numbe
 			Deaths = 0,
 			CapsulesLost = 0,
 			EnchantmentsFound = 0,
+			QuestsCompleted = 0,
+			EggsHatched = 0,
 		},
 		CreatedAt = now,
 	}
@@ -136,6 +160,22 @@ MIGRATIONS[2] = function(data: any)
 	end
 end
 
+--[[
+	v2 -> v3 (world + cave storyline). Only ADDS empty containers: no existing value is changed.
+	Chapter 1 is unlocked by QuestLogic.repair (runs on every load), which also fixes broken entries.
+]]
+MIGRATIONS[3] = function(data: any)
+	if type(data.Quests) ~= "table" then
+		data.Quests = { Active = {}, Claimed = {}, LastClaimAt = {}, Completions = {} }
+	end
+	if type(data.Story) ~= "table" then
+		data.Story = { Npcs = {}, Clues = {}, Chapters = {}, Flags = {}, Shortcuts = {}, Titles = {}, Discoveries = {} }
+	end
+	if type(data.Collection) ~= "table" then
+		data.Collection = { Eggs = {}, Index = {} }
+	end
+end
+
 -- Runs every needed migration. Returns (data, migratedFromVersion).
 function DataSchema.migrate(data: any): (any, number)
 	local from = tonumber(data.SchemaVersion) or 0
@@ -168,6 +208,20 @@ local ID_MAPS = {
 	Consumables = true,
 	Loot = true,
 	WeaponLevels = true,
+	-- v3 (quests / story / eggs): never invent entries in these maps
+	Active = true,
+	Claimed = true,
+	LastClaimAt = true,
+	Completions = true,
+	Npcs = true,
+	Clues = true,
+	Chapters = true,
+	Flags = true,
+	Shortcuts = true,
+	Titles = true,
+	Discoveries = true,
+	Eggs = true,
+	Index = true,
 }
 
 local function deepClone(value: any): any
