@@ -1,0 +1,387 @@
+--!strict
+--[[
+	HUDController
+	=============
+	Always-visible UI:
+	  * top-left:   coins, income per second, level + XP bar, health bar
+	  * top-centre: current zone and PvP status (protected / vulnerable / safe)
+	  * bottom-centre: "carrying capsule" banner with a DROP button
+	  * right side: big touch-friendly buttons (Mutants, Lab, Door, Medkit, Serum)
+	  * notifications from the server
+
+	Values come from player attributes the server sets (Coins, Level, Zone, PvPStatus,
+	ProtectedUntil, CarryingRarity) and from the snapshot in ClientState. Nothing here can change
+	game state except by firing a remote that the server validates.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Format = require(Shared.Util.Format)
+local Net = require(Shared.Util.Net)
+local RarityConfig = require(Shared.Config.RarityConfig)
+
+local Client = script.Parent.Parent
+local ClientState = require(Client.ClientState)
+local UIKit = require(Client.UIKit)
+
+local player = Players.LocalPlayer
+local C = UIKit.Colors
+
+local HUDController = {}
+
+local coinsLabel: TextLabel
+local incomeLabel: TextLabel
+local levelLabel: TextLabel
+local xpFill: Frame
+local healthFill: Frame
+local healthLabel: TextLabel
+local zoneLabel: TextLabel
+local pvpLabel: TextLabel
+local carryFrame: Frame
+local carryLabel: TextLabel
+local notifyList: Frame
+
+local function buildStats(screen: ScreenGui)
+	local box = UIKit.frame({
+		Name = "Stats",
+		Size = UDim2.fromScale(0.22, 0.2),
+		Position = UDim2.fromScale(0.01, 0.02),
+		BackgroundTransparency = 0.25,
+		Parent = screen,
+	})
+	local size = Instance.new("UISizeConstraint")
+	size.MinSize = Vector2.new(170, 110)
+	size.MaxSize = Vector2.new(320, 170)
+	size.Parent = box
+	UIKit.corner(box)
+	UIKit.padding(box, 6)
+
+	coinsLabel = UIKit.label({
+		Size = UDim2.fromScale(1, 0.3),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = C.Yellow,
+		MaxTextSize = 28,
+		Text = "Coins: 0",
+		Parent = box,
+	})
+	incomeLabel = UIKit.label({
+		Size = UDim2.fromScale(1, 0.18),
+		Position = UDim2.fromScale(0, 0.3),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = C.Muted,
+		Text = "+0/s",
+		Parent = box,
+	})
+	levelLabel = UIKit.label({
+		Size = UDim2.fromScale(1, 0.18),
+		Position = UDim2.fromScale(0, 0.5),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "Level 1",
+		Parent = box,
+	})
+
+	local xpBack = UIKit.frame({
+		Size = UDim2.fromScale(1, 0.1),
+		Position = UDim2.fromScale(0, 0.69),
+		BackgroundColor3 = C.PanelLight,
+		Parent = box,
+	})
+	UIKit.corner(xpBack, 4)
+	xpFill = UIKit.frame({ Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.Blue, Parent = xpBack })
+	UIKit.corner(xpFill, 4)
+
+	local hpBack = UIKit.frame({
+		Size = UDim2.fromScale(1, 0.16),
+		Position = UDim2.fromScale(0, 0.84),
+		BackgroundColor3 = C.PanelLight,
+		Parent = box,
+	})
+	UIKit.corner(hpBack, 4)
+	healthFill = UIKit.frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Green, Parent = hpBack })
+	UIKit.corner(healthFill, 4)
+	healthLabel = UIKit.label({ Size = UDim2.fromScale(1, 1), Text = "100 / 100", ZIndex = 2, Parent = hpBack })
+end
+
+local function buildStatus(screen: ScreenGui)
+	local box = UIKit.frame({
+		Name = "Status",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Size = UDim2.fromScale(0.3, 0.09),
+		Position = UDim2.fromScale(0.5, 0.01),
+		BackgroundTransparency = 0.35,
+		Parent = screen,
+	})
+	local size = Instance.new("UISizeConstraint")
+	size.MinSize = Vector2.new(200, 46)
+	size.MaxSize = Vector2.new(420, 80)
+	size.Parent = box
+	UIKit.corner(box)
+	UIKit.padding(box, 4)
+	zoneLabel = UIKit.label({ Size = UDim2.fromScale(1, 0.5), Text = "", Parent = box })
+	pvpLabel = UIKit.label({
+		Size = UDim2.fromScale(1, 0.5),
+		Position = UDim2.fromScale(0, 0.5),
+		Text = "",
+		TextColor3 = C.Muted,
+		Parent = box,
+	})
+end
+
+local function buildCarry(screen: ScreenGui)
+	carryFrame = UIKit.frame({
+		Name = "Carry",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.fromScale(0.34, 0.08),
+		Position = UDim2.fromScale(0.5, 0.86),
+		BackgroundTransparency = 0.2,
+		Visible = false,
+		Parent = screen,
+	})
+	local size = Instance.new("UISizeConstraint")
+	size.MinSize = Vector2.new(240, 44)
+	size.MaxSize = Vector2.new(460, 70)
+	size.Parent = carryFrame
+	UIKit.corner(carryFrame)
+	UIKit.padding(carryFrame, 5)
+	carryLabel = UIKit.label({
+		Size = UDim2.fromScale(0.68, 1),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "",
+		Parent = carryFrame,
+	})
+	UIKit.button({
+		Size = UDim2.fromScale(0.3, 1),
+		Position = UDim2.fromScale(0.7, 0),
+		BackgroundColor3 = C.Red,
+		Text = "DROP (G)",
+		Parent = carryFrame,
+	}, function()
+		Net.get("DropCapsule"):FireServer()
+	end)
+end
+
+local function buildButtons(screen: ScreenGui)
+	-- Right side, above the mobile jump button.
+	local column = UIKit.frame({
+		Name = "Buttons",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Size = UDim2.fromScale(0.09, 0.46),
+		Position = UDim2.fromScale(0.99, 0.42),
+		BackgroundTransparency = 1,
+		Parent = screen,
+	})
+	local size = Instance.new("UISizeConstraint")
+	size.MinSize = Vector2.new(64, 230)
+	size.MaxSize = Vector2.new(110, 380)
+	size.Parent = column
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0.02, 0)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = column
+
+	local entries: { { any } } = {
+		{
+			"Mutants (M)",
+			C.Blue,
+			function()
+				ClientState.PanelRequested:Fire("Mutants")
+			end,
+		},
+		{
+			"Lab (N)",
+			C.Blue,
+			function()
+				ClientState.PanelRequested:Fire("Scientists")
+			end,
+		},
+		{
+			"Door (L)",
+			C.Gray,
+			function()
+				Net.get("ToggleLabDoor"):FireServer()
+			end,
+		},
+		{
+			"Medkit (Q)",
+			C.Green,
+			function()
+				Net.get("UseConsumable"):FireServer("Medkit")
+			end,
+		},
+		{
+			"Serum (R)",
+			C.Green,
+			function()
+				Net.get("UseConsumable"):FireServer("RegenSerum")
+			end,
+		},
+	}
+	for index, entry in entries do
+		UIKit.button({
+			Size = UDim2.fromScale(1, 0.18),
+			LayoutOrder = index,
+			BackgroundColor3 = entry[2],
+			Text = entry[1],
+			MaxTextSize = 16,
+			Parent = column,
+		}, entry[3] :: () -> ())
+	end
+end
+
+local NOTIFY_COLORS = { Info = C.PanelLight, Success = C.Green, Warning = C.Yellow, Error = C.Red }
+
+local function notify(message: string, kind: string)
+	local item = UIKit.frame({
+		Size = UDim2.fromScale(1, 0.2),
+		BackgroundColor3 = NOTIFY_COLORS[kind] or C.PanelLight,
+		BackgroundTransparency = 0.1,
+		LayoutOrder = -math.floor(os.clock() * 1000),
+		Parent = notifyList,
+	})
+	UIKit.corner(item, 6)
+	UIKit.padding(item, 4)
+	local text = UIKit.label({
+		Size = UDim2.fromScale(1, 1),
+		Text = message,
+		TextColor3 = if kind == "Warning" then Color3.new(0, 0, 0) else C.Text,
+		Parent = item,
+	})
+	-- keep at most 4 messages
+	local frames: { Frame } = {}
+	for _, child in notifyList:GetChildren() do
+		if child:IsA("Frame") then
+			table.insert(frames, child :: Frame)
+		end
+	end
+	table.sort(frames, function(a: Frame, b: Frame): boolean
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	for i = 5, #frames do
+		frames[i]:Destroy()
+	end
+	task.delay(4, function()
+		if item.Parent then
+			local info = TweenInfo.new(0.5)
+			TweenService:Create(item, info, { BackgroundTransparency = 1 }):Play()
+			TweenService:Create(text, info, { TextTransparency = 1 }):Play()
+			task.wait(0.5)
+			item:Destroy()
+		end
+	end)
+end
+
+local function buildNotifications(screen: ScreenGui)
+	notifyList = UIKit.frame({
+		Name = "Notifications",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Size = UDim2.fromScale(0.36, 0.3),
+		Position = UDim2.fromScale(0.5, 0.12),
+		BackgroundTransparency = 1,
+		Parent = screen,
+	})
+	local size = Instance.new("UISizeConstraint")
+	size.MaxSize = Vector2.new(480, 220)
+	size.Parent = notifyList
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0.03, 0)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = notifyList
+end
+
+local function refreshCoins()
+	local coins = player:GetAttribute("Coins")
+	coinsLabel.Text = "Coins: " .. Format.abbreviate(if type(coins) == "number" then coins else 0)
+end
+
+local function refreshSnapshot(snapshot: any)
+	incomeLabel.Text = string.format("+%s/s   Rating %d", Format.abbreviate(snapshot.IncomePerSecond), snapshot.Rating)
+	levelLabel.Text = string.format(
+		"Level %d   (%s / %s XP)",
+		snapshot.Level,
+		Format.abbreviate(snapshot.Xp),
+		Format.abbreviate(snapshot.XpToNext)
+	)
+	local ratio = if snapshot.XpToNext > 0 then math.clamp(snapshot.Xp / snapshot.XpToNext, 0, 1) else 1
+	xpFill.Size = UDim2.fromScale(ratio, 1)
+end
+
+local function refreshCarry()
+	local rarity = player:GetAttribute("CarryingRarity")
+	if type(rarity) == "string" then
+		local info = RarityConfig.Rarities[rarity]
+		carryFrame.Visible = true
+		carryLabel.Text = "Carrying "
+			.. (if info then info.DisplayName else rarity)
+			.. " capsule! Bring it to your lab."
+		carryLabel.TextColor3 = if info then UIKit.rgb(info.Color) else C.Text
+	else
+		carryFrame.Visible = false
+	end
+end
+
+local function refreshStatus()
+	local zone = player:GetAttribute("Zone")
+	zoneLabel.Text = if type(zone) == "string" then zone else ""
+	local status = player:GetAttribute("PvPStatus")
+	local text = if type(status) == "string" then status else ""
+	local protectedUntil = player:GetAttribute("ProtectedUntil")
+	if type(protectedUntil) == "number" then
+		local left = protectedUntil - workspace:GetServerTimeNow()
+		if left > 0 then
+			text ..= " (" .. Format.time(left) .. ")"
+		end
+	end
+	pvpLabel.Text = text
+	pvpLabel.TextColor3 = if player:GetAttribute("Vulnerable") == true
+		then C.Red
+		elseif player:GetAttribute("InSafeZone") == true then C.Green
+		else C.Muted
+end
+
+local function refreshHealth()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local ratio = if humanoid.MaxHealth > 0 then math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) else 0
+	healthFill.Size = UDim2.fromScale(ratio, 1)
+	healthFill.BackgroundColor3 = if ratio > 0.5 then C.Green elseif ratio > 0.25 then C.Yellow else C.Red
+	healthLabel.Text = string.format("%d / %d", math.ceil(humanoid.Health), math.ceil(humanoid.MaxHealth))
+end
+
+function HUDController.Start()
+	local screen = UIKit.getScreen()
+	buildStats(screen)
+	buildStatus(screen)
+	buildCarry(screen)
+	buildButtons(screen)
+	buildNotifications(screen)
+
+	player:GetAttributeChangedSignal("Coins"):Connect(refreshCoins)
+	player:GetAttributeChangedSignal("CarryingRarity"):Connect(refreshCarry)
+	ClientState.Changed:Connect(refreshSnapshot)
+	ClientState.Notified:Connect(notify)
+	refreshCoins()
+	refreshCarry()
+	if ClientState.Snapshot then
+		refreshSnapshot(ClientState.Snapshot)
+	end
+
+	-- Cheap UI refresh 4x per second (status countdown + health bar).
+	local accumulator = 0
+	RunService.Heartbeat:Connect(function(dt: number)
+		accumulator += dt
+		if accumulator >= 0.25 then
+			accumulator = 0
+			refreshStatus()
+			refreshHealth()
+		end
+	end)
+end
+
+return HUDController

@@ -1,0 +1,16 @@
+# Build outputs
+build/
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+sourcemap.json
+# Local tool downloads
+tools/bin/
+tools/types/
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/settings.json
+dist/
+*.zip

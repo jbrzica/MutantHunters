@@ -1,0 +1,7 @@
+# Selene linter config. On your own computer run: selene src
+# (Selene downloads Roblox API definitions the first time; that needs internet access.)
+std = "roblox"
+exclude = ["tests/*", "tools/*"]
+
+[lints]
+shadowing = "allow"
