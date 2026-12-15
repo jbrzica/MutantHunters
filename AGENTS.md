@@ -15,8 +15,10 @@ Read this whole file before changing code. Then read TODO.md and the relevant se
 5. **Data safety.** Any change to the saved data shape needs: `DataSchema.CURRENT_VERSION` + 1, a migration in `MIGRATIONS`, `createDefault` updated, `reconcile`/`sanitize` updated, and a test. Never write default data over a profile that failed to load. Never save without owning the session lock.
 6. **Don't invent Roblox APIs.** If unsure an API/property exists, check the official docs (create.roblox.com/docs). Deprecated APIs: use `LoadCharacterAsync`, `task.*`, `GetPivot/PivotTo`.
 7. **Premium purchases must not bypass progression gates** (tier level requirements, boss keys).
-8. **Players never lose permanent items** in PvP. Only the carried capsule drops.
+8. **Players never lose permanent items** in PvP (backpacks, enchantments, gear, mutants, coins, levels). Only carried capsules drop, as decided by `PvPConfig.DeathCapsuleLoss`.
 9. **Don't claim something works unless you ran it.** Unit tests and type checks are not Studio tests. Write in DEVELOPMENT_LOG.md what you verified and how.
+10. **Gear changes** (armor, backpacks, enchantments) only in safe zones and never while combat-tagged. New acquisition paths for backpacks must call `BackpackLogic.meetsRequirements` (no skipping level/boss gates).
+11. **Elite items** must pass `EquipmentProgression.checkOverlap` (the test fails otherwise). Never let gear unlock biomes.
 
 ## Commands (from project root)
 ```bash
@@ -36,6 +38,8 @@ Roblox type definitions for luau-lsp: the `globalTypes.d.luau` file published in
 * New remote → add its name to `src/shared/Util/Net.luau`, handle it with `RemoteService:OnEvent`, add a rate limit entry in `GameConfig.RateLimits` if it needs a different budget.
 * New service → `src/server/Services/`, add it to `ORDER` after every service it requires. Provide `Init()` (own state only) and `Start()`.
 * Per-player state → clean it on `PlayerDataService.PlayerLeaving` (and use a `Cleaner`).
+* Capacity, enchantment bonuses, max health or rating for a player → `server/Util/Loadout.luau` (always computed from saved data; don't cache them).
+* Changing the load pipeline (`PlayerDataService.prepare`) → change the copy in `tests/DataSchema.spec.luau` too.
 * New client UI → a controller in `src/client/Controllers/`, add it to `ORDER` in `src/client/Main.client.luau`, build UI with `client/UIKit`, scale-based sizes with `UISizeConstraint`, test with the device emulator.
 
 ## Style

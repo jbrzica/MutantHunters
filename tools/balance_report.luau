@@ -33,12 +33,56 @@ for _, id in R.Order do
 	local r = R.Rarities[id]
 	print(id, r.BaseIncome, r.ResearchSeconds, r.ResearchXp)
 end
-local tot = 0
-for l = 1, 20 do
-	tot += P.xpToNext(l, PC)
-	if l % 5 == 0 or l < 4 then
-		print("lvl", l, "xpToNext", P.xpToNext(l, PC), "cum", tot)
+-- v0.2: 40 levels in 4 tier bands
+for _, band in PC.Bands do
+	local bandXp = 0
+	for l = band.FromLevel, band.ToLevel do
+		if l < PC.MaxLevel then
+			bandXp += P.xpToNext(l, PC)
+		end
 	end
+	print(
+		string.format(
+			"tier %d levels %d-%d: first %d xp, last %d xp, band total %d xp (%.1f h at %d xp/h)",
+			band.Tier,
+			band.FromLevel,
+			band.ToLevel,
+			P.xpToNext(band.FromLevel, PC),
+			P.xpToNext(math.min(band.ToLevel, PC.MaxLevel - 1), PC),
+			bandXp,
+			bandXp / band.EstimatedXpPerHour,
+			band.EstimatedXpPerHour
+		)
+	)
+end
+print("total xp to reach level", PC.MaxLevel, P.totalXpToReach(PC.MaxLevel, PC))
+-- v0.2: backpacks and the overlap rule
+local EQ = require("../src/shared/Config/EquipmentConfig")
+local EP = require("../src/shared/Logic/EquipmentProgression")
+for _, id in EQ.BackpackOrder do
+	local b = EQ.Backpacks[id]
+	print(
+		string.format(
+			"backpack %-16s T%d %-8s cap %2d  cost %12d  level %2d  boss %s",
+			id,
+			b.Tier,
+			b.Grade,
+			b.Capacity,
+			b.Cost,
+			b.Requirements.MinLevel,
+			tostring(b.Requirements.BossKey)
+		)
+	)
+end
+local violations = EP.checkOverlap(EP.backpackEntries(EQ))
+for _, list in EQ.Catalog do
+	for _, v in EP.checkOverlap(list) do
+		table.insert(violations, v)
+	end
+end
+print("overlap rule violations:", #violations)
+for _, v in violations do
+	print("  " .. v)
 end
 for l = 1, 5 do
 	print("sci upgrade Common lvl", l, E.scientistUpgradeCost("Common", l, S))

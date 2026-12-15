@@ -2,6 +2,47 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-15: v0.2 progression update (backpacks, enchantments, tiers, PvP timers)
+
+Branch `claude/friendly-cray-85b282` (the environment's isolated feature branch, used instead of `feature/progression-v02`). `main` is untouched; v0.1 stays recoverable from commit `39b2101`.
+
+### Built
+* **Backpacks** (`EquipmentConfig`, `BackpackLogic`, `EquipmentService`): 15 backpacks over 4 tiers, capacities 1–10, starter Scavenger Pouch (1). Coin purchases at the Equipment Shop with level + boss requirements, equip only in safe zones / out of combat / never smaller than the carried count. Permanent, saved, never dropped.
+* **Multi-capsule carrying** (`CapsuleLedger` rewrite, `CapsuleService` rewrite): `carriedBy` is a list per player, pickup up to the equipped capacity, one bundle visual above the head, drop latest / death policy / drop all, multi-deposit rarest-first limited by lab storage, anti-teleport kept.
+* **Overlapping progression** (`EquipmentProgression.checkOverlap` + `EquipmentConfig.Catalog`): Elite backpacks 4/7/9 and representative Elite entries for melee, ranged, armor and scientists. A test fails if an Elite item beats the next tier's best.
+* **Enchantments** (`EnchantmentConfig`, `EnchantLogic`): 9 effects × levels I–III, one slot per backpack, active only on the equipped backpack, move/remove in safe zones out of combat, enemy/boss drops with overflow coins, rating weights, Robux prepared but disabled. Effects wired into Combat, Inventory, Progression, Mutant and Equipment services.
+* **Progression**: 40 levels in 4 bands with target hours (`ProgressionConfig.Bands`), tier unlocks at 11/21/31 + previous boss, one-time unlock notifications, planned Tier 2–4 content definitions (`BiomeConfig.Content`), lab levels 1–4 prepared (`LabConfig`, disabled).
+* **PvP v0.2** (`PvPConfig`, `PvPRules`, `PvPService`): min level 3, 60 s general + 120 s killer protection starting together, protected players cannot attack, 60 s combat tag for both fighters and after dropping your last capsule, revenge clears killer protection, ratings include enchantments.
+* **Data v2** (`DataSchema`): migration 1 → 2 adds backpacks, enchantments, lab and progression containers; load pipeline repairs backpacks/enchantments and caps level at 40. v0.1 data is kept (tested).
+* **UI**: Gear panel (`P` / Gear button): progression, all backpacks with buy/equip, enchantments with apply/move/remove, active bonuses. HUD: `Level X Tier Y`, `Bag x/y`, backpack banner with coloured rarities, combat-tag and killer-protection timers.
+* Docs: GAME_DESIGN, ARCHITECTURE, BALANCE, TESTING (v0.2 + multiplayer checklists), README, ROADMAP, AGENTS, TODO.
+
+### Verified (outside Roblox only)
+* `luau tests/run.luau`: **185 passed, 0 failed** (was 101). Mutation check: setting the T1 Elite capacity to 6 made 2 tests fail, as it should.
+* `luau-lsp analyze` with the official Roblox definitions: **0 errors**. `stylua --check`: clean. `rojo build`: OK. `luau tools/balance_report.luau`: 0 overlap violations.
+* **Not verified:** nothing from v0.2 was run in Roblox Studio. Selene not run (no network for its definitions).
+
+### Security review (self-review of this change)
+* Ownership transfers (pickup, deposit loop, buy backpack, apply/remove enchantment) have no yields between check and change.
+* Capacity, prices, requirements, bonuses and ratings are read from server data/config; the client sends only ids.
+* **Found and fixed:** the post-spawn anti-teleport grace (needed because BaseService moves a respawned character from the hub to its lab) could have been abused to teleport a freshly picked-up capsule home. Any pickup now ends the grace.
+* **Found and fixed:** with `OneRandom`, resetting your character would have been a cheap teleport home with most capsules. Deaths with no enemy/player damage in the last 15 s now use `UnattributedDeathPolicy = "All"`.
+* Enchantment apply is a single field write (`AppliedTo`), so an enchantment can't be on two backpacks; `EnchantLogic.repair` fixes any bad saved state on load.
+* Kill-cooldown tables are rebuilt without expired entries (no unbounded growth).
+
+### Decisions made (provisional unless the developers confirmed them)
+1. Tier unlock levels are the **first level of each band** (11 / 21 / 31). A band holds the level-ups made from its levels, so "Tier 1 = levels 1–10, 4 h" means about 4 h to reach level 11.
+2. `EstimatedXpPerHour` per band (2,700 / 6,000 / 13,500 / 27,000) and the ×1.12 in-band growth are guesses. Measure and adjust.
+3. Backpack prices and level requirements, Elite capacities 4/7/9, all enchantment numbers and drop chances: provisional.
+4. **Death capsule loss = `OneRandom`** (temporary default as requested). Known risk: with big backpacks, dying costs only one capsule and you respawn at home with the rest. Mitigated for resets/self-kills (see above). Recommendation: switch to `Percentage` (0.5) before bigger backpacks are common.
+5. Killer protection replaced the old 300 s same-target cooldown. If a victim attacks their killer, the killer may fight back.
+6. Depositing in your own lab does **not** start the 60 s "recently carried" vulnerability (it used to). Dropping your last capsule does, plus a 60 s combat tag.
+7. Voluntary drop drops the **latest** capsule, one per press.
+8. Buying backpacks needs the Equipment Shop counter; equipping and enchanting work in any safe zone (hub or labs).
+9. Lab storage stays 6 (lab level 1). Deposits store what fits, rarest first; the rest stays carried.
+10. Enchantment Regeneration works everywhere but pauses while PvP combat-tagged (not boss-tagged).
+11. An enchantment drop when the bag (60) is full is converted to coins.
+
 ## 2026-12-15: Foundation build (M1–M8)
 
 ### Built
