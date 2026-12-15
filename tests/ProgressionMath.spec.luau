@@ -4,13 +4,24 @@ local BiomeConfig = require("../src/shared/Config/BiomeConfig")
 
 return function(t)
 	t.describe("ProgressionMath", function()
-		t.it("xp curve", function()
-			t.expect(ProgressionMath.xpToNext(1, ProgressionConfig)).toBe(100)
-			t.expect(ProgressionMath.xpToNext(4, ProgressionConfig)).toBe(800)
+		t.it("xp curve grows every level and stops at max level", function()
+			for level = 1, ProgressionConfig.MaxLevel - 2 do
+				t.expect(
+					ProgressionMath.xpToNext(level + 1, ProgressionConfig)
+						> ProgressionMath.xpToNext(level, ProgressionConfig)
+				).toBeTruthy()
+			end
 			t.expect(ProgressionMath.xpToNext(ProgressionConfig.MaxLevel, ProgressionConfig)).toBe(math.huge)
 		end)
+		t.it("old-style configs (no Bands) still use XpBase * level ^ XpExponent", function()
+			local old = { MaxLevel = 60, XpBase = 100, XpExponent = 1.5 }
+			t.expect(ProgressionMath.xpToNext(1, old)).toBe(100)
+			t.expect(ProgressionMath.xpToNext(4, old)).toBe(800)
+		end)
 		t.it("handles multiple level ups in one gain", function()
-			local level, xp, gained = ProgressionMath.addXp(1, 0, 100 + 282 + 50, ProgressionConfig)
+			local a = ProgressionMath.xpToNext(1, ProgressionConfig)
+			local b = ProgressionMath.xpToNext(2, ProgressionConfig)
+			local level, xp, gained = ProgressionMath.addXp(1, 0, a + b + 50, ProgressionConfig)
 			t.expect(level).toBe(3)
 			t.expect(gained).toBe(2)
 			t.expect(xp).toBe(50)
@@ -34,10 +45,10 @@ return function(t)
 			t.expect(select(2, ProgressionMath.canEnterTier(2, 99, { Tier1Boss = true }, BiomeConfig)))
 				.toBe("NotImplemented")
 			-- Pretend tier 2 is implemented to check the real rules
-			local fake = { Tiers = { [2] = { MinLevel = 10, RequiredBossKey = "Tier1Boss", Implemented = true } } }
-			t.expect(select(2, ProgressionMath.canEnterTier(2, 9, { Tier1Boss = true }, fake))).toBe("Level")
-			t.expect(select(2, ProgressionMath.canEnterTier(2, 10, {}, fake))).toBe("Boss")
-			t.expect((ProgressionMath.canEnterTier(2, 10, { Tier1Boss = true }, fake))).toBeTruthy()
+			local fake = { Tiers = { [2] = { MinLevel = 11, RequiredBossKey = "Tier1Boss", Implemented = true } } }
+			t.expect(select(2, ProgressionMath.canEnterTier(2, 10, { Tier1Boss = true }, fake))).toBe("Level")
+			t.expect(select(2, ProgressionMath.canEnterTier(2, 11, {}, fake))).toBe("Boss")
+			t.expect((ProgressionMath.canEnterTier(2, 11, { Tier1Boss = true }, fake))).toBeTruthy()
 			t.expect(select(2, ProgressionMath.canEnterTier(9, 99, {}, BiomeConfig))).toBe("UnknownTier")
 		end)
 	end)

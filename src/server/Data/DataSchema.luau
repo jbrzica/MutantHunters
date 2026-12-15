@@ -24,8 +24,17 @@ export type PlayerData = {
 	Scientists: { [string]: any },
 	Mutants: { [string]: any },
 	StoredCapsules: { [string]: any },
-	Equipment: { OwnedArmor: { [string]: boolean }, EquippedArmor: string, WeaponLevels: { [string]: number } },
+	Equipment: {
+		OwnedArmor: { [string]: boolean },
+		EquippedArmor: string,
+		WeaponLevels: { [string]: number },
+		OwnedBackpacks: { [string]: boolean }, -- v2
+		EquippedBackpack: string, -- v2
+	},
 	Inventory: { Consumables: { [string]: number }, Loot: { [string]: number } },
+	Enchantments: { [string]: any }, -- v2: id -> { Id, Type, Level, AppliedTo, ObtainedAt, Source }
+	Lab: { UpgradeLevel: number }, -- v2
+	Progression: { HighestTierUnlocked: number }, -- v2 (tier unlock notification shown once)
 	DefeatedBosses: { [string]: boolean },
 	Stats: { [string]: number },
 	CreatedAt: number,
@@ -33,11 +42,18 @@ export type PlayerData = {
 
 local DataSchema = {}
 
-DataSchema.CURRENT_VERSION = 1
+--[[
+	Version history
+	  1: v0.1 prototype
+	  2: v0.2 backpacks (OwnedBackpacks, EquippedBackpack), Enchantments, Lab.UpgradeLevel,
+	     Progression.HighestTierUnlocked, Stats.EnchantmentsFound
+]]
+DataSchema.CURRENT_VERSION = 2
 
 --[[
 	Creates data for a brand new player.
-	`starter` = { StartingCoins, StarterScientistRarity, StarterWeapons = {...}, StarterConsumables = {...} }
+	`starter` = { StartingCoins, StarterScientistRarity, StarterWeapons = {...}, StarterConsumables = {...},
+	              StarterBackpack }
 	`makeId` returns a unique string id (HttpService:GenerateGUID on the server).
 ]]
 function DataSchema.createDefault(starter: any, makeId: () -> string, now: number): PlayerData
@@ -60,11 +76,16 @@ function DataSchema.createDefault(starter: any, makeId: () -> string, now: numbe
 			OwnedArmor = { None = true },
 			EquippedArmor = "None",
 			WeaponLevels = weaponLevels,
+			OwnedBackpacks = { [starter.StarterBackpack] = true },
+			EquippedBackpack = starter.StarterBackpack,
 		},
 		Inventory = {
 			Consumables = table.clone(starter.StarterConsumables or {}),
 			Loot = {},
 		},
+		Enchantments = {},
+		Lab = { UpgradeLevel = 1 },
+		Progression = { HighestTierUnlocked = 1 },
 		DefeatedBosses = {},
 		Stats = {
 			CapsulesDeposited = 0,
@@ -74,6 +95,7 @@ function DataSchema.createDefault(starter: any, makeId: () -> string, now: numbe
 			PlayerKills = 0,
 			Deaths = 0,
 			CapsulesLost = 0,
+			EnchantmentsFound = 0,
 		},
 		CreatedAt = now,
 	}
@@ -87,6 +109,32 @@ end
 	  end
 ]]
 local MIGRATIONS: { [number]: (any) -> () } = {}
+
+--[[
+	v1 -> v2 (backpacks, enchantments, lab level, progression info).
+	Only creates the new containers. It never changes coins, level, XP, mutants, scientists, capsules
+	or owned gear. The starter backpack itself is added by BackpackLogic.repair (which runs on every
+	load), and EquippedBackpack is filled in by reconcile from the default data.
+	Levels above the new MaxLevel (40) are lowered to 40 by ProgressionMath.clampProgress on load;
+	nobody could reach that in the prototype.
+]]
+MIGRATIONS[2] = function(data: any)
+	if type(data.Equipment) ~= "table" then
+		data.Equipment = {}
+	end
+	if type(data.Equipment.OwnedBackpacks) ~= "table" then
+		data.Equipment.OwnedBackpacks = {}
+	end
+	if type(data.Enchantments) ~= "table" then
+		data.Enchantments = {}
+	end
+	if type(data.Lab) ~= "table" then
+		data.Lab = { UpgradeLevel = 1 }
+	end
+	if type(data.Progression) ~= "table" then
+		data.Progression = { HighestTierUnlocked = 1 }
+	end
+end
 
 -- Runs every needed migration. Returns (data, migratedFromVersion).
 function DataSchema.migrate(data: any): (any, number)
@@ -114,6 +162,8 @@ local ID_MAPS = {
 	Mutants = true,
 	StoredCapsules = true,
 	OwnedArmor = true,
+	OwnedBackpacks = true,
+	Enchantments = true,
 	DefeatedBosses = true,
 	Consumables = true,
 	Loot = true,
@@ -171,6 +221,15 @@ function DataSchema.sanitize(data: any)
 	data.Coins = math.floor(cleanNumber(data.Coins, 0, 0, 1e15))
 	data.Level = math.floor(cleanNumber(data.Level, 1, 1, 1000))
 	data.Xp = math.floor(cleanNumber(data.Xp, 0, 0, 1e12))
+	if type(data.Lab) == "table" then
+		data.Lab.UpgradeLevel = math.floor(cleanNumber(data.Lab.UpgradeLevel, 1, 1, 4))
+	end
+	if type(data.Progression) == "table" then
+		data.Progression.HighestTierUnlocked = math.floor(cleanNumber(data.Progression.HighestTierUnlocked, 1, 1, 4))
+	end
+	if type(data.Equipment) == "table" and type(data.Equipment.EquippedBackpack) ~= "string" then
+		data.Equipment.EquippedBackpack = nil -- BackpackLogic.repair sets the starter
+	end
 end
 
 return DataSchema

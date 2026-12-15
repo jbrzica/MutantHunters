@@ -15,11 +15,17 @@
 	  - STORED / RESEARCHING capsules live in the owner's saved data (see ResearchLogic).
 	  - CONSUMED capsules are deleted and replaced by a mutant in the same step.
 
+	BACKPACKS (v0.2)
+	----------------
+	A player can carry several capsules at once. How many is decided by their equipped backpack,
+	which the CALLER passes to tryPickup as `capacity` (the ledger does not know about backpacks).
+	Every capsule takes exactly one slot. `carriedBy[userId]` is a list of capsule ids in pickup order.
+
 	WHY THIS PREVENTS DUPLICATION
 	-----------------------------
 	  - Every method checks and changes state in one go, with no waiting in between. Luau runs one
 	    piece of code at a time, so two players can never both pick up the same capsule.
-	  - A player can carry at most `maxCarried` capsules.
+	  - A capsule has at most one carrier, and is listed in exactly one carrier's list.
 	  - A deposited capsule's id is remembered in `consumedIds`, so the same id can never be created,
 	    picked up or deposited again.
 ]]
@@ -41,9 +47,9 @@ export type CapsuleRecord = {
 }
 
 export type Ledger = {
-	maxCarried: number,
+	defaultCapacity: number,
 	records: { [string]: CapsuleRecord },
-	carriedBy: { [number]: string }, -- UserId -> capsule id
+	carriedBy: { [number]: { string } }, -- UserId -> capsule ids in pickup order (never empty lists)
 	consumedIds: { [string]: boolean },
 
 	create: (
@@ -55,9 +61,19 @@ export type Ledger = {
 		spawnPointIndex: number?
 	) -> (CapsuleRecord?, string?),
 	get: (self: Ledger, id: string) -> CapsuleRecord?,
-	getCarriedBy: (self: Ledger, userId: number) -> CapsuleRecord?,
-	tryPickup: (self: Ledger, id: string, userId: number, now: number) -> (boolean, string),
-	drop: (self: Ledger, userId: number, now: number, pickupCooldown: number?) -> CapsuleRecord?,
+	getCarried: (self: Ledger, userId: number) -> { CapsuleRecord },
+	countCarried: (self: Ledger, userId: number) -> number,
+	isCarrying: (self: Ledger, userId: number) -> boolean,
+	tryPickup: (self: Ledger, id: string, userId: number, now: number, capacity: number?) -> (boolean, string),
+	drop: (self: Ledger, userId: number, now: number, pickupCooldown: number?, id: string?) -> CapsuleRecord?,
+	dropMany: (
+		self: Ledger,
+		userId: number,
+		ids: { string },
+		now: number,
+		pickupCooldown: number?
+	) -> { CapsuleRecord },
+	dropAll: (self: Ledger, userId: number, now: number, pickupCooldown: number?) -> { CapsuleRecord },
 	tryDeposit: (self: Ledger, id: string, userId: number) -> (boolean, string, CapsuleRecord?),
 	remove: (self: Ledger, id: string) -> boolean,
 	countWorld: (self: Ledger, tier: number?) -> number,
@@ -91,14 +107,30 @@ end
 local Ledger = {}
 Ledger.__index = Ledger
 
-function CapsuleLedger.new(maxCarried: number?): Ledger
+-- `defaultCapacity` is used when tryPickup is called without a capacity (1 = v0.1 behaviour).
+function CapsuleLedger.new(defaultCapacity: number?): Ledger
 	local self = setmetatable({
-		maxCarried = maxCarried or 1,
+		defaultCapacity = defaultCapacity or 1,
 		records = {},
 		carriedBy = {},
 		consumedIds = {},
 	}, Ledger)
 	return (self :: any) :: Ledger
+end
+
+-- Removes one id from a player's carried list (and the list itself when it becomes empty).
+local function unlistCarried(self: Ledger, userId: number, id: string)
+	local list = self.carriedBy[userId]
+	if not list then
+		return
+	end
+	local index = table.find(list, id)
+	if index then
+		table.remove(list, index)
+	end
+	if #list == 0 then
+		self.carriedBy[userId] = nil
+	end
 end
 
 -- Registers a new capsule in the WORLD state.
@@ -137,13 +169,36 @@ function Ledger.get(self: Ledger, id: string): CapsuleRecord?
 	return self.records[id]
 end
 
-function Ledger.getCarriedBy(self: Ledger, userId: number): CapsuleRecord?
-	local id = self.carriedBy[userId]
-	return if id then self.records[id] else nil
+-- Records this player carries, in pickup order (oldest first). Returns a new list (safe to modify).
+function Ledger.getCarried(self: Ledger, userId: number): { CapsuleRecord }
+	local result: { CapsuleRecord } = {}
+	local list = self.carriedBy[userId]
+	if list then
+		for _, id in list do
+			local record = self.records[id]
+			if record then
+				table.insert(result, record)
+			end
+		end
+	end
+	return result
 end
 
--- WORLD -> CARRIED. Returns (true, "Ok") or (false, reason). Never yields.
-function Ledger.tryPickup(self: Ledger, id: string, userId: number, now: number): (boolean, string)
+function Ledger.countCarried(self: Ledger, userId: number): number
+	local list = self.carriedBy[userId]
+	return if list then #list else 0
+end
+
+function Ledger.isCarrying(self: Ledger, userId: number): boolean
+	return self.carriedBy[userId] ~= nil
+end
+
+--[[
+	WORLD -> CARRIED. `capacity` = the player's backpack capacity (how many they may carry in total).
+	Returns (true, "Ok") or (false, reason). Never yields.
+	Reasons: "NoSuchCapsule" | "NotInWorld" | "BackpackFull" | "PickupCooldown"
+]]
+function Ledger.tryPickup(self: Ledger, id: string, userId: number, now: number, capacity: number?): (boolean, string)
 	local record = self.records[id]
 	if not record then
 		return false, "NoSuchCapsule"
@@ -151,9 +206,9 @@ function Ledger.tryPickup(self: Ledger, id: string, userId: number, now: number)
 	if not CapsuleLedger.canTransition(record.State, "CARRIED") then
 		return false, "NotInWorld"
 	end
-	if self.carriedBy[userId] ~= nil then
-		-- maxCarried is 1 in the prototype; the index only supports one capsule per player.
-		return false, "AlreadyCarrying"
+	local limit = math.floor(capacity or self.defaultCapacity)
+	if self:countCarried(userId) >= limit then
+		return false, "BackpackFull"
 	end
 	local blockedUntil = record.PickupBlockedUntil[userId]
 	if blockedUntil and now < blockedUntil then
@@ -164,19 +219,26 @@ function Ledger.tryPickup(self: Ledger, id: string, userId: number, now: number)
 	record.CarrierId = userId
 	record.LastCarrierId = userId
 	record.SpawnPointIndex = nil -- it no longer occupies its spawn point
-	self.carriedBy[userId] = id
+	local list = self.carriedBy[userId]
+	if not list then
+		list = {}
+		self.carriedBy[userId] = list
+	end
+	table.insert(list, id)
 	return true, "Ok"
 end
 
--- CARRIED -> WORLD for whatever this player is carrying. Returns the dropped record or nil.
-function Ledger.drop(self: Ledger, userId: number, now: number, pickupCooldown: number?): CapsuleRecord?
-	local id = self.carriedBy[userId]
-	if not id then
-		return nil
-	end
+-- CARRIED -> WORLD for one capsule of this record. Internal: caller already checked the owner.
+local function dropRecord(
+	self: Ledger,
+	userId: number,
+	id: string,
+	now: number,
+	pickupCooldown: number?
+): CapsuleRecord?
 	local record = self.records[id]
-	self.carriedBy[userId] = nil
-	if not record or record.State ~= "CARRIED" then
+	unlistCarried(self, userId, id)
+	if not record or record.State ~= "CARRIED" or record.CarrierId ~= userId then
 		return nil
 	end
 	record.State = "WORLD"
@@ -190,9 +252,54 @@ function Ledger.drop(self: Ledger, userId: number, now: number, pickupCooldown: 
 end
 
 --[[
-	CARRIED -> STORED. On success the capsule leaves the ledger (it now belongs to the player's
-	saved data) and its id is remembered forever in consumedIds. The caller MUST add the returned
-	record to the player's data in the same synchronous block (no yields in between).
+	CARRIED -> WORLD for ONE capsule this player carries. With `id` = that capsule (must be carried by
+	this player), otherwise the most recently picked up one. Returns the dropped record or nil.
+]]
+function Ledger.drop(self: Ledger, userId: number, now: number, pickupCooldown: number?, id: string?): CapsuleRecord?
+	local list = self.carriedBy[userId]
+	if not list then
+		return nil
+	end
+	local target = id or list[#list]
+	if not table.find(list, target) then
+		return nil
+	end
+	return dropRecord(self, userId, target, now, pickupCooldown)
+end
+
+-- Drops the given capsules (only those this player really carries). Returns the dropped records.
+function Ledger.dropMany(
+	self: Ledger,
+	userId: number,
+	ids: { string },
+	now: number,
+	pickupCooldown: number?
+): { CapsuleRecord }
+	local dropped: { CapsuleRecord } = {}
+	for _, id in table.clone(ids) do
+		local list = self.carriedBy[userId]
+		if list and table.find(list, id) then
+			local record = dropRecord(self, userId, id, now, pickupCooldown)
+			if record then
+				table.insert(dropped, record)
+			end
+		end
+	end
+	return dropped
+end
+
+function Ledger.dropAll(self: Ledger, userId: number, now: number, pickupCooldown: number?): { CapsuleRecord }
+	local list = self.carriedBy[userId]
+	if not list then
+		return {}
+	end
+	return self:dropMany(userId, table.clone(list), now, pickupCooldown)
+end
+
+--[[
+	CARRIED -> STORED for ONE capsule. On success the capsule leaves the ledger (it now belongs to the
+	player's saved data) and its id is remembered forever in consumedIds. The caller MUST add the
+	returned record to the player's data in the same synchronous block (no yields in between).
 ]]
 function Ledger.tryDeposit(self: Ledger, id: string, userId: number): (boolean, string, CapsuleRecord?)
 	local record = self.records[id]
@@ -202,12 +309,13 @@ function Ledger.tryDeposit(self: Ledger, id: string, userId: number): (boolean, 
 	if not CapsuleLedger.canTransition(record.State, "STORED") then
 		return false, "NotCarried", nil
 	end
-	if record.CarrierId ~= userId or self.carriedBy[userId] ~= id then
+	local list = self.carriedBy[userId]
+	if record.CarrierId ~= userId or not list or not table.find(list, id) then
 		return false, "NotYourCapsule", nil
 	end
 	record.State = "STORED"
 	record.CarrierId = nil
-	self.carriedBy[userId] = nil
+	unlistCarried(self, userId, id)
 	self.records[id] = nil
 	self.consumedIds[id] = true
 	return true, "Ok", record

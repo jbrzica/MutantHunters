@@ -70,30 +70,33 @@ return function(t)
 				)
 			).toBe("TargetInSafeZone")
 		end)
-		t.it("requires minimum level 5 for both players", function()
+		t.it("requires minimum level 3 for both players", function()
+			t.expect(PvPConfig.MinLevel).toBe(3)
 			t.expect(
 				select(
 					2,
-					PvPRules.canAttack(state({ Level = 4 }), state({ UserId = 2, Carrying = true }), NOW, PvPConfig)
+					PvPRules.canAttack(state({ Level = 2 }), state({ UserId = 2, Carrying = true }), NOW, PvPConfig)
 				)
 			).toBe("AttackerLowLevel")
 			t.expect(
 				select(
 					2,
-					PvPRules.canAttack(state(), state({ UserId = 2, Carrying = true, Level = 4 }), NOW, PvPConfig)
+					PvPRules.canAttack(state(), state({ UserId = 2, Carrying = true, Level = 2 }), NOW, PvPConfig)
 				)
 			)
 				.toBe("TargetLowLevel")
 			t.expect(
 				(
 					PvPRules.canAttack(
-						state({ Level = 5 }),
-						state({ UserId = 2, Carrying = true, Level = 5 }),
+						state({ Level = 3 }),
+						state({ UserId = 2, Carrying = true, Level = 3 }),
 						NOW,
 						PvPConfig
 					)
 				)
 			).toBeTruthy()
+			t.expect(PvPRules.isEligibleLevel(2, PvPConfig)).toBeFalsy()
+			t.expect(PvPRules.isEligibleLevel(3, PvPConfig)).toBeTruthy()
 		end)
 		t.it("exit protection stops attacking and being attacked for 10 s", function()
 			local protectedUntil = NOW + 5
@@ -155,10 +158,10 @@ return function(t)
 			t.expect((PvPRules.canAttack(fair, weak, NOW, PvPConfig))).toBeTruthy()
 			t.expect(PvPRules.ratingRatio(0, 10)).toBe(math.huge)
 		end)
-		t.it("same-target cooldown after a kill", function()
-			local a = state({ UserId = 1, KillCooldowns = { [2] = NOW + 299 } })
+		t.it("killer protection: the last killer cannot attack the victim", function()
+			local a = state({ UserId = 1, KillCooldowns = { [2] = NOW + 119 } })
 			t.expect(select(2, PvPRules.canAttack(a, state({ UserId = 2, Carrying = true }), NOW, PvPConfig)))
-				.toBe("SameTargetCooldown")
+				.toBe("KillerProtection")
 			t.expect((PvPRules.canAttack(a, state({ UserId = 3, Carrying = true }), NOW, PvPConfig))).toBeTruthy()
 		end)
 		t.it("exit protection blocks capsule collection", function()
@@ -166,9 +169,9 @@ return function(t)
 			t.expect((PvPRules.canCollectCapsule(state(), NOW))).toBeTruthy()
 		end)
 		t.it("spawn camping extends post-death protection", function()
-			t.expect(PvPRules.postDeathProtectionSeconds({ NOW }, NOW, PvPConfig)).toBe(180)
-			t.expect(PvPRules.postDeathProtectionSeconds({ NOW - 100, NOW - 50, NOW }, NOW, PvPConfig)).toBe(300)
-			t.expect(PvPRules.postDeathProtectionSeconds({ NOW - 5000, NOW - 4000, NOW }, NOW, PvPConfig)).toBe(180)
+			t.expect(PvPRules.postDeathProtectionSeconds({ NOW }, NOW, PvPConfig)).toBe(60)
+			t.expect(PvPRules.postDeathProtectionSeconds({ NOW - 100, NOW - 50, NOW }, NOW, PvPConfig)).toBe(180)
+			t.expect(PvPRules.postDeathProtectionSeconds({ NOW - 5000, NOW - 4000, NOW }, NOW, PvPConfig)).toBe(60)
 		end)
 		t.it("every rejection reason has a player-facing message", function()
 			local reasons = {
@@ -180,11 +183,12 @@ return function(t)
 				"AttackerLowLevel",
 				"TargetLowLevel",
 				"AttackerProtected",
+				"AttackerDeathProtected",
 				"TargetExitProtected",
 				"TargetDeathProtected",
 				"TargetNotVulnerable",
 				"RatingGap",
-				"SameTargetCooldown",
+				"KillerProtection",
 			}
 			for _, r in reasons do
 				t.expect(type(PvPRules.Messages[r])).toBe("string")

@@ -31,6 +31,10 @@ Net.ToServer = {
 	"UpgradeWeapon", -- (weaponId: string)
 	"UseConsumable", -- (itemId: string)
 	"Attack", -- (weaponId: string, aimDirection: Vector3)
+	"BuyBackpack", -- (backpackId: string)
+	"EquipBackpack", -- (backpackId: string)
+	"ApplyEnchantment", -- (enchantmentId: string, backpackId: string)
+	"RemoveEnchantment", -- (enchantmentId: string)
 	"RequestSync", -- ()
 }
 
