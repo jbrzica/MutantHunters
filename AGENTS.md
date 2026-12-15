@@ -5,6 +5,7 @@ Read this whole file before changing code. Then read TODO.md and the relevant se
 ## Project facts
 * Roblox, Luau with `--!strict`, synced by Rojo 7 (`default.project.json`). No external packages (no Wally). Keep it that way unless the owners ask.
 * The project is **private**. Never publish the game, create public repositories, or upload the code anywhere.
+* Servers hold **16 players** (`MapLayout.MaxPlayers`, 16 labs). The place's Max Players must be set to 16 in the Creator Dashboard; code can't set it.
 * Two beginner developers maintain this. Prefer simple, readable code with comments that explain *why*. Avoid clever metaprogramming.
 
 ## Hard rules
@@ -40,6 +41,9 @@ Roblox type definitions for luau-lsp: the `globalTypes.d.luau` file published in
 * Per-player state → clean it on `PlayerDataService.PlayerLeaving` (and use a `Cleaner`).
 * Capacity, enchantment bonuses, max health or rating for a player → `server/Util/Loadout.luau` (always computed from saved data; don't cache them).
 * Changing the load pipeline (`PlayerDataService.prepare`) → change the copy in `tests/DataSchema.spec.luau` too.
+* World and map (v0.3) → read MAP_BUILDING_GUIDE.md first. Never modify or delete an authored `Workspace.World` from code; put everything created at runtime in `Workspace.Runtime` (`MapRefs.RuntimeFolders`). New gameplay places = tagged markers (`server/World/Markers.luau`) + a fallback in `WorldGenerator`. Tier and story gates are zone checks: any new route (door, shortcut, teleport) must check `ProgressionService:CanEnterTier` and story flags.
+* New NPC or quest → data only in `QuestConfig`/`CaveConfig` (QUEST_ARCHITECTURE.md). Ids are saved: never rename or reuse them. Claims are exactly once (`QuestLogic.claim` then grant with no yields).
+* Secrets → SECRET_CONTENT.md only; never in UI, journal or player-facing docs.
 * New client UI → a controller in `src/client/Controllers/`, add it to `ORDER` in `src/client/Main.client.luau`, build UI with `client/UIKit`, scale-based sizes with `UISizeConstraint`, test with the device emulator.
 
 ## Style

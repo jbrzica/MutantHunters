@@ -2,6 +2,54 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-15: v0.3 world progression update (16 players, world graph, regions, cave storyline)
+
+Branch `feature/world-progression-v03`, created from the v0.2 branch `claude/friendly-cray-85b282` at commit **`9c0a86b`**. It is a **stacked** branch: its PR targets the v0.2 branch and must be merged only **after** v0.2 (PR #1). Neither PR was merged by the agent; `main` is untouched.
+
+### Built
+* **16-player servers**: `MapLayout.MaxPlayers = 16`, 16 lab plots around the hub plaza, `LabLogic.pickFreeLab` (lowest free lab, reuse after leave; a 17th player gets a message and no lab). Max Players must still be set in the Creator Dashboard.
+* **World graph** (`WorldConfig`, `WorldLogic`): hub in the middle with 4 exits, Tier 1 ring around it, Tier 2 east, Tier 3 west, Tier 4 north/high (T2-T4 built closed), named connections and routes, every route checks level + previous boss, 4 empty reserved areas.
+* **Difficulty regions** A/B/C in Tier 1 with region scaling applied once at spawn, per-region enemy groups, capsule rarity tables per region and source (`LootTables`), guardians with a 30 s reserved capsule for fighters, the Spore Matriarch mini-boss, boss phase 2 and 12 s reset, enemy activation range.
+* **Map modes** (`MapBuilder`, `WorldGenerator`, `Markers`): Auto/Generated/Authored. Authored worlds are read through CollectionService markers and never modified; runtime objects live in `Workspace.Runtime`; Rojo ignores unknown Workspace instances. Clear errors instead of silent damage (missing plots, refusing to delete an authored World or a foreign Runtime folder).
+* **Cave "The Exiled Experiments"** (`CaveConfig`): 4 layers, 34 rooms (14 meaningful dead ends), 2 entrances (one hidden), 2 sealed future exits, cave enemies, Containment Guardian, Containment Sentinel, Exiled Warden, story-gated Sanctum and reward chamber, 2 shortcuts.
+* **Quests** (`QuestConfig`, `QuestLogic`, `ParkourLogic`, `QuestService`): 8 NPCs, 4 chapters, 8 clues, 11 quests (main chain, an exclusive branch, a 20 h repeatable), objective types Talk/Discover/Find/Kill/Parkour/Activate, server-validated parkour, 3 hidden rewards (2 secret courses + the cradle), exactly-once claims.
+* **Eggs** (`EggConfig`, `EggLogic`): 7 egg types, Mystery/Exiled families (not rarities), secured on receipt (provisional), opened in safe zones.
+* **Data v3**: migration 2 → 3 adds `Quests`, `Story`, `Collection`, two stats; repair on load.
+* **Client**: JournalController (dialogue box, journal with Quests/Clues/Eggs tabs, J key and HUD button), HUD place name with region/level/cave layer and parkour progress.
+* **Tools**: `tools/world_report.luau`, extended `tools/balance_report.luau`, `tools/map_smoke_test.luau` (Lune).
+* **Docs**: WORLD_DESIGN, MAP_BUILDING_GUIDE, ZONE_BALANCE, WORLD_TESTING, CAVE_DESIGN, CAVE_STORYLINE, NPC_DATABASE, QUEST_DESIGN, QUEST_ARCHITECTURE, SECRET_CONTENT (developer-only); README, ARCHITECTURE, GAME_DESIGN, BALANCE, TESTING, TODO, AGENTS updated.
+
+### Verified (outside Roblox only)
+* `luau tests/run.luau`: **252 passed, 0 failed** (was 185 in v0.2).
+* `luau-lsp analyze` with the official Roblox definitions: **0 errors**. `stylua --check src tests tools`: clean. `rojo build`: OK.
+* `lune run tools/map_smoke_test.luau .` (Lune 0.11.2, built from crates.io): **32 checks passed, 0 failures**. It runs the real MapBuilder/WorldGenerator headless; terrain calls are stubbed, no physics, no events.
+* `luau tools/balance_report.luau`, `luau tools/world_report.luau`: run.
+* **Not verified:** nothing from v0.3 ran in Roblox Studio (no Touched, ProximityPrompts, physics, terrain voxels, client UI, DataStores or networking). Selene not run (no network for its definitions).
+
+### Bugs found and fixed during the work
+* **Authored World was modified**: station ProximityPrompts were parented inside the hand-built World (5 new descendants per build). Found by the Lune smoke test. Prompts now sit on anchor parts in `Runtime.Stations`; checkpoints without CanTouch are reported, not changed.
+* `ZoneService:Init` called MapService (breaks the Init rule) → zone boxes are built in `Start`.
+* `WorldLogic.pushOutside` had a strict-mode type error (mixed table comparison) → rewritten with typed arrays.
+* Lab plot marker facing was inconsistent between WorldGenerator and MapBuilder → the marker's Front face is now defined as the door side (generator yaw + π, MapBuilder reads `LookVector`); the smoke test checks every door faces the plaza.
+
+### Security review (self-review)
+* Quest claim: `eggRoomOk` → `QuestLogic.claim` (records the claim + story unlocks) → `grantRewards` in the same frame, no yields → one profile write. Second claims return `AlreadyClaimed` (tested).
+* Egg opening removes the egg and adds the mutant in one non-yielding call; only in safe zones; MaxMutants checked.
+* Parkour completion is decided on the server from ordered, speed-checked touches near the server-side character position.
+* Gates are zone-based (tier and story), so alternate routes, shortcuts and future doors are checked the same way. Shortcuts also refuse carriers, combat-tagged players and safe-zone destinations.
+* Kill credit comes from server damage records; only `Progression = true` bosses count for tier unlocks; quests never unlock tiers.
+* Secrets never reach the client before they are found (`SnapshotBuilder` skips hidden claim keys).
+
+### Decisions made (provisional; change freely)
+1. **Eggs are secured on receipt** (not carried/droppable). See QUEST_DESIGN.md §5.
+2. **Generated greybox by default** (`MapMode = "Auto"`) so the game runs before the team builds the real map.
+3. **StreamingEnabled stays false.**
+4. **T2-T4 are built closed** (ground, gate, signs, distant landmarks), no gameplay.
+5. Rewards-per-hour assumptions (trip 90/130/170 s, death 5/12/20 %) are guesses until measured.
+6. Two extraction routes are too long by calculation (~56-57 s vs a 35-45 s target); left as a TODO P1 instead of reshaping the map without Studio testing.
+7. Branch choice can be undone by abandoning before claiming.
+8. Title is saved but has no display UI yet.
+
 ## 2026-12-15: v0.2 progression update (backpacks, enchantments, tiers, PvP timers)
 
 Branch `claude/friendly-cray-85b282` (the environment's isolated feature branch, used instead of `feature/progression-v02`). `main` is untouched; v0.1 stays recoverable from commit `39b2101`.

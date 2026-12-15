@@ -2,8 +2,17 @@
 
 Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers · **P2** = before public release · **P3** = later.
 
+## P0: v0.3 Studio session (nothing from v0.3 has run in Studio)
+- [ ] Press Play on an empty place (MapMode Auto → Generated): no start-up errors, `[MapBuilder]` reports no problems, Output says `Server started with 16 services`.
+- [ ] Set **Max Players = 16** for the place in the Creator Dashboard.
+- [ ] Run WORLD_TESTING.md section 3: world/regions, **gate bypass from alternate routes**, cave, quests, **quest claim across death and reconnect**, eggs, parkour, 16 players, mobile.
+- [ ] Walk every parkour course with the default character on PC and the phone emulator; adjust `CaveConfig.Courses` if a jump is unfair.
+- [ ] Check the cave terrain carving: no holes to the surface, ramps walkable, rooms lit enough to see.
+- [ ] Check NPC models (no Humanoid) look and stand right; the Talk prompt shows; the dialogue box and journal fit on a phone.
+- [ ] Measure enemy time-to-kill per region and boss solo-ability (ZONE_BALANCE.md §8).
+
 ## P0: v0.2 Studio session
-- [ ] Press Play: no start-up errors, Output says `Server started with 15 services`.
+- [ ] Press Play: no start-up errors, Output says `Server started with 16 services`.
 - [ ] Run TESTING.md "v0.2: backpacks" and "v0.2: enchantments" (single player).
 - [ ] Run TESTING.md "v0.2: manual multiplayer checklist" with a 2–3 player Local Server.
 - [ ] Check the carried bundle (x2, x3 label) stays above the head and is rebuilt after respawn with kept capsules.
@@ -20,6 +29,11 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [ ] Check mobile layout in the device emulator (right-side buttons vs jump button, panels on small screens).
 
 ## P1
+- [ ] **Shorten the two long extraction routes** (west trail ≈ 890 studs ≈ 56 s and east ravine ≈ 915 studs ≈ 57 s at walk speed 16; target 35–45 s, WORLD_DESIGN.md). Move the Inner/Deep loot points or add a second hub exit path on each side, then re-time in Studio.
+- [ ] Title display UI (titles are saved in `Story.Titles` but not shown anywhere yet).
+- [ ] Decide egg security for good (`EggConfig.SecuredOnReceipt`, provisional true). `false` (carried eggs) is not implemented.
+- [ ] World events (`Runtime.Events` folder exists; no event system yet). The `Event` loot table is ready.
+- [ ] Authored map: the team builds the real Tier 1 + cave in Studio following MAP_BUILDING_GUIDE.md and switches `MapMode` to `Authored`.
 - [ ] Test real DataStores on a private published place (session lock with two servers, shutdown saves).
 - [ ] Combat-logging penalty: leaving during PvP combat currently only drops the carried capsule. Consider a short "combat log" timer that keeps the character in the world for N seconds.
 - [ ] Alt-account abuse: players below level 3 can never be attacked, even while carrying, so a level-1 alt could farm capsules risk-free in Tier 1 (smaller window since v0.2: level 3 ≈ 30 min). Options: allow attacking low-level *carriers* by anyone, or limit low-level players to the starter backpack. Decide and implement.
@@ -31,7 +45,7 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [ ] Studio debug panel (give coins/level, spawn capsule of rarity X), only when `RunService:IsStudio()`.
 
 ## P2
-- [ ] Tier 2 zone (configs exist: `BiomeConfig.Tiers[2]`, set `Implemented = true`, add `MapLayout` data and a `MapBuilder` section, enemies, boss).
+- [ ] Tier 2 gameplay content (v0.3 builds it closed: `WorldConfig.Tiers[2].Built = false`). Needs regions, enemies, boss, capsule regions; the sealed cave blast door can become an alternative route (CAVE_DESIGN.md §6). Tiers 3–4 likewise.
 - [ ] MonetizationService (MarketplaceService `ProcessReceipt` with idempotent receipt handling saved in player data; cosmetics first). Must not bypass progression gates.
 - [ ] Analytics events (AnalyticsService) for the core loop funnel.
 - [ ] Server-side movement sanity beyond carriers (general speed/teleport detection, fly detection).
@@ -39,11 +53,13 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [ ] Offline income decision (currently none; research pauses offline).
 
 ## P3
-- [ ] Parties/friends, trading (needs extremely careful dup protection), leaderboards (OrderedDataStore), quests, daily rewards.
-- [ ] Enable StreamingEnabled when the map grows.
+- [ ] Parties/friends, trading (needs extremely careful dup protection), leaderboards (OrderedDataStore), daily rewards.
+- [ ] Story chapter 5 (flags `SidedWithScience` / `SidedWithCaretaker` are saved for it).
+- [ ] Enable StreamingEnabled when the map grows. Kept **false** in v0.3: zones, checkpoints, NPCs and labs assume all parts exist; the client UI must tolerate missing parts first.
 - [ ] Replace greybox with real art.
 
 ## Done
+- [x] v0.3: 16-player servers and 16 labs, world graph (hub + T1 ring, T2 east, T3 west, T4 north), regions A/B/C with scaling and loot tables, guardians and mini-boss, 4 reserved areas, authored/generated map modes with markers and `Workspace.Runtime`, central cave (4 layers, 34 rooms), 8 NPCs, 11 quests, quest parkour, 2 secret courses, eggs, shortcuts, story gates, journal UI, data v3 (code + 252 unit tests + headless Lune map test; Studio pending).
 - [x] v0.2: backpacks + multi-capsule carrying, Elite overlap rules, enchantments, 40 levels / 4 tiers, PvP v0.2 timers, death loss policy, data v2 migration, Gear panel and HUD (code + 185 unit tests; Studio pending).
 - [x] M1 Project foundation (Rojo project, bootstraps, configs, schema, Signal/Cleaner, tests).
 - [x] M2 Greybox world (hub, 12 labs, Tier 1 forest, spawns, parkour, boss arena).

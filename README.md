@@ -117,7 +117,8 @@ src/
     Controllers/   HUD, panels, combat input, keybinds, effects
   character/       replaces the default health regeneration script
 tests/             automated tests for src/shared/Logic and src/server/Data
-tools/             balance_report.luau (prints rarity odds, XP curve, costs)
+tools/             balance_report.luau (rarity odds, XP curve, costs, region loot, rewards/hour),
+                   world_report.luau (tiers, routes, cave, NPCs, quests), map_smoke_test.luau (needs Lune)
 ```
 
 | I want to change... | Open |
@@ -132,7 +133,12 @@ tools/             balance_report.luau (prints rarity odds, XP curve, costs)
 | Lab upgrade levels (prepared, disabled) | `src/shared/Config/LabConfig.luau` |
 | Starting coins, storage limits, loot prices | `src/shared/Config/EconomyConfig.luau` |
 | Distances, rate limits, saving settings | `src/shared/Config/GameConfig.luau` |
-| Map positions (labs, capsule spawns, arena) | `src/shared/Config/MapLayout.luau` |
+| Hub, stations, 16 lab plots | `src/shared/Config/MapLayout.luau` |
+| Map mode, tiers, regions, routes, region scaling, spawns, guardians | `src/shared/Config/WorldConfig.luau` |
+| Capsule rarity per region/source | `src/shared/Config/LootTables.luau` |
+| Cave rooms, tunnels, NPC/object/course placements, shortcuts | `src/shared/Config/CaveConfig.luau` |
+| NPCs, quests, clues, chapters, hidden rewards | `src/shared/Config/QuestConfig.luau` |
+| Eggs | `src/shared/Config/EggConfig.luau` |
 | XP curve (40 levels, 4 tier bands) | `src/shared/Config/ProgressionConfig.luau` |
 | Tier names, unlock levels, planned Tier 2–4 content | `src/shared/Config/BiomeConfig.luau` |
 
@@ -146,11 +152,17 @@ You need the `luau` command-line program (download "luau" from the Luau GitHub r
 luau tests/run.luau
 ```
 
-Expected last line: `185 passed, 0 failed`. To print balance tables:
+Expected last line: `... passed, 0 failed` (252 tests at v0.3). To print balance and world tables:
 
 ```bash
 luau tools/balance_report.luau
 ```
+
+```bash
+luau tools/world_report.luau
+```
+
+Optional headless map test (needs [Lune](https://github.com/lune-org/lune) and the sourcemap from below): `lune run tools/map_smoke_test.luau .`
 
 Static checks (optional):
 
@@ -186,5 +198,8 @@ A good prompt: *"Read AGENTS.md, TODO.md and TESTING.md. Then do the top P0 item
 - [ROADMAP.md](ROADMAP.md) / [TODO.md](TODO.md): what's next
 - [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md): decisions and assumptions
 - [AGENTS.md](AGENTS.md): rules for AI agents working on this code
+- v0.3 world: [WORLD_DESIGN.md](WORLD_DESIGN.md), [MAP_BUILDING_GUIDE.md](MAP_BUILDING_GUIDE.md) (building the map in Studio), [ZONE_BALANCE.md](ZONE_BALANCE.md), [WORLD_TESTING.md](WORLD_TESTING.md)
+- v0.3 cave and quests: [CAVE_DESIGN.md](CAVE_DESIGN.md), [CAVE_STORYLINE.md](CAVE_STORYLINE.md), [NPC_DATABASE.md](NPC_DATABASE.md), [QUEST_DESIGN.md](QUEST_DESIGN.md), [QUEST_ARCHITECTURE.md](QUEST_ARCHITECTURE.md)
+- [SECRET_CONTENT.md](SECRET_CONTENT.md): **developer-only spoilers**, never show to players
 
 This project is private. Don't publish it or upload the code to public repositories.

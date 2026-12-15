@@ -1,7 +1,7 @@
 # Game Design: Mutant Hunters
 
 ## Pitch
-Extraction PvP + RPG + tycoon + collecting. Grab mutant capsules in dangerous zones, carry them home while other players can ambush you, research them into income-producing mutants, and grow strong enough for deeper, more valuable zones. 12 players per server, PC and mobile.
+Extraction PvP + RPG + tycoon + collecting. Grab mutant capsules in dangerous zones, carry them home while other players can ambush you, research them into income-producing mutants, and grow strong enough for deeper, more valuable zones. **16 players per server** (v0.3), PC and mobile.
 
 ## Core loop
 1. **Prepare** in the hub (safe zone): buy armor/medkits, upgrade weapons, manage scientists.
@@ -13,7 +13,14 @@ Extraction PvP + RPG + tycoon + collecting. Grab mutant capsules in dangerous zo
 7. **Earn**: placed mutants produce coins every second (only while you are online).
 8. **Upgrade** and repeat in higher tiers.
 
-## World (greybox)
+## World (v0.3, greybox; full design in WORLD_DESIGN.md)
+* **Hub** in the middle (safe): 16 private labs around a plaza with doors facing it, the Weapon Shop, Scientist, Sell, Backpack and Enchant stations, and 4 exits into Tier 1.
+* **Tier 1** surrounds the hub on all sides in three difficulty regions: **Outer (A, lv 1-3)** next to the hub, **Inner (B, lv 4-7)** further out, **Deep (C, lv 8-10)** furthest north. Deeper regions have tougher enemies (region scaling) and better capsule odds (LootTables), guardians that protect one reserved capsule, the Spore Matriarch mini-boss and the Rot King.
+* **Tier 2** east, **Tier 3** west, **Tier 4** far north and high. They are built only as closed areas with gates and signs. Four empty **reserved areas** are kept for future content.
+* **The cave** ("The Exiled Experiments", CAVE_DESIGN.md): 4 layers under Tier 1, 8 NPCs, an 11-quest storyline with chapters, clues, quest parkour, a branch choice, a repeatable job, two cave bosses, eggs and unlockable shortcuts. It is optional and never gates tiers.
+* **Eggs**: quest and secret rewards. They are secured on receipt and opened in a safe zone into a mutant. "Mystery" and "Exiled" are families, not rarities.
+
+### v0.2 world (replaced in v0.3)
 * **Hub** (300×300, safe): 12 labs in two rows, Shop counter, Scientist counter, Sell counter, Info board, the gate east to Tier 1, locked gates west for Tiers 2–4.
 * **Labs**: one per player, assigned on join, freed on leave. Door closed by default: only the owner passes. Owner can open it (prompt at the door panel or the Door button). Non-owners inside a closed lab are teleported to its entrance. 8 mutant pedestals, 2 research benches, deposit pad.
 * **Tier 1: Contaminated Forest**: 70 trees, toxic pools, 21 capsule spawn points, 8 enemy spawns, a parkour spiral with a summit capsule (luck 2.5), the **Rot King** boss arena (needs no key; defeating it sets `Tier1Boss`, which will be required for Tier 2).

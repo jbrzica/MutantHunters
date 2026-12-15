@@ -2,6 +2,14 @@
 
 ## 1. What was actually executed (and passed)
 
+### v0.3 (2026-12-15): world, cave, quests
+World, cave, quest and egg testing is described in **WORLD_TESTING.md** (automated commands, the Lune map smoke test and the full Studio checklist, including gate bypass and quest claims across death/reconnect).
+* `luau tests/run.luau`: **252 passed, 0 failed**.
+* `luau-lsp analyze` (official Roblox definitions): 0 errors. `stylua --check src tests tools`: clean. `rojo build`: OK.
+* `lune run tools/map_smoke_test.luau .` (Lune 0.11.2): 32 checks passed, 0 failures (generated build, 16 labs, authored World unchanged, safety errors).
+* `luau tools/balance_report.luau` and `luau tools/world_report.luau`: run without errors.
+* **Not run: anything in Roblox Studio.**
+
 ### v0.2 (2026-12-15)
 | Check | Command | Result |
 |---|---|---|

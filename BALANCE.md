@@ -115,6 +115,9 @@ Min level **3** · rating ratio 1.5 (provisional) · general post-death protecti
 Death capsule loss (`DeathCapsuleLoss`, **provisional**): `OneRandom` (default) / `Percentage` (`Percent`, `Rounding`, `MinimumDrop`) / `All`. Deaths with no enemy/player damage in the last `RecentDamageSeconds` (15) use `UnattributedDeathPolicy` (`All`).
 **Recommendation:** with backpacks of 5+ slots, `OneRandom` makes dying cheap (you respawn at home with the rest). Consider `Percentage` with `Percent = 0.5` once players own bigger backpacks.
 
+## World regions, loot tables, eggs (v0.3), all PROVISIONAL
+See **ZONE_BALANCE.md**: region scaling A/B/C (HP ×1/1.8/3, damage ×1/1.5/2.3, XP ×1/1.7/2.7, density ×1/1.2/1.4, loot ×1/1.3/1.7), capsule rarity tables per region and source (`LootTables`), guardians, bosses, spawn budgets for 16 players, and a rewards-per-hour model (`luau tools/balance_report.luau`). Egg rarity weights are in `EggConfig` (eggs make Tier 1 value mutants).
+
 ## Tuning tips
 * Change **one** value at a time and write it in DEVELOPMENT_LOG.md.
 * Income too fast? Lower `BaseIncome` for high rarities first, not Common.
