@@ -6,22 +6,28 @@
 
 	Tracks per player (in server memory):
 	  - safe-zone exit protection (10 s after leaving the hub)
-	  - post-death protection (180 s, longer if spawn-camped)
-	  - capsule carrying / recently carried (vulnerable)
-	  - combat tags (after valid PvP hits) and boss-combat tags
-	  - same-target kill cooldowns (300 s)
-	  - combat rating snapshot taken when leaving the safe zone
+	  - general post-death protection (60 s, longer if spawn-camped): nobody can attack you and you
+	    cannot attack anybody
+	  - killer protection (120 s): the player who killed you cannot attack you. Starts at the same
+	    moment as the general protection; both run at the same time.
+	  - how many capsules the player carries / when they last carried one (vulnerable)
+	  - combat tags (60 s, after valid PvP hits for BOTH players, or after dropping your last capsule)
+	    and boss-combat tags
+	  - combat rating snapshot taken when leaving the safe zone (equipment + enchantments)
 
 	Timers are stored by UserId, so leaving and rejoining THE SAME server does not reset them.
 
 	Anti-exploit notes:
-	  - Equipment can only be changed in safe zones (InventoryService), so a player's rating cannot
-	    change during an excursion. We still use max(snapshot at exit, current) to be safe.
-	  - Picking up a capsule cancels post-death protection (you can't be an untouchable carrier).
-	  - Attacking another player cancels your own post-death protection.
+	  - Equipment, backpacks and enchantments can only be changed in safe zones and never while
+	    combat-tagged, so a rating cannot change during an excursion. We still use
+	    max(snapshot at exit, current) to be safe.
+	  - Picking up a capsule cancels your post-death protection (no untouchable carriers).
+	  - If a victim attacks their killer, the killer protection between them ends (you can't
+	    attack someone who is forbidden to hit back).
 
-	For the HUD the player gets attributes: "PvPStatus" (text), "Vulnerable" (bool),
-	"ProtectedUntil" (server time, compare with workspace:GetServerTimeNow()).
+	For the HUD the player gets attributes (times are server time, compare with
+	workspace:GetServerTimeNow()): "PvPStatus" (text), "Vulnerable" (bool), "ProtectedUntil",
+	"CombatTagUntil", "KillerProtectedUntil" + "KillerName" (protection from your last killer).
 ]]
 
 local Players = game:GetService("Players")
@@ -29,10 +35,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local PvPConfig = require(Shared.Config.PvPConfig)
-local CombatConfig = require(Shared.Config.CombatConfig)
 local PvPRules = require(Shared.Logic.PvPRules)
-local CombatMath = require(Shared.Logic.CombatMath)
 
+local Loadout = require(script.Parent.Parent.Util.Loadout)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ZoneService = require(script.Parent.ZoneService)
 
@@ -41,12 +46,17 @@ local PvPService = {}
 type Timers = {
 	ExitProtectedUntil: number,
 	PostDeathProtectedUntil: number,
-	Carrying: boolean,
+	CarriedCount: number,
 	LastCarryTime: number,
 	CombatTagUntil: number,
 	BossTagUntil: number,
 	DeathTimes: { number },
 	RatingSnapshot: number,
+	-- Protection from the player who last killed you (display only; the rule itself is the killer's
+	-- entry in killCooldowns).
+	KilledByUserId: number,
+	KilledByName: string,
+	LastDamagedAt: number, -- last damage from an enemy or player (decides the death capsule policy)
 }
 
 local timers: { [number]: Timers } = {}
@@ -62,12 +72,15 @@ local function getTimers(player: Player): Timers
 		t = {
 			ExitProtectedUntil = 0,
 			PostDeathProtectedUntil = 0,
-			Carrying = false,
+			CarriedCount = 0,
 			LastCarryTime = 0,
 			CombatTagUntil = 0,
 			BossTagUntil = 0,
 			DeathTimes = {},
 			RatingSnapshot = 0,
+			KilledByUserId = 0,
+			KilledByName = "",
+			LastDamagedAt = 0,
 		}
 		timers[player.UserId] = t
 	end
@@ -85,7 +98,7 @@ function PvPService:GetRating(player: Player): number
 	if not data then
 		return 0
 	end
-	local current = CombatMath.ratingFromLoadout(data.Level, data.Equipment, CombatConfig)
+	local current = Loadout.rating(data)
 	if ZoneService:IsInSafeZone(player) then
 		return current
 	end
@@ -103,7 +116,7 @@ function PvPService:BuildState(player: Player): PvPRules.PvPState
 		Rating = PvPService:GetRating(player),
 		ExitProtectedUntil = t.ExitProtectedUntil,
 		PostDeathProtectedUntil = t.PostDeathProtectedUntil,
-		Carrying = t.Carrying,
+		Carrying = t.CarriedCount > 0,
 		LastCarryTime = t.LastCarryTime,
 		CombatTagUntil = t.CombatTagUntil,
 		BossTagUntil = t.BossTagUntil,
@@ -122,31 +135,83 @@ function PvPService:CanAttack(attacker: Player, victim: Player): (boolean, strin
 	return ok, reason, message
 end
 
--- Call after a hit that passed CanAttack.
+-- Call after a hit that passed CanAttack. Both players are combat-tagged for 60 s.
 function PvPService:OnValidHit(attacker: Player, victim: Player)
 	local t = now()
 	local a, v = getTimers(attacker), getTimers(victim)
 	a.CombatTagUntil = t + PvPConfig.CombatTagSeconds
 	v.CombatTagUntil = t + PvPConfig.CombatTagSeconds
-	a.PostDeathProtectedUntil = 0 -- attacking ends your own respawn protection
+	-- The attacker re-engaged the player who killed them: that killer may now fight back.
+	local victimKills = killCooldowns[victim.UserId]
+	if victimKills and victimKills[attacker.UserId] then
+		victimKills[attacker.UserId] = nil
+		if a.KilledByUserId == victim.UserId then
+			a.KilledByUserId = 0
+			a.KilledByName = ""
+		end
+	end
 end
 
+-- Starts killer protection: `killer` may not attack `victim` for KillerProtectionSeconds.
+-- The general post-death protection is started by the victim's own death handler (onDied).
 function PvPService:RecordKill(killer: Player, victim: Player)
-	local list = killCooldowns[killer.UserId]
-	if not list then
-		list = {}
-		killCooldowns[killer.UserId] = list
+	local n = now()
+	-- Copy only unexpired entries, so the table never grows with old kills.
+	local fresh: { [number]: number } = {}
+	for victimId, untilTime in killCooldowns[killer.UserId] or {} do
+		if untilTime > n then
+			fresh[victimId] = untilTime
+		end
 	end
-	list[victim.UserId] = now() + PvPConfig.SameTargetCooldownSeconds
+	fresh[victim.UserId] = n + PvPConfig.KillerProtectionSeconds
+	killCooldowns[killer.UserId] = fresh
+	local v = getTimers(victim)
+	v.KilledByUserId = killer.UserId
+	v.KilledByName = killer.DisplayName
 end
 
-function PvPService:SetCarrying(player: Player, carrying: boolean)
+--[[
+	CapsuleService reports how many capsules the player carries after every change.
+	reason: "pickup" | "drop" | "death" | "deposit" | "disconnect" | "cheat" | "respawn"
+	  - picking up ends post-death protection (no untouchable carriers)
+	  - dropping your LAST capsule (voluntarily or by the anti-cheat) combat-tags you for 60 s
+	  - depositing in your own lab does not start the "recently carried" timer
+]]
+function PvPService:SetCarriedCount(player: Player, count: number, reason: string)
 	local t = getTimers(player)
-	t.Carrying = carrying
-	t.LastCarryTime = now()
-	if carrying then
-		t.PostDeathProtectedUntil = 0
+	local before = t.CarriedCount
+	t.CarriedCount = math.max(0, count)
+	local n = now()
+	if t.CarriedCount > 0 then
+		t.LastCarryTime = n
+		if reason == "pickup" then
+			t.PostDeathProtectedUntil = 0
+		end
+	elseif before > 0 then
+		if reason == "deposit" then
+			t.LastCarryTime = 0
+		else
+			t.LastCarryTime = n
+			if reason == "drop" or reason == "cheat" then
+				t.CombatTagUntil = math.max(t.CombatTagUntil, n + PvPConfig.CombatTagSeconds)
+			end
+		end
 	end
+end
+
+-- CombatService calls this whenever an enemy or player damages this player.
+function PvPService:NoteDamageTaken(player: Player)
+	getTimers(player).LastDamagedAt = now()
+end
+
+-- Seconds since the player last took damage from an enemy or player (math.huge if never).
+function PvPService:SecondsSinceDamage(player: Player): number
+	local last = getTimers(player).LastDamagedAt
+	return if last > 0 then now() - last else math.huge
+end
+
+function PvPService:GetCarriedCount(player: Player): number
+	return getTimers(player).CarriedCount
 end
 
 function PvPService:CanCollectCapsule(player: Player): (boolean, number)
@@ -157,6 +222,11 @@ end
 
 function PvPService:TagBossCombat(player: Player)
 	getTimers(player).BossTagUntil = now() + PvPConfig.BossCombatTagSeconds
+end
+
+-- True while PvP combat-tagged (not boss). Pauses enchantment regeneration.
+function PvPService:IsCombatTagged(player: Player): boolean
+	return now() < getTimers(player).CombatTagUntil
 end
 
 -- True while combat- or boss-tagged (used to lock the loadout).
@@ -182,7 +252,9 @@ local function onDied(player: Player)
 		end
 	end
 	t.DeathTimes = recent
-	t.PostDeathProtectedUntil = n + PvPRules.postDeathProtectionSeconds(recent, n, PvPConfig)
+	-- General protection starts now. Killer protection (same start time) is set by RecordKill.
+	local postDeathUntil = PvPRules.deathTimers(recent, n, PvPConfig)
+	t.PostDeathProtectedUntil = postDeathUntil
 	t.CombatTagUntil = 0
 	t.BossTagUntil = 0
 end
@@ -205,7 +277,7 @@ local function statusText(player: Player): (string, boolean, number)
 	local vulnerable, why = PvPRules.isVulnerable(state, n, PvPConfig)
 	if vulnerable then
 		local reasons = {
-			Carrying = "VULNERABLE: carrying capsule",
+			Carrying = "VULNERABLE: carrying capsules",
 			RecentlyCarried = "VULNERABLE: recently carried",
 			BossCombat = "VULNERABLE: boss fight",
 			CombatTagged = "VULNERABLE: in combat",
@@ -223,7 +295,7 @@ function PvPService:Start()
 			t.ExitProtectedUntil = now() + PvPConfig.SafeZoneExitProtectionSeconds
 			local data = PlayerDataService:GetData(player)
 			if data then
-				t.RatingSnapshot = CombatMath.ratingFromLoadout(data.Level, data.Equipment, CombatConfig)
+				t.RatingSnapshot = Loadout.rating(data)
 			end
 		end
 	end)
@@ -252,6 +324,19 @@ function PvPService:Start()
 					player:SetAttribute("PvPStatus", text)
 					player:SetAttribute("Vulnerable", vulnerable)
 					player:SetAttribute("ProtectedUntil", protectedUntil)
+					local t = getTimers(player)
+					player:SetAttribute("CombatTagUntil", t.CombatTagUntil)
+					-- Killer protection is stored on the killer; read it back for the victim's HUD.
+					local killerUntil = 0
+					local killerKills = killCooldowns[t.KilledByUserId]
+					if t.KilledByUserId ~= 0 and killerKills then
+						killerUntil = killerKills[player.UserId] or 0
+					end
+					if killerUntil <= now() then
+						killerUntil = 0
+					end
+					player:SetAttribute("KillerProtectedUntil", killerUntil)
+					player:SetAttribute("KillerName", if killerUntil > 0 then t.KilledByName else "")
 				end
 			end
 		end

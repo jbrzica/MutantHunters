@@ -317,5 +317,17 @@ return function(t)
 			})
 			t.expect(CombatMath.ratingFromLoadout(5, d.Equipment, CombatConfig)).toBeNear(expected, 1e-6)
 		end)
+		t.it("describes active bonuses as readable text", function()
+			local bonuses = EnchantLogic.emptyBonuses()
+			bonuses.MoveSpeed = 0.06
+			bonuses.MaxHealth = 35
+			bonuses.HealthRegen = 2
+			local lines = EnchantLogic.describeBonuses(bonuses, EnchantmentConfig)
+			t.expect(#lines).toBe(3)
+			t.expect(table.find(lines, "+6% move speed") ~= nil).toBeTruthy()
+			t.expect(table.find(lines, "+35 max health") ~= nil).toBeTruthy()
+			t.expect(table.find(lines, "+2 HP/s") ~= nil).toBeTruthy()
+			t.expect(#EnchantLogic.describeBonuses(EnchantLogic.emptyBonuses(), EnchantmentConfig)).toBe(0)
+		end)
 	end)
 end

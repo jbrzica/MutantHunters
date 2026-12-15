@@ -19,6 +19,7 @@ local EconomyMath = require(Shared.Logic.EconomyMath)
 local Validate = require(Shared.Util.Validate)
 local Format = require(Shared.Util.Format)
 
+local Loadout = require(script.Parent.Parent.Util.Loadout)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local RemoteService = require(script.Parent.RemoteService)
 local ZoneService = require(script.Parent.ZoneService)
@@ -171,7 +172,9 @@ function MutantService:Start()
 			for _, player in PlayerDataService:GetReadyPlayers() do
 				local data = PlayerDataService:GetData(player)
 				if data and BaseService:GetLabIndex(player) then
+					-- Investor enchantment: +X% passive income
 					local income = MutantLogic.getTotalIncome(data.Mutants, MutantConfig)
+						* (1 + Loadout.bonuses(data).MutantIncome)
 					if income > 0 then
 						local whole, remainder = EconomyMath.accumulate(incomeRemainder[player] or 0, income, dt)
 						incomeRemainder[player] = remainder

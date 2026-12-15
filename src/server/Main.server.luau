@@ -25,6 +25,7 @@ local ORDER = {
 	"MutantService", -- mutant displays, placement, passive income, selling
 	"ResearchService", -- scientists researching stored capsules
 	"PvPService", -- PvP eligibility, protection timers, combat tags
+	"EquipmentService", -- backpacks (capacity) and enchantments
 	"CapsuleService", -- world capsules: spawn, pickup, carry, drop, deposit
 	"CombatService", -- health, weapons, damage, respawn
 	"InventoryService", -- shop, armor, weapon upgrades, consumables, loot selling

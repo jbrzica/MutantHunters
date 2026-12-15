@@ -64,5 +64,18 @@ return function(t)
 		t.it("unknown policies fall back to one capsule", function()
 			t.expect(CapsuleLossPolicy.countToDrop(5, { Policy = "Typo" })).toBe(1)
 		end)
+		t.it("a death without recent damage uses the unattributed policy (reset exploit)", function()
+			local cfg = { Policy = "OneRandom", UnattributedDeathPolicy = "All", RecentDamageSeconds = 15 }
+			t.expect(CapsuleLossPolicy.forDeath(cfg, 3).Policy).toBe("OneRandom")
+			t.expect(CapsuleLossPolicy.forDeath(cfg, 15).Policy).toBe("OneRandom")
+			t.expect(CapsuleLossPolicy.forDeath(cfg, 16).Policy).toBe("All")
+			t.expect(CapsuleLossPolicy.forDeath(cfg, math.huge).Policy).toBe("All")
+			t.expect(cfg.Policy).toBe("OneRandom") -- config is not modified
+			local reset = CapsuleLossPolicy.select(IDS, CapsuleLossPolicy.forDeath(cfg, math.huge), t.rng(1))
+			t.expect(#reset).toBe(#IDS)
+		end)
+		t.it("without an unattributed policy every death uses the normal policy", function()
+			t.expect(CapsuleLossPolicy.forDeath({ Policy = "OneRandom" }, math.huge).Policy).toBe("OneRandom")
+		end)
 	end)
 end

@@ -16,12 +16,19 @@ local MutantConfig = require(Shared.Config.MutantConfig)
 local ScientistConfig = require(Shared.Config.ScientistConfig)
 local EconomyConfig = require(Shared.Config.EconomyConfig)
 local ProgressionConfig = require(Shared.Config.ProgressionConfig)
-local CombatConfig = require(Shared.Config.CombatConfig)
+local EquipmentConfig = require(Shared.Config.EquipmentConfig)
+local EnchantmentConfig = require(Shared.Config.EnchantmentConfig)
+local BiomeConfig = require(Shared.Config.BiomeConfig)
+local LabConfig = require(Shared.Config.LabConfig)
 local MutantLogic = require(Shared.Logic.MutantLogic)
 local ResearchLogic = require(Shared.Logic.ResearchLogic)
 local EconomyMath = require(Shared.Logic.EconomyMath)
 local ProgressionMath = require(Shared.Logic.ProgressionMath)
-local CombatMath = require(Shared.Logic.CombatMath)
+local BackpackLogic = require(Shared.Logic.BackpackLogic)
+local EnchantLogic = require(Shared.Logic.EnchantLogic)
+local LabLogic = require(Shared.Logic.LabLogic)
+
+local Loadout = require(script.Parent.Parent.Util.Loadout)
 
 local SnapshotBuilder = {}
 
@@ -101,14 +108,84 @@ function SnapshotBuilder.build(data: any): Types.Snapshot
 		return a.Id < b.Id
 	end)
 
+	-- v0.2: backpacks (all of them, so the UI can show what is locked and why)
+	local equippedBackpack = Loadout.equippedBackpack(data)
+	local backpacks: { Types.BackpackView } = {}
+	for _, backpackId in EquipmentConfig.BackpackOrder do
+		local info = EquipmentConfig.Backpacks[backpackId]
+		local canBuy, reason = BackpackLogic.canBuy(data, backpackId, EquipmentConfig)
+		local appliedIds = {}
+		for _, item in EnchantLogic.appliedTo(data, backpackId) do
+			table.insert(appliedIds, item.Id)
+		end
+		table.insert(backpacks, {
+			Id = backpackId,
+			DisplayName = info.DisplayName,
+			Tier = info.Tier,
+			Grade = info.Grade,
+			Capacity = info.Capacity,
+			EnchantSlots = info.EnchantSlots,
+			Cost = info.Cost,
+			MinLevel = info.Requirements.MinLevel,
+			BossKey = info.Requirements.BossKey,
+			Owned = BackpackLogic.owns(data, backpackId),
+			Equipped = backpackId == equippedBackpack,
+			BuyBlock = if canBuy then nil else reason,
+			AppliedEnchantments = appliedIds,
+		})
+	end
+
+	local enchantments: { Types.EnchantmentView } = {}
+	for _, item in data.Enchantments do
+		table.insert(enchantments, {
+			Id = item.Id,
+			Type = item.Type,
+			Level = item.Level,
+			Name = EnchantLogic.displayName(item.Type, item.Level, EnchantmentConfig),
+			Effect = EnchantLogic.effectText(item.Type, item.Level, EnchantmentConfig),
+			AppliedTo = item.AppliedTo,
+		})
+	end
+	-- Applied first, then highest level, then name
+	table.sort(enchantments, function(a: Types.EnchantmentView, b: Types.EnchantmentView): boolean
+		if (a.AppliedTo ~= nil) ~= (b.AppliedTo ~= nil) then
+			return a.AppliedTo ~= nil
+		end
+		if a.Level ~= b.Level then
+			return a.Level > b.Level
+		end
+		if a.Name ~= b.Name then
+			return a.Name < b.Name
+		end
+		return a.Id < b.Id
+	end)
+
+	local tiers: { Types.TierView } = {}
+	for tier, info in BiomeConfig.Tiers do
+		table.insert(tiers, {
+			Tier = tier,
+			Name = info.Name,
+			MinLevel = info.MinLevel,
+			RequiredBossKey = info.RequiredBossKey,
+			LevelMet = data.Level >= info.MinLevel,
+			BossMet = info.RequiredBossKey == nil or data.DefeatedBosses[info.RequiredBossKey] == true,
+			Implemented = info.Implemented,
+		})
+	end
+	table.sort(tiers, function(a: Types.TierView, b: Types.TierView): boolean
+		return a.Tier < b.Tier
+	end)
+
+	local bonuses = Loadout.bonuses(data)
+
 	return {
 		Coins = data.Coins,
 		Level = data.Level,
 		Xp = data.Xp,
 		XpToNext = ProgressionMath.xpToNext(data.Level, ProgressionConfig),
-		IncomePerSecond = MutantLogic.getTotalIncome(data.Mutants, MutantConfig),
+		IncomePerSecond = MutantLogic.getTotalIncome(data.Mutants, MutantConfig) * (1 + bonuses.MutantIncome),
 		MutantSlots = EconomyConfig.LabMutantSlots,
-		MaxStoredCapsules = EconomyConfig.MaxStoredCapsules,
+		MaxStoredCapsules = LabLogic.getLimits(data, LabConfig).CapsuleStorage,
 		MaxMutants = EconomyConfig.MaxMutants,
 		Scientists = scientists,
 		Mutants = mutants,
@@ -120,7 +197,16 @@ function SnapshotBuilder.build(data: any): Types.Snapshot
 		Loot = table.clone(data.Inventory.Loot),
 		DefeatedBosses = table.clone(data.DefeatedBosses),
 		HireCost = EconomyMath.hireCost(scientistCount, ScientistConfig),
-		Rating = math.floor(CombatMath.ratingFromLoadout(data.Level, data.Equipment, CombatConfig) + 0.5),
+		Rating = math.floor(Loadout.rating(data) + 0.5),
+		Tier = ProgressionMath.tierForLevel(data.Level, ProgressionConfig),
+		MaxLevel = ProgressionConfig.MaxLevel,
+		Tiers = tiers,
+		EquippedBackpack = equippedBackpack,
+		CarryCapacity = Loadout.capacity(data),
+		Backpacks = backpacks,
+		Enchantments = enchantments,
+		MaxEnchantments = EnchantmentConfig.MaxOwned,
+		ActiveBonuses = EnchantLogic.describeBonuses(bonuses, EnchantmentConfig),
 	}
 end
 

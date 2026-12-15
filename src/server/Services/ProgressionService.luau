@@ -11,7 +11,12 @@
 
 	Tier access is enforced on the server: a player found inside a tier zone they haven't unlocked
 	is sent back to the hub. (Only Tier 1 exists in the prototype; the check is ready for Tier 2+.)
+	Unlocking tier N needs BOTH the tier's level (11 / 21 / 31) AND the previous tier's final boss.
 	Premium purchases must never call MarkBossDefeated or skip CanEnterTier.
+
+	v0.2: 40 levels in 4 tier bands (ProgressionConfig.Bands). XP gains are multiplied by the Scholar
+	enchantment. data.Progression.HighestTierUnlocked remembers which tier unlocks were announced,
+	so each "Tier X unlocked!" message is shown only once.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,6 +28,8 @@ local BiomeConfig = require(Shared.Config.BiomeConfig)
 local PvPConfig = require(Shared.Config.PvPConfig)
 local CombatConfig = require(Shared.Config.CombatConfig)
 local ProgressionMath = require(Shared.Logic.ProgressionMath)
+
+local Loadout = require(script.Parent.Parent.Util.Loadout)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local RemoteService = require(script.Parent.RemoteService)
@@ -37,11 +44,27 @@ ProgressionService.LevelChanged = Signal.new()
 local function refresh(player: Player, data: any)
 	Leaderstats.set(player, "Level", data.Level)
 	player:SetAttribute("Level", data.Level)
+	player:SetAttribute("Tier", ProgressionMath.tierForLevel(data.Level, ProgressionConfig))
+end
+
+-- Announces newly unlocked tiers (level + boss) once, and remembers it in saved data.
+local function checkTierUnlocks(player: Player, data: any)
+	local highest = ProgressionMath.highestUnlockedTier(data.Level, data.DefeatedBosses, BiomeConfig)
+	local known = data.Progression.HighestTierUnlocked or 1
+	if highest > known then
+		data.Progression.HighestTierUnlocked = highest
+		PlayerDataService:MarkDirty(player)
+		local info = BiomeConfig.Tiers[highest]
+		local name = if info then info.Name else ("Tier " .. highest)
+		local suffix = if info and info.Implemented then "" else " (coming in a future update)"
+		RemoteService:Notify(player, string.format("TIER %d UNLOCKED: %s%s!", highest, name, suffix), "Success")
+	end
 end
 
 function ProgressionService:Start()
 	PlayerDataService.PlayerReady:Connect(function(player: Player, data: any)
 		refresh(player, data)
+		checkTierUnlocks(player, data)
 	end)
 	ZoneService.ZoneChanged:Connect(function(player: Player, zone: any)
 		if zone.Tier then
@@ -68,7 +91,8 @@ function ProgressionService:AddXp(player: Player, amount: number, source: string
 		return
 	end
 	local oldLevel = data.Level
-	local newLevel, newXp, gained = ProgressionMath.addXp(data.Level, data.Xp, amount, ProgressionConfig)
+	local boosted = amount * (1 + Loadout.bonuses(data).XpGain) -- Scholar enchantment
+	local newLevel, newXp, gained = ProgressionMath.addXp(data.Level, data.Xp, boosted, ProgressionConfig)
 	data.Level = newLevel
 	data.Xp = newXp
 	PlayerDataService:MarkDirty(player)
@@ -91,6 +115,7 @@ function ProgressionService:AddXp(player: Player, amount: number, source: string
 			)
 		end
 		ProgressionService.LevelChanged:Fire(player, newLevel, oldLevel)
+		checkTierUnlocks(player, data)
 	end
 end
 
@@ -102,6 +127,7 @@ function ProgressionService:MarkBossDefeated(player: Player, bossKey: string)
 	if not data.DefeatedBosses[bossKey] then
 		data.DefeatedBosses[bossKey] = true
 		PlayerDataService:MarkDirty(player)
+		checkTierUnlocks(player, data)
 		for tier, info in BiomeConfig.Tiers do
 			if info.RequiredBossKey == bossKey then
 				RemoteService:Notify(

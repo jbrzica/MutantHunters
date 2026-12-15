@@ -4,22 +4,35 @@
 	==============
 	Everything about capsules in the WORLD and being CARRIED. The authoritative state lives in a
 	CapsuleLedger (Shared/Logic/CapsuleLedger.luau); this service adds the Roblox side: parts,
-	prompts, welding to the carrier, distance checks and anti-cheat.
+	prompts, the carried bundle above the head, distance checks and anti-cheat.
 
 	  WORLD ──pickup──▶ CARRIED ──deposit (own lab pad)──▶ STORED (now in saved data)
 	    ▲                  │
 	    └──────drop────────┘  voluntary drop (not in safe zones), death, disconnect, teleport cheat
 
+	BACKPACKS (v0.2)
+	  A player can carry as many capsules as their EQUIPPED backpack has slots (1 to 10, see
+	  EquipmentConfig). Carried capsules have no world part: they are shown as ONE glowing bundle
+	  above the carrier's head (colour of the rarest capsule, "x3" label). When dropped, each capsule
+	  gets its own world part again (spread out so they can be picked up one by one).
+
+	WHAT DROPS WHEN
+	  - Voluntary DROP button: the most recently picked-up capsule (one per press).
+	  - Death: decided by PvPConfig.DeathCapsuleLoss (PROVISIONAL, default "OneRandom"). Capsules that
+	    are not dropped stay in the backpack (backpacks are permanent). A death with no recent damage
+	    (reset button / self-kill) drops everything, so resetting is never a cheap trip home.
+	  - Disconnect, character removed without dying, teleport cheat: ALL carried capsules.
+	  Carried capsules are never saved, so logging out is never a risk-free extraction.
+
 	SECURITY CHECKS ON EVERY ACTION
 	  - Player data loaded, character alive.
 	  - Distance from the server's view of the character (pickup / deposit pad).
 	  - Exit protection blocks pickup (PvPService).
+	  - Backpack capacity is read on the server from saved data (never from the client).
 	  - Deposit only on YOUR OWN lab's pad, while standing inside your lab.
-	  - Ledger state checks + no yielding between "check" and "assign" = no duplication.
-	  - Carriers that move faster than possible (teleport exploits) drop the capsule where they were.
-
-	DISCONNECTS: a carried capsule drops where the player was (or returns to a spawn point if that
-	spot is a safe zone). It is never saved, so logging out is never a risk-free extraction.
+	  - Ledger state checks + no yielding between "check" and "assign" = no duplication. Two players
+	    triggering the same capsule: the first ledger:tryPickup wins, the second gets "NotInWorld".
+	  - Carriers that move faster than possible (teleport exploits) drop everything where they were.
 ]]
 
 local Players = game:GetService("Players")
@@ -30,9 +43,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared.Config.GameConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local BiomeConfig = require(Shared.Config.BiomeConfig)
-local EconomyConfig = require(Shared.Config.EconomyConfig)
-local CombatConfig = require(Shared.Config.CombatConfig)
+local PvPConfig = require(Shared.Config.PvPConfig)
+local LabConfig = require(Shared.Config.LabConfig)
 local CapsuleLedger = require(Shared.Logic.CapsuleLedger)
+local CapsuleLossPolicy = require(Shared.Logic.CapsuleLossPolicy)
+local LabLogic = require(Shared.Logic.LabLogic)
 local WeightedRandom = require(Shared.Logic.WeightedRandom)
 local ZoneMath = require(Shared.Logic.ZoneMath)
 local Cleaner = require(Shared.Util.Cleaner)
@@ -43,18 +58,24 @@ local MapService = require(script.Parent.MapService)
 local ZoneService = require(script.Parent.ZoneService)
 local BaseService = require(script.Parent.BaseService)
 local PvPService = require(script.Parent.PvPService)
+local EquipmentService = require(script.Parent.EquipmentService)
 local ModelFactory = require(script.Parent.Parent.World.ModelFactory)
 
 local CapsuleService = {}
 
 local MAX_WORLD_CAPSULES = 80 -- hard cap including drops (protects performance)
+-- After a (re)spawn the game itself moves the character (hub spawn -> own lab). Skip the
+-- anti-teleport check for this long so that move is not mistaken for a cheat.
+local SPAWN_GRACE_SECONDS = 3
 
-local ledger = CapsuleLedger.new(GameConfig.MaxCarriedCapsules)
-local parts: { [string]: BasePart } = {}
-local welds: { [string]: WeldConstraint } = {}
+local ledger = CapsuleLedger.new(GameConfig.FallbackCarryCapacity)
+local parts: { [string]: BasePart } = {} -- world parts of WORLD capsules only
+local bundles: { [Player]: BasePart } = {} -- the carried bundle above each carrier's head
 local playerCleaners: { [Player]: Cleaner.Cleaner } = {} -- live as long as the player
 local characterCleaners: { [Player]: Cleaner.Cleaner } = {} -- reset on every respawn
+local diedCharacters: { [Player]: Model } = {} -- character that died (its removal must not drop again)
 local lastCarrierPosition: { [Player]: Vector3 } = {}
+local checkGraceUntil: { [Player]: number } = {}
 local rng = Random.new()
 local capsuleFolder: Folder
 local rarityWeights: { [string]: number } = {}
@@ -82,6 +103,11 @@ local function rarityName(rarity: string): string
 	return if info then info.DisplayName else rarity
 end
 
+local function rarityIndex(rarity: string): number
+	local info = RarityConfig.Rarities[rarity]
+	return if info then info.Index else 0
+end
+
 local function capsuleHeight(rarity: string): number
 	local info = RarityConfig.Rarities[rarity] or RarityConfig.Rarities.Common
 	return info.CapsuleSize / 2 + 1
@@ -100,19 +126,7 @@ local function groundBelow(position: Vector3): Vector3
 	return if result then result.Position else position
 end
 
-local function setCarrySpeed(player: Player, carrying: boolean)
-	local _, humanoid = getAliveCharacter(player)
-	if humanoid then
-		humanoid.WalkSpeed = CombatConfig.BaseWalkSpeed * (if carrying then GameConfig.CarryWalkSpeedMultiplier else 1)
-	end
-end
-
 local function destroyCapsuleVisual(id: string)
-	local weld = welds[id]
-	if weld then
-		weld:Destroy()
-		welds[id] = nil
-	end
 	local part = parts[id]
 	if part then
 		part:Destroy()
@@ -200,13 +214,74 @@ local function relocate(record: CapsuleLedger.CapsuleRecord)
 end
 
 ---------------------------------------------------------------------------------------------------
+-- Carried bundle + HUD attributes
+---------------------------------------------------------------------------------------------------
+
+local function destroyBundle(player: Player)
+	local bundle = bundles[player]
+	if bundle then
+		bundle:Destroy()
+		bundles[player] = nil
+	end
+end
+
+-- Rebuilds the bundle above the head to match what the ledger says the player carries.
+local function updateBundle(player: Player)
+	destroyBundle(player)
+	local carried = ledger:getCarried(player.UserId)
+	local character, _humanoid, root = getAliveCharacter(player)
+	if #carried == 0 or not character or not root then
+		return
+	end
+	local best = carried[1].Rarity
+	for _, record in carried do
+		if rarityIndex(record.Rarity) > rarityIndex(best) then
+			best = record.Rarity
+		end
+	end
+	local part = ModelFactory.createCarriedBundle(best, #carried)
+	part.CFrame = root.CFrame * CFrame.new(0, 4, 0)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = root
+	weld.Part1 = part
+	weld.Parent = part
+	part.Parent = character -- removed automatically with the character
+	bundles[player] = part
+end
+
+--[[
+	Call after EVERY change to what a player carries. Updates PvP vulnerability, walk speed, the
+	bundle and the HUD attributes. reason is passed to PvPService:SetCarriedCount.
+]]
+local function refreshCarry(player: Player, reason: string)
+	local carried = ledger:getCarried(player.UserId)
+	PvPService:SetCarriedCount(player, #carried, reason)
+	EquipmentService:ApplyMovement(player)
+	updateBundle(player)
+	-- Rarest first, e.g. "Epic,Rare,Common" (the client turns this into coloured dots).
+	local rarities = {}
+	for _, record in carried do
+		table.insert(rarities, record.Rarity)
+	end
+	table.sort(rarities, function(a: string, b: string): boolean
+		return rarityIndex(a) > rarityIndex(b)
+	end)
+	player:SetAttribute("CarriedCount", #carried)
+	player:SetAttribute("CarriedRarities", table.concat(rarities, ","))
+	player:SetAttribute("CarryingRarity", rarities[1]) -- rarest carried capsule, nil when empty
+	player:SetAttribute("CarryCapacity", EquipmentService:GetCapacity(player))
+	if #carried == 0 then
+		lastCarrierPosition[player] = nil
+	end
+end
+
+---------------------------------------------------------------------------------------------------
 -- Pickup / drop / deposit
 ---------------------------------------------------------------------------------------------------
 
 local PICKUP_MESSAGES = {
 	NoSuchCapsule = "That capsule is gone.",
 	NotInWorld = "Someone else grabbed it first!",
-	AlreadyCarrying = "You can only carry one capsule. Deposit it in your lab first.",
 	PickupCooldown = "You just dropped this capsule.",
 }
 
@@ -233,108 +308,137 @@ tryPickup = function(player: Player, id: string)
 		)
 		return
 	end
+	local capacity = EquipmentService:GetCapacity(player)
 	-- Authoritative state change (no yields between the checks above and this line)
-	local ok, reason = ledger:tryPickup(id, player.UserId, now())
+	local ok, reason = ledger:tryPickup(id, player.UserId, now(), capacity)
 	if not ok then
-		RemoteService:Notify(player, PICKUP_MESSAGES[reason] or reason, "Warning")
+		if reason == "BackpackFull" then
+			RemoteService:Notify(
+				player,
+				string.format("Backpack full (%d/%d). Deposit capsules in your lab first.", capacity, capacity),
+				"Warning"
+			)
+		else
+			RemoteService:Notify(player, PICKUP_MESSAGES[reason] or reason, "Warning")
+		end
 		return
 	end
-	-- Attach the capsule above the carrier's head
-	local prompt = part:FindFirstChildOfClass("ProximityPrompt")
-	if prompt then
-		prompt.Enabled = false
+	destroyCapsuleVisual(id) -- carried capsules are shown as the bundle instead
+	if not lastCarrierPosition[player] then
+		lastCarrierPosition[player] = root.Position
 	end
-	part.Anchored = false
-	part.CanCollide = false
-	part.Massless = true
-	part.CFrame = root.CFrame * CFrame.new(0, 4, 0)
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = root
-	weld.Part1 = part
-	weld.Parent = part
-	welds[id] = weld
-
-	lastCarrierPosition[player] = root.Position
-	PvPService:SetCarrying(player, true)
-	setCarrySpeed(player, true)
-	player:SetAttribute("CarryingRarity", record.Rarity)
+	refreshCarry(player, "pickup")
 	RemoteService:Notify(
 		player,
 		string.format(
-			"Carrying a %s capsule! Bring it to your lab. Carriers can be attacked.",
-			rarityName(record.Rarity)
+			"Picked up a %s capsule (%d/%d). Bring it to your lab. Carriers can be attacked.",
+			rarityName(record.Rarity),
+			ledger:countCarried(player.UserId),
+			capacity
 		),
 		"Info"
 	)
 end
 
---[[
-	Drops whatever the player carries. reason: "voluntary" | "death" | "disconnect" | "respawn" | "cheat"
-	`atPosition` overrides where it lands (used by the anti-teleport check).
-]]
-local function dropCarried(player: Player, reason: string, atPosition: Vector3?)
-	local cooldown = if reason == "voluntary" then GameConfig.VoluntaryDropPickupCooldown else nil
-	local record = ledger:drop(player.UserId, now(), cooldown)
-	if not record then
-		return
-	end
-	local id = record.Id
-	local part = parts[id]
-	local weld = welds[id]
-
-	-- Work out where to drop BEFORE removing the weld: if the carrier's root still exists, use it.
-	local from: Vector3? = atPosition
-	if not from and weld and weld.Part0 and weld.Part0.Parent then
-		from = weld.Part0.Position
-	end
-	from = from or ZoneService:GetLastPosition(player) or (if part then part.Position else nil)
-
-	if weld then
-		weld:Destroy()
-		welds[id] = nil
-	end
-	PvPService:SetCarrying(player, false)
-	lastCarrierPosition[player] = nil
-	player:SetAttribute("CarryingRarity", nil)
-	if reason ~= "death" and reason ~= "disconnect" then
-		setCarrySpeed(player, false)
-	end
-	if not from then
-		ledger:remove(id)
-		destroyCapsuleVisual(id)
-		return
-	end
-
-	local landing = groundBelow(from)
-	local position = landing + Vector3.new(0, capsuleHeight(record.Rarity), 0)
-	if not part or part.Parent == nil then
-		-- The part was destroyed (e.g. fell out of the world with a removed character): rebuild it.
-		parts[id] = nil
-		createVisual(id, record.Rarity, record.Tier, position)
-	else
-		part.Anchored = true
-		part.Massless = false
-		part.CFrame = CFrame.new(position)
-		local prompt = part:FindFirstChildOfClass("ProximityPrompt")
-		if prompt then
-			prompt.Enabled = true
+-- Gives dropped capsules world parts again, spread in a circle around `from`.
+local function placeDropped(records: { CapsuleLedger.CapsuleRecord }, from: Vector3?)
+	for i, record in records do
+		if not from then
+			ledger:remove(record.Id)
+		else
+			local offset = Vector3.zero
+			if #records > 1 then
+				local angle = (i - 1) / #records * math.pi * 2
+				offset = Vector3.new(math.cos(angle), 0, math.sin(angle)) * GameConfig.DropSpreadStuds
+			end
+			local landing = groundBelow(from + offset)
+			createVisual(
+				record.Id,
+				record.Rarity,
+				record.Tier,
+				landing + Vector3.new(0, capsuleHeight(record.Rarity), 0)
+			)
+			if ZoneService:GetZoneAt(landing).Safe then
+				relocate(record) -- never leave capsules lying in safe zones
+			end
 		end
-	end
-	if ZoneService:GetZoneAt(landing).Safe then
-		relocate(record) -- never leave capsules lying in safe zones
-	end
-
-	if reason == "death" then
-		local data = PlayerDataService:GetData(player)
-		if data then
-			data.Stats.CapsulesLost = (data.Stats.CapsulesLost or 0) + 1
-		end
-		RemoteService:Notify(player, "You dropped your capsule when you died!", "Error")
-	elseif reason == "cheat" then
-		RemoteService:Notify(player, "Capsule dropped: you moved too fast.", "Error")
 	end
 end
 
+--[[
+	Drops carried capsules. reason: "voluntary" | "death" | "disconnect" | "respawn" | "cheat"
+	  voluntary -> the latest capsule only (with a short re-pickup cooldown)
+	  death     -> chosen by PvPConfig.DeathCapsuleLoss (the rest stay carried)
+	  others    -> everything
+	`atPosition` overrides where they land (used by the anti-teleport check).
+]]
+local function dropCarried(player: Player, reason: string, atPosition: Vector3?)
+	local userId = player.UserId
+	if not ledger:isCarrying(userId) then
+		return
+	end
+	-- Work out where to drop BEFORE the state change: prefer the server's view of the character.
+	local from: Vector3? = atPosition
+	if not from then
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			from = root.Position
+		end
+	end
+	from = from or ZoneService:GetLastPosition(player)
+
+	local t = now()
+	local dropped: { CapsuleLedger.CapsuleRecord }
+	if reason == "voluntary" then
+		local one = ledger:drop(userId, t, GameConfig.VoluntaryDropPickupCooldown)
+		dropped = if one then { one } else {}
+	elseif reason == "death" then
+		local ids = {}
+		for _, record in ledger:getCarried(userId) do
+			table.insert(ids, record.Id)
+		end
+		-- Normal policy, or the stricter one if nothing damaged the player recently (reset exploit).
+		local policy =
+			CapsuleLossPolicy.forDeath(PvPConfig.DeathCapsuleLoss :: any, PvPService:SecondsSinceDamage(player))
+		local chosen = CapsuleLossPolicy.select(ids, policy, function(): number
+			return rng:NextNumber()
+		end)
+		dropped = ledger:dropMany(userId, chosen, t, nil)
+	else
+		dropped = ledger:dropAll(userId, t, nil)
+	end
+
+	placeDropped(dropped, from)
+	-- PvP: "drop" and "cheat" tag the player for 60 s when the LAST capsule is gone (PvPService).
+	local pvpReason = if reason == "voluntary" then "drop" else reason
+	if reason == "disconnect" then
+		PvPService:SetCarriedCount(player, 0, pvpReason)
+		destroyBundle(player)
+		lastCarrierPosition[player] = nil
+	else
+		refreshCarry(player, pvpReason)
+	end
+
+	if reason == "death" and #dropped > 0 then
+		local data = PlayerDataService:GetData(player)
+		if data then
+			data.Stats.CapsulesLost = (data.Stats.CapsulesLost or 0) + #dropped
+		end
+		local kept = ledger:countCarried(userId)
+		RemoteService:Notify(
+			player,
+			if kept > 0
+				then string.format("You dropped %d capsule(s) when you died. %d kept in your backpack.", #dropped, kept)
+				else string.format("You dropped %d capsule(s) when you died!", #dropped),
+			"Error"
+		)
+	elseif reason == "cheat" then
+		RemoteService:Notify(player, "Capsules dropped: you moved too fast.", "Error")
+	end
+end
+
+-- Deposits as many carried capsules as the lab storage allows (rarest first), in one step.
 local function tryDeposit(player: Player, labIndex: number)
 	local data = PlayerDataService:GetData(player)
 	if not data then
@@ -344,9 +448,9 @@ local function tryDeposit(player: Player, labIndex: number)
 		RemoteService:Notify(player, "This isn't your laboratory.", "Warning")
 		return
 	end
-	local carried = ledger:getCarriedBy(player.UserId)
-	if not carried then
-		RemoteService:Notify(player, "You aren't carrying a capsule.", "Info")
+	local carried = ledger:getCarried(player.UserId)
+	if #carried == 0 then
+		RemoteService:Notify(player, "You aren't carrying any capsules.", "Info")
 		return
 	end
 	local character, _humanoid, root = getAliveCharacter(player)
@@ -370,37 +474,57 @@ local function tryDeposit(player: Player, labIndex: number)
 	for _ in data.StoredCapsules do
 		storedCount += 1
 	end
-	if storedCount >= EconomyConfig.MaxStoredCapsules then
+	local storageLimit = LabLogic.getLimits(data, LabConfig).CapsuleStorage
+	if storedCount >= storageLimit then
 		RemoteService:Notify(player, "Capsule storage is full. Wait for your scientists to finish.", "Warning")
 		return
 	end
 
-	-- Atomic: ledger transition + saved-data insert, no yielding in between.
-	local ok, reason, record = ledger:tryDeposit(carried.Id, player.UserId)
-	if not ok or not record then
-		RemoteService:Reject(player, "Deposit", reason)
+	-- Rarest first, so a nearly full storage keeps the most valuable capsules.
+	table.sort(carried, function(a, b): boolean
+		return rarityIndex(a.Rarity) > rarityIndex(b.Rarity)
+	end)
+	-- Atomic: ledger transition + saved-data insert per capsule, no yielding anywhere in this loop.
+	local depositedNames = {}
+	for _, carriedRecord in carried do
+		if storedCount >= storageLimit then
+			break
+		end
+		local ok, reason, record = ledger:tryDeposit(carriedRecord.Id, player.UserId)
+		if not ok or not record then
+			RemoteService:Reject(player, "Deposit", reason)
+			break
+		end
+		data.StoredCapsules[record.Id] = {
+			Id = record.Id,
+			Rarity = record.Rarity,
+			Tier = record.Tier,
+			State = "STORED",
+			StoredAt = os.time(),
+		}
+		storedCount += 1
+		data.Stats.CapsulesDeposited = (data.Stats.CapsulesDeposited or 0) + 1
+		table.insert(depositedNames, rarityName(record.Rarity))
+	end
+	if #depositedNames == 0 then
 		return
 	end
-	data.StoredCapsules[record.Id] = {
-		Id = record.Id,
-		Rarity = record.Rarity,
-		Tier = record.Tier,
-		State = "STORED",
-		StoredAt = os.time(),
-	}
-	data.Stats.CapsulesDeposited = (data.Stats.CapsulesDeposited or 0) + 1
 
-	destroyCapsuleVisual(record.Id)
-	PvPService:SetCarrying(player, false)
-	lastCarrierPosition[player] = nil
-	setCarrySpeed(player, false)
-	player:SetAttribute("CarryingRarity", nil)
+	refreshCarry(player, "deposit")
 	PlayerDataService:MarkDirty(player)
+	local left = ledger:countCarried(player.UserId)
 	RemoteService:Notify(
 		player,
-		string.format("%s capsule stored! Your scientists will research it.", rarityName(record.Rarity)),
+		string.format("Stored %d capsule(s): %s.", #depositedNames, table.concat(depositedNames, ", ")),
 		"Success"
 	)
+	if left > 0 then
+		RemoteService:Notify(
+			player,
+			string.format("Storage full: %d capsule(s) still in your backpack.", left),
+			"Warning"
+		)
+	end
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -410,28 +534,33 @@ end
 -- Anti-teleport: a carrier may not move (horizontally) faster than their walk speed allows.
 local CARRIER_CHECK_INTERVAL = 0.25
 local function checkCarriers()
+	local t = now()
 	for userId, _ in ledger.carriedBy do
 		local player = Players:GetPlayerByUserId(userId)
 		if player then
 			local _, humanoid, root = getAliveCharacter(player)
 			local last = lastCarrierPosition[player]
-			if humanoid and root and last then
-				local moved = ZoneMath.horizontalDistance(root.Position.X, root.Position.Z, last.X, last.Z)
-				local allowed = humanoid.WalkSpeed * CARRIER_CHECK_INTERVAL * GameConfig.CarrierMaxSpeedTolerance
-					+ GameConfig.CarrierSpeedSlackStuds
-				if moved > allowed then
-					warn(
-						string.format(
-							"[CapsuleService] %s moved %.1f studs in %.2f s while carrying (allowed %.1f)",
-							player.Name,
-							moved,
-							CARRIER_CHECK_INTERVAL,
-							allowed
-						)
-					)
-					dropCarried(player, "cheat", last)
-				else
+			if humanoid and root then
+				if not last or t < (checkGraceUntil[player] or 0) then
 					lastCarrierPosition[player] = root.Position
+				else
+					local moved = ZoneMath.horizontalDistance(root.Position.X, root.Position.Z, last.X, last.Z)
+					local allowed = humanoid.WalkSpeed * CARRIER_CHECK_INTERVAL * GameConfig.CarrierMaxSpeedTolerance
+						+ GameConfig.CarrierSpeedSlackStuds
+					if moved > allowed then
+						warn(
+							string.format(
+								"[CapsuleService] %s moved %.1f studs in %.2f s while carrying (allowed %.1f)",
+								player.Name,
+								moved,
+								CARRIER_CHECK_INTERVAL,
+								allowed
+							)
+						)
+						dropCarried(player, "cheat", last)
+					else
+						lastCarrierPosition[player] = root.Position
+					end
 				end
 			end
 		end
@@ -465,11 +594,21 @@ local function hookCharacter(player: Player, character: Model)
 	end
 	local cleaner = Cleaner.new()
 	characterCleaners[player] = cleaner
+	diedCharacters[player] = nil
+	-- The respawn moves the character (hub -> own lab): restart the anti-teleport baseline.
+	lastCarrierPosition[player] = nil
+	checkGraceUntil[player] = now() + SPAWN_GRACE_SECONDS
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if humanoid and humanoid:IsA("Humanoid") then
 		cleaner:Add(humanoid.Died:Connect(function()
+			diedCharacters[player] = character
 			dropCarried(player, "death")
 		end))
+	end
+	-- Capsules kept through a death are still carried: show the bundle on the new character.
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	if root and player.Character == character and ledger:isCarrying(player.UserId) then
+		refreshCarry(player, "respawn")
 	end
 end
 
@@ -490,7 +629,13 @@ function CapsuleService:Start()
 		cleaner:Add(player.CharacterAdded:Connect(function(character)
 			hookCharacter(player, character)
 		end))
-		cleaner:Add(player.CharacterRemoving:Connect(function()
+		cleaner:Add(player.CharacterRemoving:Connect(function(character)
+			destroyBundle(player)
+			if diedCharacters[player] == character then
+				-- Normal respawn after a death: the death policy already ran, kept capsules stay.
+				diedCharacters[player] = nil
+				return
+			end
 			dropCarried(player, "respawn")
 		end))
 		playerCleaners[player] = cleaner
@@ -504,10 +649,18 @@ function CapsuleService:Start()
 				map[player] = nil
 			end
 		end
+		destroyBundle(player)
 		lastCarrierPosition[player] = nil
+		checkGraceUntil[player] = nil
+		diedCharacters[player] = nil
 	end
 	PlayerDataService.PlayerLeaving:Connect(onLeaving)
 	Players.PlayerRemoving:Connect(onLeaving) -- safety net (no-op if already dropped)
+
+	-- A new backpack changes capacity: keep the HUD attribute current.
+	EquipmentService.LoadoutChanged:Connect(function(player: Player)
+		player:SetAttribute("CarryCapacity", EquipmentService:GetCapacity(player))
+	end)
 
 	-- Deposit pads
 	for _, lab in MapService:GetRefs().Labs do
@@ -517,11 +670,14 @@ function CapsuleService:Start()
 	end
 
 	RemoteService:OnEvent("DropCapsule", function(player: Player)
-		if not ledger:getCarriedBy(player.UserId) then
+		if not ledger:isCarrying(player.UserId) then
+			return
+		end
+		if not getAliveCharacter(player) then
 			return
 		end
 		if ZoneService:IsInSafeZone(player) then
-			RemoteService:Notify(player, "You can't drop capsules in safe zones. Deposit it in your lab.", "Warning")
+			RemoteService:Notify(player, "You can't drop capsules in safe zones. Deposit them in your lab.", "Warning")
 			return
 		end
 		dropCarried(player, "voluntary")
@@ -560,7 +716,11 @@ function CapsuleService:Start()
 end
 
 function CapsuleService:IsCarrying(player: Player): boolean
-	return ledger:getCarriedBy(player.UserId) ~= nil
+	return ledger:isCarrying(player.UserId)
+end
+
+function CapsuleService:GetCarriedCount(player: Player): number
+	return ledger:countCarried(player.UserId)
 end
 
 return CapsuleService

@@ -9,6 +9,9 @@
 	  when you leave the safe zone, so you can't look weak to get a "fair" fight and then switch
 	  to strong gear.
 
+	ENCHANTMENTS (v0.2): the Haggler bonus raises loot sell value, the Medic bonus raises healing
+	from consumables. Both are read from the EQUIPPED backpack only (Util/Loadout).
+
 	All prices come from config on the server. Shop actions require standing near the shop
 	counter in the hub (distance checked on the server).
 ]]
@@ -22,6 +25,7 @@ local EconomyMath = require(Shared.Logic.EconomyMath)
 local Validate = require(Shared.Util.Validate)
 local Format = require(Shared.Util.Format)
 
+local Loadout = require(script.Parent.Parent.Util.Loadout)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local RemoteService = require(script.Parent.RemoteService)
 local MapService = require(script.Parent.MapService)
@@ -194,8 +198,9 @@ local function useConsumable(player: Player, itemId: any)
 	data.Inventory.Consumables[itemId] = count - 1
 	cooldowns[itemId] = t + info.Cooldown
 	PlayerDataService:MarkDirty(player)
+	local healMultiplier = 1 + Loadout.bonuses(data).Healing -- Medic enchantment
 	if info.InstantHeal > 0 then
-		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + info.InstantHeal)
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + info.InstantHeal * healMultiplier)
 	end
 	if info.HealPerSecond > 0 and info.HealDuration > 0 then
 		local old = activeRegen[player]
@@ -208,7 +213,7 @@ local function useConsumable(player: Player, itemId: any)
 				if humanoid.Health <= 0 or humanoid.Parent == nil then
 					break
 				end
-				humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + info.HealPerSecond)
+				humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + info.HealPerSecond * healMultiplier)
 			end
 			activeRegen[player] = nil
 		end)
@@ -224,7 +229,9 @@ local function sellLoot(player: Player)
 		RemoteService:Reject(player, "SellLoot", "too far")
 		return
 	end
-	local value = EconomyMath.lootValue(data.Inventory.Loot, EconomyConfig.LootItems)
+	local baseValue = EconomyMath.lootValue(data.Inventory.Loot, EconomyConfig.LootItems)
+	-- Haggler enchantment: +X% sell value (rounded down so coins stay whole numbers)
+	local value = math.floor(baseValue * (1 + Loadout.bonuses(data).LootValue))
 	if value <= 0 then
 		RemoteService:Notify(player, "You have no loot to sell. Defeat enemies to collect loot.", "Info")
 		return

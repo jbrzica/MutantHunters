@@ -40,7 +40,9 @@ PvPConfig.SpawnCampExtraProtectionSeconds = 120
 	  "All"        - drop every carried capsule
 
 	KNOWN RISK of "OneRandom" with big backpacks: the capsules you keep stay in your backpack and you
-	respawn in your lab, so dying can act as a free trip home. See DEVELOPMENT_LOG.md.
+	respawn in your lab, so dying can act as a cheap trip home. See DEVELOPMENT_LOG.md.
+	SAFEGUARD: a death with no damage from an enemy or player in the last RecentDamageSeconds
+	(reset button, an exploit that kills your own character) uses UnattributedDeathPolicy ("All").
 	Disconnecting always drops ALL carried capsules (capsules are never saved).
 ]]
 PvPConfig.DeathCapsuleLoss = {
@@ -48,6 +50,8 @@ PvPConfig.DeathCapsuleLoss = {
 	Percent = 0.5,
 	Rounding = "Up",
 	MinimumDrop = 1,
+	UnattributedDeathPolicy = "All",
+	RecentDamageSeconds = 15,
 }
 
 return PvPConfig

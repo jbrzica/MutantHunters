@@ -20,6 +20,10 @@ export type PolicyConfig = {
 	Percent: number?,
 	Rounding: string?,
 	MinimumDrop: number?,
+	-- Deaths with no damage from an enemy or player in the last RecentDamageSeconds (character
+	-- reset, self-kill exploits) use this policy instead. Stops "reset = free trip home".
+	UnattributedDeathPolicy: string?,
+	RecentDamageSeconds: number?,
 }
 
 local CapsuleLossPolicy = {}
@@ -65,6 +69,22 @@ function CapsuleLossPolicy.select(carriedIds: { string }, policy: PolicyConfig, 
 		table.insert(chosen, table.remove(pool, index) :: string)
 	end
 	return chosen
+end
+
+--[[
+	The policy to use for one death. `secondsSinceDamage` = time since the player last took damage
+	from an enemy or a player (math.huge if never). A death without recent damage (reset button,
+	exploit that kills your own character) uses UnattributedDeathPolicy when it is set.
+]]
+function CapsuleLossPolicy.forDeath(policy: PolicyConfig, secondsSinceDamage: number): PolicyConfig
+	local fallback = policy.UnattributedDeathPolicy
+	local window = policy.RecentDamageSeconds or 0
+	if fallback and window > 0 and secondsSinceDamage > window then
+		local copy = table.clone(policy)
+		copy.Policy = fallback
+		return copy
+	end
+	return policy
 end
 
 return CapsuleLossPolicy

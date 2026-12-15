@@ -77,20 +77,42 @@ function EnchantLogic.displayName(typeId: string, level: number, enchantConfig: 
 	return name .. " " .. (enchantConfig.LevelNames[level] or tostring(level))
 end
 
--- "+6% Move Speed" style text for the UI.
+-- Formats a bonus value: "+6% move speed", "+2 HP/s", "+35 max health".
+function EnchantLogic.formatBonus(stat: string, value: number, format: string): string
+	local label = EnchantLogic.StatLabels[stat] or stat
+	if format == "Percent" then
+		return string.format("+%g%% %s", math.floor(value * 1000 + 0.5) / 10, label)
+	elseif format == "PerSecond" then
+		return string.format("+%g HP/s", value)
+	end
+	return string.format("+%g %s", value, label)
+end
+
+-- "+6% move speed" style text for one enchantment item.
 function EnchantLogic.effectText(typeId: string, level: number, enchantConfig: any): string
 	local info = enchantConfig.Types[typeId]
 	if not info then
 		return "?"
 	end
-	local value = EnchantLogic.getValue(typeId, level, enchantConfig)
-	local label = EnchantLogic.StatLabels[info.Stat] or info.Stat
-	if info.Format == "Percent" then
-		return string.format("+%g%% %s", math.floor(value * 1000 + 0.5) / 10, label)
-	elseif info.Format == "PerSecond" then
-		return string.format("+%g HP/s", value)
+	return EnchantLogic.formatBonus(info.Stat, EnchantLogic.getValue(typeId, level, enchantConfig), info.Format)
+end
+
+--[[
+	Readable list of the active bonuses, in config order, e.g. { "+6% move speed", "+35 max health" }.
+	`bonuses` comes from getActiveBonuses (already capped).
+]]
+function EnchantLogic.describeBonuses(bonuses: Bonuses, enchantConfig: any): { string }
+	local lines: { string } = {}
+	local seen: { [string]: boolean } = {}
+	for _, typeId in enchantConfig.TypeOrder do
+		local info = enchantConfig.Types[typeId]
+		local value = bonuses[info.Stat] or 0
+		if value > 0 and not seen[info.Stat] then
+			seen[info.Stat] = true
+			table.insert(lines, EnchantLogic.formatBonus(info.Stat, value, info.Format))
+		end
 	end
-	return string.format("+%g %s", value, label)
+	return lines
 end
 
 local function countOwned(data: any): number

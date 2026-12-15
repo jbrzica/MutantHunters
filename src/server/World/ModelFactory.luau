@@ -72,6 +72,37 @@ function ModelFactory.createCapsule(id: string, rarity: string, tier: number): (
 	return part, prompt
 end
 
+--[[
+	The capsule bundle shown above a carrier's head: ONE glowing ball in the colour of the rarest
+	carried capsule, with a "x3" label. (Carried capsules have no world part of their own; they are
+	re-created as world capsules when dropped.) Not tagged as a Capsule and has no prompt.
+]]
+function ModelFactory.createCarriedBundle(rarity: string, count: number): BasePart
+	local info = RarityConfig.Rarities[rarity] or RarityConfig.Rarities.Common
+	local size = info.CapsuleSize
+	local part = Build.part({
+		Name = "CarriedCapsules",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(size, size, size),
+		Color = Build.rgb(info.Color),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CanTouch = false,
+		CanQuery = false,
+		Anchored = false,
+	})
+	-- Massless so the bundle never slows or tips the character it is welded to.
+	part.Massless = true
+	local light = Instance.new("PointLight")
+	light.Color = part.Color
+	light.Range = 6 + info.Index * 2
+	light.Brightness = 1.5
+	light.Parent = part
+	local label = Build.billboard(part, if count > 1 then "x" .. count else info.DisplayName, 2, 120, 30, 90)
+	label.TextColor3 = part.Color
+	return part
+end
+
 ---------------------------------------------------------------------------------------------------
 -- Mutants
 ---------------------------------------------------------------------------------------------------

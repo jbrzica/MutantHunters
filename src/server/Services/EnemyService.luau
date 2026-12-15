@@ -31,6 +31,7 @@ local ZoneService = require(script.Parent.ZoneService)
 local EconomyService = require(script.Parent.EconomyService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local PvPService = require(script.Parent.PvPService)
+local EquipmentService = require(script.Parent.EquipmentService)
 local CapsuleService = require(script.Parent.CapsuleService)
 local CombatService = require(script.Parent.CombatService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -98,6 +99,9 @@ local function giveRewards(player: Player, state: EnemyState)
 	for itemId, count in LootRoller.roll(info.Loot, random01) do
 		InventoryService:AddLoot(player, itemId, count)
 	end
+	-- Enchantment drop (EnchantmentConfig.Drops, keyed by enemy id or boss key). Rolled per rewarded
+	-- player, so every boss participant gets their own chance.
+	EquipmentService:RollEnchantDrop(player, if state.IsBoss and info.BossKey then info.BossKey else state.EnemyId)
 	local data = PlayerDataService:GetData(player)
 	if data then
 		local stat = if state.IsBoss then "BossesKilled" else "EnemiesKilled"
