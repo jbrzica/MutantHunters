@@ -25,6 +25,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared.Util.Format)
 local Net = require(Shared.Util.Net)
 local RarityConfig = require(Shared.Config.RarityConfig)
+local WorldConfig = require(Shared.Config.WorldConfig)
+local CaveConfig = require(Shared.Config.CaveConfig)
 
 local Client = script.Parent.Parent
 local ClientState = require(Client.ClientState)
@@ -192,11 +194,18 @@ local function buildButtons(screen: ScreenGui)
 	size.MaxSize = Vector2.new(110, 440)
 	size.Parent = column
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0.02, 0)
+	layout.Padding = UDim.new(0.012, 0)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = column
 
 	local entries: { { any } } = {
+		{
+			"Journal (J)",
+			C.Yellow,
+			function()
+				ClientState.PanelRequested:Fire("Journal")
+			end,
+		},
 		{
 			"Gear (P)",
 			C.Yellow,
@@ -242,7 +251,7 @@ local function buildButtons(screen: ScreenGui)
 	}
 	for index, entry in entries do
 		UIKit.button({
-			Size = UDim2.fromScale(1, 0.15),
+			Size = UDim2.fromScale(1, 0.115), -- 8 buttons + padding fit the column
 			LayoutOrder = index,
 			BackgroundColor3 = entry[2],
 			Text = entry[1],
@@ -381,9 +390,30 @@ local function refreshCarry()
 	end
 end
 
-local function refreshStatus()
+-- Readable place name: "Cave: Abandoned Research Tunnels", "Inner Forest (Lv 4-7)", "Hub"...
+local function placeName(): string
 	local zone = player:GetAttribute("Zone")
-	zoneLabel.Text = if type(zone) == "string" then zone else ""
+	local layer = player:GetAttribute("CaveLayer")
+	if type(layer) == "number" and layer > 0 and CaveConfig.Layers[layer] then
+		return "Cave: " .. CaveConfig.Layers[layer].Name
+	end
+	local region = player:GetAttribute("Region")
+	local tier = player:GetAttribute("Tier")
+	if type(region) == "string" and WorldConfig.RegionNames[region] and type(zone) == "string" then
+		local tierIndex = tonumber(string.match(zone, "^Tier(%d)")) or (if type(tier) == "number" then tier else 1)
+		local levels = WorldConfig.RecommendedLevels[tierIndex] and WorldConfig.RecommendedLevels[tierIndex][region]
+		local suffix = if levels then string.format(" (Lv %d-%d)", levels[1], levels[2]) else ""
+		return string.format("T%d %s%s", tierIndex, WorldConfig.RegionNames[region], suffix)
+	end
+	return if type(zone) == "string" then zone else ""
+end
+
+local function refreshStatus()
+	zoneLabel.Text = placeName()
+	local parkour = player:GetAttribute("ParkourProgress")
+	if type(parkour) == "string" then
+		zoneLabel.Text ..= "  |  Parkour " .. parkour
+	end
 	local status = player:GetAttribute("PvPStatus")
 	local text = if type(status) == "string" then status else ""
 	local protectedUntil = player:GetAttribute("ProtectedUntil")

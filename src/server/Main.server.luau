@@ -30,6 +30,7 @@ local ORDER = {
 	"CombatService", -- health, weapons, damage, respawn
 	"InventoryService", -- shop, armor, weapon upgrades, consumables, loot selling
 	"EnemyService", -- NPC enemies and the boss
+	"QuestService", -- cave storyline: NPCs, quests, parkour, shortcuts, story gates, eggs
 }
 
 local loaded: { [string]: any } = {}

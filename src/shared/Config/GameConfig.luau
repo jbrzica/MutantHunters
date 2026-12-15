@@ -49,6 +49,8 @@ GameConfig.RateLimits = {
 	Default = { Capacity = 6, PerSecond = 3 },
 	Attack = { Capacity = 8, PerSecond = 6 },
 	RequestSync = { Capacity = 2, PerSecond = 0.5 },
+	QuestAction = { Capacity = 4, PerSecond = 1 },
+	OpenEgg = { Capacity = 3, PerSecond = 1 },
 } :: { [string]: { Capacity: number, PerSecond: number } }
 
 -- Debug / testing helpers. NEVER enable these in a published game.

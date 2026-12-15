@@ -20,6 +20,9 @@ local EquipmentConfig = require(Shared.Config.EquipmentConfig)
 local EnchantmentConfig = require(Shared.Config.EnchantmentConfig)
 local BiomeConfig = require(Shared.Config.BiomeConfig)
 local LabConfig = require(Shared.Config.LabConfig)
+local QuestConfig = require(Shared.Config.QuestConfig)
+local EggConfig = require(Shared.Config.EggConfig)
+local QuestLogic = require(Shared.Logic.QuestLogic)
 local MutantLogic = require(Shared.Logic.MutantLogic)
 local ResearchLogic = require(Shared.Logic.ResearchLogic)
 local EconomyMath = require(Shared.Logic.EconomyMath)
@@ -31,6 +34,80 @@ local LabLogic = require(Shared.Logic.LabLogic)
 local Loadout = require(script.Parent.Parent.Util.Loadout)
 
 local SnapshotBuilder = {}
+
+-- The quest journal: active quests, clues and eggs. Hidden/secret rewards never appear here.
+local function buildJournal(data: any): Types.JournalView
+	local quests: { Types.QuestView } = {}
+	for questId, active in data.Quests.Active do
+		local def = QuestConfig.Quests[questId]
+		if def then
+			local giver = if def.Giver then QuestConfig.Npcs[def.Giver] else nil
+			table.insert(quests, {
+				Id = questId,
+				Name = def.Name,
+				Summary = def.Summary,
+				GiverName = if giver then giver.Name else nil,
+				Ready = QuestLogic.isComplete(def, active),
+				Lines = QuestLogic.objectiveLines(def, active),
+			})
+		end
+	end
+	table.sort(quests, function(a: Types.QuestView, b: Types.QuestView): boolean
+		return a.Id < b.Id
+	end)
+	local completed: { string } = {}
+	for questId in data.Quests.Claimed do
+		local def = QuestConfig.Quests[questId]
+		if def then -- ClaimKeys of hidden rewards are not quests: skipped on purpose
+			table.insert(completed, def.Name)
+		end
+	end
+	table.sort(completed)
+	local clues: { string } = {}
+	for clueId in data.Story.Clues do
+		if QuestConfig.Clues[clueId] then
+			table.insert(clues, QuestConfig.Clues[clueId])
+		end
+	end
+	table.sort(clues)
+	local chapters: { string } = {}
+	for chapterId in data.Story.Chapters do
+		local chapter = QuestConfig.Chapters[chapterId]
+		if chapter then
+			table.insert(chapters, string.format("%d. %s", chapter.Order, chapter.Name))
+		end
+	end
+	table.sort(chapters)
+	local titles: { string } = {}
+	for title in data.Story.Titles do
+		table.insert(titles, title)
+	end
+	table.sort(titles)
+	local eggs: { Types.EggView } = {}
+	for id, egg in data.Collection.Eggs do
+		local def = EggConfig.Eggs[egg.Type]
+		if def then
+			table.insert(eggs, { Id = id, Type = egg.Type, Name = def.DisplayName, Family = def.Family })
+		end
+	end
+	table.sort(eggs, function(a: Types.EggView, b: Types.EggView): boolean
+		return a.Id < b.Id
+	end)
+	local species = 0
+	for _ in data.Collection.Index do
+		species += 1
+	end
+	return {
+		Quests = quests,
+		Completed = completed,
+		Clues = clues,
+		Chapters = chapters,
+		Titles = titles,
+		Eggs = eggs,
+		MaxEggs = EggConfig.MaxStoredEggs,
+		SpeciesHatched = species,
+	}
+end
 
 local function rarityIndex(rarity: string): number
 	local info = RarityConfig.Rarities[rarity]
@@ -72,6 +149,7 @@ function SnapshotBuilder.build(data: any): Types.Snapshot
 			Placed = mutant.Placed,
 			Slot = mutant.Slot,
 			SellValue = MutantLogic.getSellValue(mutant, MutantConfig, EconomyConfig.MutantSellIncomeSeconds),
+			Family = mutant.Family,
 		})
 	end
 	-- Placed first, then highest income
@@ -207,6 +285,7 @@ function SnapshotBuilder.build(data: any): Types.Snapshot
 		Enchantments = enchantments,
 		MaxEnchantments = EnchantmentConfig.MaxOwned,
 		ActiveBonuses = EnchantLogic.describeBonuses(bonuses, EnchantmentConfig),
+		Journal = buildJournal(data),
 	}
 end
 

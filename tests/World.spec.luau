@@ -8,6 +8,7 @@ local MapLayout = require("../src/shared/Config/MapLayout")
 local BiomeConfig = require("../src/shared/Config/BiomeConfig")
 local CombatConfig = require("../src/shared/Config/CombatConfig")
 local RarityConfig = require("../src/shared/Config/RarityConfig")
+local EnchantmentConfig = require("../src/shared/Config/EnchantmentConfig")
 
 local zones = WorldLogic.buildZones(MapLayout.HubZone, WorldConfig, CaveConfig)
 local function zoneAt(p)
@@ -168,6 +169,31 @@ return function(t)
 				if id ~= "Tier1Boss" then
 					t.expect(boss.Progression).toBe(false)
 					t.expect(boss.BossKey ~= BiomeConfig.Tiers[2].RequiredBossKey).toBeTruthy()
+				end
+			end
+		end)
+		t.it("every enchantment drop key is a real enemy id or boss key, and every boss has one", function()
+			local valid = {}
+			for id in CombatConfig.Enemies do
+				valid[id] = true
+			end
+			for _, boss in CombatConfig.Bosses do
+				valid[boss.BossKey] = true
+				t.expect(EnchantmentConfig.Drops[boss.BossKey] ~= nil).toBeTruthy()
+			end
+			for key, drop in EnchantmentConfig.Drops do
+				t.expect(valid[key]).toBe(true)
+				t.expect(drop.Chance > 0 and drop.Chance <= 1).toBeTruthy()
+			end
+		end)
+		t.it("shortcut ends are never inside a safe zone (no instant trip home)", function()
+			for _, shortcut in CaveConfig.Shortcuts do
+				for _, endpoint in { shortcut.EndA, shortcut.EndB } do
+					local p = if endpoint.Surface
+						then endpoint.Surface
+						else WorldLogic.roomPoint(WorldLogic.findRoom(CaveConfig, endpoint.Room), endpoint.Offset)
+					local zone = zoneAt(p)
+					t.expect(zone == nil or zone.Safe ~= true).toBeTruthy()
 				end
 			end
 		end)

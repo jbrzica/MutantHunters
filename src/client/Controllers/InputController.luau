@@ -75,6 +75,13 @@ local BINDINGS: { { Name: string, Key: Enum.KeyCode, Run: () -> () } } = {
 		end,
 	},
 	{
+		Name = "MH_Journal",
+		Key = Enum.KeyCode.J,
+		Run = function()
+			ClientState.PanelRequested:Fire("Journal")
+		end,
+	},
+	{
 		Name = "MH_Door",
 		Key = Enum.KeyCode.L,
 		Run = function()

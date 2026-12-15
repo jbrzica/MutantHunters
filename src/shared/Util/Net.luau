@@ -36,12 +36,15 @@ Net.ToServer = {
 	"ApplyEnchantment", -- (enchantmentId: string, backpackId: string)
 	"RemoveEnchantment", -- (enchantmentId: string)
 	"RequestSync", -- ()
+	"QuestAction", -- (action: "Accept" | "Claim" | "Abandon", questId: string)
+	"OpenEgg", -- (eggId: string)
 }
 
 Net.ToClient = {
 	"DataSync", -- (snapshot: table)
 	"Notify", -- (message: string, kind: "Info" | "Success" | "Warning" | "Error")
 	"HitEffect", -- (from: Vector3, to: Vector3, weaponKind: string, hit: boolean)
+	"Dialogue", -- (view: { NpcId, Name, Title, Lines, QuestId?, QuestName?, Summary?, Status? })
 }
 
 local FOLDER_NAME = "Remotes"

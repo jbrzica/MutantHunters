@@ -30,6 +30,29 @@ export type MutantView = {
 	Placed: boolean,
 	Slot: number?,
 	SellValue: number,
+	Family: string?, -- "Mystery" / "Exiled" for egg creatures (an origin, NOT a rarity)
+}
+
+-- v0.3 quest journal
+export type QuestLineView = { Text: string, Done: boolean, Progress: number, Goal: number }
+export type QuestView = {
+	Id: string,
+	Name: string,
+	Summary: string,
+	GiverName: string?,
+	Ready: boolean, -- all objectives done: return to the giver
+	Lines: { QuestLineView },
+}
+export type EggView = { Id: string, Type: string, Name: string, Family: string }
+export type JournalView = {
+	Quests: { QuestView },
+	Completed: { string }, -- names of claimed story quests (never secrets)
+	Clues: { string },
+	Chapters: { string },
+	Titles: { string },
+	Eggs: { EggView },
+	MaxEggs: number,
+	SpeciesHatched: number, -- different egg creatures ever hatched (collection)
 }
 
 export type CapsuleView = {
@@ -111,6 +134,8 @@ export type Snapshot = {
 	Enchantments: { EnchantmentView },
 	MaxEnchantments: number,
 	ActiveBonuses: { string }, -- readable lines, e.g. "+6% move speed"
+	-- v0.3 cave storyline
+	Journal: JournalView,
 }
 
 return {}

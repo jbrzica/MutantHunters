@@ -172,8 +172,27 @@ EnchantmentConfig.CompatibleSlots = { Backpack = true } :: { [string]: boolean }
 	Bosses: one roll for EVERY rewarded participant.
 ]]
 EnchantmentConfig.Drops = {
+	-- Regular enemies (keyed by enemy id). Deeper regions use stronger enemy types with better odds.
 	SludgeCrawler = { Chance = 0.02, LevelWeights = { 85, 14, 1 } },
+	ToxicSlime = { Chance = 0.01, LevelWeights = { 90, 10, 0 } },
+	MutantRat = { Chance = 0.01, LevelWeights = { 90, 10, 0 } },
+	SporeCreature = { Chance = 0.015, LevelWeights = { 88, 12, 0 } },
+	SporeBeast = { Chance = 0.025, LevelWeights = { 82, 16, 2 } },
+	RadioactiveStalker = { Chance = 0.025, LevelWeights = { 82, 16, 2 } },
+	MutatedWolf = { Chance = 0.035, LevelWeights = { 75, 22, 3 } },
+	EliteSporeBeast = { Chance = 0.04, LevelWeights = { 72, 24, 4 } },
+	ExperimentalGolem = { Chance = 0.05, LevelWeights = { 70, 25, 5 } },
+	TunnelLurker = { Chance = 0.03, LevelWeights = { 80, 18, 2 } },
+	ExiledHusk = { Chance = 0.04, LevelWeights = { 74, 23, 3 } },
+	-- Guardians (their main reward is the guarded capsule)
+	CapsuleGuardian = { Chance = 0.08, LevelWeights = { 75, 22, 3 } },
+	CorruptedGuardian = { Chance = 0.12, LevelWeights = { 65, 30, 5 } },
+	ContainmentGuardian = { Chance = 0.12, LevelWeights = { 65, 30, 5 } },
+	-- Bosses (keyed by BossKey)
 	Tier1Boss = { Chance = 0.6, LevelWeights = { 55, 37, 8 } },
+	MiniBoss_SporeMatriarch = { Chance = 0.3, LevelWeights = { 65, 30, 5 } },
+	MiniBoss_ContainmentSentinel = { Chance = 0.35, LevelWeights = { 62, 32, 6 } },
+	CaveBoss_ExiledWarden = { Chance = 0.5, LevelWeights = { 55, 37, 8 } },
 } :: { [string]: DropTable }
 
 --[[
