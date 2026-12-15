@@ -48,4 +48,18 @@ function LabLogic.canUpgrade(data: any, labConfig: any): (boolean, string)
 	return true, "Ok"
 end
 
+--[[
+	Lab allocation (v0.3, 16 labs): the lowest free lab index, or nil when every lab is taken.
+	isTaken(index) says whether a lab has an owner. BaseService calls this and claims the lab in the
+	same step (no yields), so two joining players can never get the same lab.
+]]
+function LabLogic.pickFreeLab(labCount: number, isTaken: (number) -> boolean): number?
+	for index = 1, labCount do
+		if not isTaken(index) then
+			return index
+		end
+	end
+	return nil
+end
+
 return LabLogic

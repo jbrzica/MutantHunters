@@ -90,3 +90,65 @@ end
 for c = 1, 3 do
 	print("hire cost with", c, E.hireCost(c, S))
 end
+
+-- v0.3: region loot tables and a rough rewards-per-hour model (ZONE_BALANCE.md)
+local LT = require("../src/shared/Config/LootTables")
+local WC = require("../src/shared/Config/WorldConfig")
+local WL = require("../src/shared/Logic/WorldLogic")
+local income = {}
+for _, id in R.Order do
+	income[id] = R.Rarities[id].BaseIncome
+end
+print("\n== Capsule tables: expected mutant base income per capsule (coins/s) ==")
+for _, source in { "WorldCapsule", "EnemyDrop", "Guardian" } do
+	for _, region in WC.RegionOrder do
+		print(string.format("%-13s %s  %.2f", source, region, WL.expectedValue(LT[source][region], income)))
+	end
+end
+for _, source in { "MiniBoss", "Boss", "Quest", "QuestParkour", "Hidden", "Event" } do
+	print(string.format("%-13s    %.2f", source, WL.expectedValue(LT[source], income)))
+end
+print("\n== Rewards per hour (world capsules; provisional trip times, 16-player competition) ==")
+print("region  capacity  trip(s)  found  death%  capsules/h  income-added/h (coins/s per hour)")
+local trips = { A = 90, B = 130, C = 170 }
+local found = { A = 2, B = 2, C = 2 }
+local deaths = { A = 0.05, B = 0.12, C = 0.2 }
+for _, region in WC.RegionOrder do
+	for _, capacity in { 1, 3 } do
+		local capsules, value = WL.rewardsPerHour({
+			TripSeconds = trips[region],
+			Capacity = capacity,
+			FoundPerTrip = found[region] + capacity - 1,
+			DeathChance = deaths[region],
+			LossOnDeath = 1 / capacity, -- "OneRandom": one carried capsule lost per death
+			ValuePerCapsule = WL.expectedValue(LT.WorldCapsule[region], income),
+		})
+		print(
+			string.format(
+				"%s       %d         %d      %d      %d     %.1f        %.1f",
+				region,
+				capacity,
+				trips[region],
+				math.min(capacity, found[region] + capacity - 1),
+				deaths[region] * 100,
+				capsules,
+				value
+			)
+		)
+	end
+end
+print("\n== Region scaling ==")
+for _, region in WC.RegionOrder do
+	local s = WC.RegionScaling[region]
+	print(
+		string.format(
+			"%s HP x%.2f  dmg x%.2f  XP x%.2f  density x%.2f  loot x%.2f",
+			region,
+			s.Health,
+			s.Damage,
+			s.Xp,
+			s.Density,
+			s.Loot
+		)
+	)
+end

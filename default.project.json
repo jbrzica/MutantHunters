@@ -30,6 +30,7 @@
       }
     },
     "Workspace": {
+      "$ignoreUnknownInstances": true,
       "$properties": {
         "StreamingEnabled": false,
         "FallenPartsDestroyHeight": -100

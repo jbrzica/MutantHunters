@@ -15,7 +15,7 @@ local Markers = {}
 
 -- Tag names (stable: authored maps depend on them, never rename).
 Markers.Tags = {
-	LabPlot = "MH_LabPlot", -- Part. Attr LabIndex (1..MaxPlayers). Part's CFrame = lab center + facing (+Z = door)
+	LabPlot = "MH_LabPlot", -- Part. Attr LabIndex (1..MaxPlayers). Center = lab center, top = floor, Front face = door
 	HubSpawn = "MH_HubSpawn", -- SpawnLocation. Where players appear.
 	Station = "MH_Station", -- Part (the counter). Attr StationId (MapLayout.Hub.Stations ids)
 	CapsuleSpawn = "MH_CapsuleSpawn", -- Part. Attr Tier, Region ("A"|"B"|"C"), Luck (optional, default 1)
@@ -27,7 +27,7 @@ Markers.Tags = {
 	Landmark = "MH_Landmark", -- Part. Attr LandmarkId, Radius
 	Checkpoint = "MH_ParkourCheckpoint", -- Part (touch pad). Attr CourseId, Index (1 = start, last = finish)
 	Shortcut = "MH_Shortcut", -- Part. Attr ShortcutId, End ("A"|"B")
-	Zone = "MH_Zone", -- Part (box, rotation 0/90/180/270 only). Optional zone override, see guide
+	Zone = "MH_Zone", -- Part (box, rotation 0/90/180/270 only). Attr ZoneName, Safe, Tier, Region, CaveLayer, StoryGate
 	Reserved = "MH_Reserved", -- Part covering a reserved area. Attr ReservedId. NOTHING else may be inside.
 	Gate = "MH_Gate", -- Part on a connection. Attr ConnectionId (WorldConfig.Connections)
 }

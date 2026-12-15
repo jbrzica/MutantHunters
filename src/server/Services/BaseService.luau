@@ -26,6 +26,7 @@ local Signal = require(Shared.Util.Signal)
 local Cleaner = require(Shared.Util.Cleaner)
 local GameConfig = require(Shared.Config.GameConfig)
 local MapLayout = require(Shared.Config.MapLayout)
+local LabLogic = require(Shared.Logic.LabLogic)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local RemoteService = require(script.Parent.RemoteService)
@@ -108,13 +109,9 @@ local function assign(player: Player)
 		return
 	end
 	-- Find and claim a free lab in one step (no yields between check and claim).
-	local chosen: number? = nil
-	for index = 1, MapLayout.Lab.Count do
-		if labs[index].Owner == nil then
-			chosen = index
-			break
-		end
-	end
+	local chosen = LabLogic.pickFreeLab(MapLayout.Lab.Count, function(index: number): boolean
+		return labs[index].Owner ~= nil
+	end)
 	if not chosen then
 		RemoteService:Notify(player, "All laboratories are taken. You can still explore.", "Warning")
 		return

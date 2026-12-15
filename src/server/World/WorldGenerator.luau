@@ -247,7 +247,7 @@ local function buildHub(world: Instance)
 		Markers.create(
 			Tags.LabPlot,
 			"LabPlot" .. i,
-			CFrame.new(v(center) - Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, yaw, 0), -- top face = floor level
+			CFrame.new(v(center) - Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, yaw + math.pi, 0), -- top = floor, Front face = door side
 			Vector3.new(MapLayout.Lab.PlotSize, 1, MapLayout.Lab.PlotSize),
 			{ LabIndex = i },
 			plots

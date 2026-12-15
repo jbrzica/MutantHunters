@@ -73,7 +73,14 @@ export type MapRefs = {
 	Mode: string, -- "Generated" | "Authored"
 	World: Instance,
 	Runtime: Folder,
-	RuntimeFolders: { Capsules: Folder, Enemies: Folder, PlayerBases: Folder, QuestObjects: Folder, Events: Folder },
+	RuntimeFolders: {
+		Capsules: Folder,
+		Enemies: Folder,
+		PlayerBases: Folder,
+		QuestObjects: Folder,
+		Events: Folder,
+		Stations: Folder, -- prompts for the hub stations
+	},
 	HubSpawn: SpawnLocation,
 	Labs: { LabRefs },
 	Stations: { [string]: BasePart }, -- StationId -> counter part
@@ -405,16 +412,30 @@ local function region(instance: Instance, problems: { string }): string
 	return "A"
 end
 
-local function stationPrompt(counter: BasePart, station: any): ProximityPrompt?
+--[[
+	Prompts are put on an invisible RUNTIME part at the counter (never inside the authored World, so
+	the hand-built map is not changed at all). Distance checks still use the counter itself.
+]]
+local function stationPrompt(counter: BasePart, station: any, runtime: Instance): ProximityPrompt?
 	local distance = GameConfig.StationDistance - 4
-	if station.Id == "SellStation" then
-		return Build.prompt(counter, "Sell All Loot", "Sell Station", 0.3, distance)
-	elseif station.Panel then
-		local prompt = Build.prompt(counter, "Open", station.Title, 0, distance)
-		prompt:SetAttribute("OpensPanel", station.Panel)
-		return prompt
+	if station.Id ~= "SellStation" and not station.Panel then
+		return nil
 	end
-	return nil
+	local anchor = Build.part({
+		Name = "Prompt_" .. station.Id,
+		Size = Vector3.new(1, 1, 1),
+		CFrame = counter.CFrame,
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		Parent = runtime,
+	})
+	if station.Id == "SellStation" then
+		return Build.prompt(anchor, "Sell All Loot", "Sell Station", 0.3, distance)
+	end
+	local prompt = Build.prompt(anchor, "Open", station.Title, 0, distance)
+	prompt:SetAttribute("OpensPanel", station.Panel)
+	return prompt
 end
 
 local function readHub(world: Instance, refs: any, problems: { string }, fatal: { string })
@@ -440,7 +461,7 @@ local function readHub(world: Instance, refs: any, problems: { string }, fatal: 
 		if not counter then
 			table.insert(problems, "missing hub station marker " .. Tags.Station .. " with StationId " .. station.Id)
 		else
-			local prompt = stationPrompt(counter, station)
+			local prompt = stationPrompt(counter, station, refs.RuntimeFolders.Stations)
 			if station.Id == "SellStation" then
 				refs.SellPrompt = prompt
 			end
@@ -478,7 +499,8 @@ local function readLabs(world: Instance, refs: any, problems: { string }, fatal:
 		else
 			-- Only the plot's position and yaw are used (tilted plots are flattened).
 			local p = plot.Position
-			local look = plot.CFrame:VectorToWorldSpace(Vector3.new(0, 0, 1))
+			-- The door faces the plot part's FRONT face (its LookVector), i.e. toward the plaza.
+			local look = plot.CFrame.LookVector
 			local yaw = math.atan2(look.X, look.Z)
 			local snapped = math.floor(yaw / (math.pi / 2) + 0.5) * (math.pi / 2)
 			if math.abs(yaw - snapped) > 0.02 then
@@ -562,7 +584,10 @@ local function readGameplay(world: Instance, refs: any, problems: { string })
 		local index = Markers.attr(instance, "Index", "number", problems)
 		local part = partOf(instance, problems)
 		if courseId and index and part then
-			part.CanTouch = true -- QuestService listens to Touched on checkpoints
+			if not part.CanTouch then
+				-- QuestService listens to Touched; the authored part is reported, never changed
+				table.insert(problems, part:GetFullName() .. ": parkour checkpoints need CanTouch = true")
+			end
 			courses[courseId] = courses[courseId] or {}
 			courses[courseId][index] = part
 		end
@@ -610,18 +635,26 @@ local function readGameplay(world: Instance, refs: any, problems: { string })
 			local tier = instance:GetAttribute("Tier")
 			local layer = instance:GetAttribute("CaveLayer")
 			local regionValue = instance:GetAttribute("Region")
+			local storyGate = instance:GetAttribute("StoryGate")
+			local gateMessage = instance:GetAttribute("GateMessage")
 			local size = instance.CFrame:VectorToWorldSpace(instance.Size)
 			local half = Vector3.new(math.abs(size.X), math.abs(size.Y), math.abs(size.Z)) / 2
 			local p = instance.Position
-			table.insert(refs.ZoneOverrides, {
-				Name = name,
-				Min = { p.X - half.X, p.Y - half.Y, p.Z - half.Z },
-				Max = { p.X + half.X, p.Y + half.Y, p.Z + half.Z },
-				Safe = instance:GetAttribute("Safe") == true,
-				Tier = if type(tier) == "number" then tier else nil,
-				Region = if type(regionValue) == "string" then regionValue else nil,
-				CaveLayer = if type(layer) == "number" then layer else nil,
-			})
+			table.insert(
+				refs.ZoneOverrides,
+				{
+					Name = name,
+					Min = { p.X - half.X, p.Y - half.Y, p.Z - half.Z },
+					Max = { p.X + half.X, p.Y + half.Y, p.Z + half.Z },
+					Safe = instance:GetAttribute("Safe") == true,
+					Tier = if type(tier) == "number" then tier else nil,
+					Region = if type(regionValue) == "string" then regionValue else nil,
+					CaveLayer = if type(layer) == "number" then layer else nil,
+					-- story-gated areas (QuestService pushes players without the chapter/flag back out)
+					StoryGate = if type(storyGate) == "string" and storyGate ~= "" then storyGate else nil,
+					GateMessage = if type(gateMessage) == "string" then gateMessage else nil,
+				} :: any
+			)
 		end
 	end
 end
@@ -680,6 +713,7 @@ function MapBuilder.build(): MapRefs
 		PlayerBases = folder("PlayerBases", runtime),
 		QuestObjects = folder("QuestObjects", runtime),
 		Events = folder("Events", runtime),
+		Stations = folder("Stations", runtime),
 	}
 	local refs: any = {
 		Mode = mode,

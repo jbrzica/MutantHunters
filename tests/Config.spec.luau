@@ -72,6 +72,21 @@ return function(t)
 				t.expect(required).toBe(BiomeConfig.Tiers[tier - 1].BossKey)
 			end
 		end)
+		t.it("16 players get 16 different labs, a 17th gets none, a freed lab is reused", function()
+			local LabLogic = require("../src/shared/Logic/LabLogic")
+			local owners = {}
+			local function taken(index: number): boolean
+				return owners[index] ~= nil
+			end
+			for player = 1, MapLayout.MaxPlayers do
+				local index = LabLogic.pickFreeLab(MapLayout.Lab.Count, taken)
+				t.expect(index).toBe(player) -- lowest free index, all different
+				owners[index :: number] = player
+			end
+			t.expect(LabLogic.pickFreeLab(MapLayout.Lab.Count, taken)).toBe(nil)
+			owners[7] = nil -- player 7 leaves
+			t.expect(LabLogic.pickFreeLab(MapLayout.Lab.Count, taken)).toBe(7)
+		end)
 		t.it("capacity is 16: one central constant, 16 non-overlapping labs inside the hub", function()
 			t.expect(MapLayout.MaxPlayers).toBe(16)
 			t.expect(MapLayout.Lab.Count).toBe(MapLayout.MaxPlayers)
