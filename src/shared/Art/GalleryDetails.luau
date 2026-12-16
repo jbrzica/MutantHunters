@@ -62,13 +62,13 @@ local function shell(ctx: Kit.Ctx)
 				0,
 				-math.deg(a)
 			)
-			add(ctx, "Body", "B", f, v(0.51, 0.25, 0.74), seam)
+			add(ctx, "Body", "B", f, v(0.51, 0.14, 0.74), seam)
 			add(
 				ctx,
 				"Body",
 				"B",
-				f * CFrame.new(0, 0.095, 0.05),
-				v(0.5, 0.26, 0.64),
+				f * CFrame.new(0, 0.072, 0.02),
+				v(0.505, 0.31, 0.68),
 				stone[1 + (i + row) % 3],
 				{ Mat = Enum.Material.Slate }
 			)
@@ -77,10 +77,10 @@ local function shell(ctx: Kit.Ctx)
 	add(ctx, "Head", "E", at(0, 0.68, -1.47, -11), v(0.76, 0.43, 0.92), rgb(172, 134, 91))
 	add(ctx, "Head", "W", at(0, 0.88, -1.56, -8), v(0.75, 0.38, 0.92), stone[2])
 	for _, side in { -1, 1 } do
-		local eye = at(side * 0.379, 0.81, -1.612, -25, 0)
+		local eye = at(side * 0.379, 0.82, -1.612, -25, side * 19)
 		add(ctx, "Head", "E", eye, v(0.16, 0.18, 0.28), "D")
 		add(ctx, "Head", "E", eye * CFrame.new(side * 0.06, 0, 0), v(0.084, 0.1, 0.18), gold, glow)
-		add(ctx, "Head", "W", at(side * 0.385, 1, -1.45, -13, 0, side * -18), v(0.19, 0.25, 0.83), seam)
+		add(ctx, "Head", "W", at(side * 0.385, 1, -1.45, -13, 0, side * -18), v(0.15, 0.17, 0.71), stone[1])
 		for i, name in { "LegF", "LegM", "LegB" } do
 			local leg = name .. (if side < 0 then "L" else "R")
 			local z = (i - 2) * 0.65

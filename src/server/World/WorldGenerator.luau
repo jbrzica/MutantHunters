@@ -30,6 +30,7 @@ local CombatConfig = require(Shared.Config.CombatConfig)
 
 local Flora = require(script.Parent.CampusFlora)
 local Kit = require(script.Parent.HubKit)
+local FrontierArt = require(script.Parent.FrontierArt)
 local Build = require(script.Parent.Build)
 local Markers = require(script.Parent.Markers)
 local TierWorld = require(script.Parent.TierWorld)
@@ -838,6 +839,7 @@ local function buildGate(parent: Instance, connection: any, info: any)
 	local into = shape.Into
 	local across = Vector3.new(-into.Z, 0, into.X)
 	local w = shape.Width
+	FrontierArt.gate(parent, CFrame.lookAt(p, p + into), w, connection.To)
 	for _, side in { -1, 1 } do
 		Build.part({
 			Name = "GatePillar",

@@ -265,4 +265,7 @@ function Flora.horizon(world: Instance)
 		end
 	end
 end
+Flora.peak = slope
+Flora.geode = geode
+Flora.refinery = refinery
 return Flora

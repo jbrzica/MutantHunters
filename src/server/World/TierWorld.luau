@@ -24,6 +24,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local WorldConfig = require(Shared.Config.WorldConfig)
 
 local Build = require(script.Parent.Build)
+local Art = require(script.Parent.FrontierArt)
 
 local TierWorld = {}
 
@@ -170,6 +171,7 @@ local function tier2(ctx: Context, parent: Instance)
 		ctx.keepClear(foot:Lerp(gate, i / 5), 21)
 	end
 	local deco = ctx.folder("Scenery", parent)
+	Art.foundry(deco, y)
 	-- Slag heaps (terrain mounds = natural cover)
 	for _ = 1, 14 do
 		local p = Vector3.new(ctx.rng:NextNumber(480, 900), y - 2, ctx.rng:NextNumber(-680, 80))
@@ -278,7 +280,7 @@ end
 local CRYSTAL_COLORS = { Color3.fromRGB(150, 110, 255), Color3.fromRGB(100, 170, 255), Color3.fromRGB(200, 140, 255) }
 
 local function crystal(parent: Instance, base: Vector3, height: number, width: number, rng: Random, collide: boolean)
-	Build.part({
+	local gem = Build.part({
 		Name = "Crystal",
 		Size = Vector3.new(width, height, width),
 		CFrame = CFrame.new(base + Vector3.new(0, height / 2 - 1, 0)) * CFrame.Angles(
@@ -292,6 +294,9 @@ local function crystal(parent: Instance, base: Vector3, height: number, width: n
 		CanCollide = collide,
 		Parent = parent,
 	})
+	if collide then
+		Art.gem(parent, gem)
+	end
 end
 
 local function tier3(ctx: Context, parent: Instance)
@@ -318,6 +323,7 @@ local function tier3(ctx: Context, parent: Instance)
 		end
 	end
 	local deco = ctx.folder("Scenery", parent)
+	Art.expanse(deco, y)
 	-- Canyons with research bridges; a ramp out at the south end of each
 	for _, canyon in WorldConfig.Canyons do
 		local half = canyon.Width / 2
@@ -340,6 +346,7 @@ local function tier3(ctx: Context, parent: Instance)
 			true
 		)
 		for _, z in canyon.Bridges do
+			Art.crossing(deco, CFrame.new(canyon.X, y, z), canyon.Width)
 			Build.part({
 				Name = "ResearchBridge",
 				Size = Vector3.new(canyon.Width + 10, 1, 9),
@@ -490,6 +497,7 @@ local function tier4(ctx: Context, parent: Instance)
 		end
 	end
 	local deco = ctx.folder("Scenery", parent)
+	Art.summit(deco, info.Surface.C)
 	-- The derelict ZERO complex: broken walls and pillars around the main boss arena
 	local boss = arena("Tier4Boss")
 	local c = v3(boss.Center)
@@ -529,7 +537,7 @@ local function tier4(ctx: Context, parent: Instance)
 	end
 	-- The giant crystal (visible from everywhere) and the frost ledges pillar beside it
 	local h = WorldConfig.Tier4Height
-	Build.part({
+	local giant = Build.part({
 		Name = "GiantCrystal",
 		Size = Vector3.new(16, 120, 16),
 		CFrame = CFrame.new(0, h + 58, -1050) * CFrame.Angles(0, 0.4, math.rad(6)),
@@ -537,6 +545,7 @@ local function tier4(ctx: Context, parent: Instance)
 		Material = Enum.Material.Neon,
 		Parent = deco,
 	})
+	Art.gem(deco, giant)
 	ctx.keepClear(Vector3.new(0, h, -1050), 22)
 	Build.part({
 		Name = "FrostPillar",

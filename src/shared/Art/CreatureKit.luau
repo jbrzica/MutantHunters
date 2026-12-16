@@ -30,6 +30,7 @@ export type Ctx = {
 	Count: number,
 	Segs: { [string]: BasePart },
 	GlowScale: number,
+	Gallery: boolean?,
 }
 
 local function c3(rgb: { number }): Color3

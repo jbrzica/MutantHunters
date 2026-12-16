@@ -335,7 +335,7 @@ local function refreshIncomeLine()
 		return
 	end
 	incomeLabel.Text = string.format(
-		"+%s/min   •   %d RP   •   Bag %d/%d",
+		"+%s/min   •   Rating %d   •   Bag %d/%d",
 		Format.abbreviate(snapshot.IncomePerSecond * 60),
 		snapshot.Rating,
 		attributeNumber("CarriedCount", 0),

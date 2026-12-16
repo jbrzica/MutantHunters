@@ -177,8 +177,10 @@ B.PEBBLEHORN = function(ctx, st)
 	local h = V(0, 0.82, -1.2)
 	add(ctx, "Head", "E", CFrame.new(h), V(0.9, 0.7, 0.75), "S")
 	add(ctx, "Head", "E", CFrame.new(h + V(0, 0.12, 0.05)), V(1.0, 0.45, 0.7), "P", { Mat = Enum.Material.Slate })
-	Kit.eyes(ctx, "Head", h, 0.32, 0.25, 0.05, 0.1, "round")
-	Kit.horns(ctx, "Head", h + V(0, 0.2, -0.15), 0.5 + st * 0.12, "split", "S")
+	if not ctx.Gallery then
+		Kit.eyes(ctx, "Head", h, 0.32, 0.25, 0.05, 0.1, "round")
+		Kit.horns(ctx, "Head", h + V(0, 0.2, -0.15), 0.5 + st * 0.12, "split", "S")
+	end
 	if st >= 2 then
 		Kit.dorsal(
 			ctx,
@@ -1092,8 +1094,10 @@ B.STORMREND = function(ctx, st)
 	add(ctx, "Body", "E", CFrame.lookAt(V(0, 1.6, -1.05), h), V(0.45, 0.45, 0.9), "P") -- neck
 	add(ctx, "Head", "E", CFrame.new(h), V(0.65, 0.55, 0.95), "P")
 	add(ctx, "Head", "W", CFrame.new(h + V(0, -0.05, -0.6)), V(0.45, 0.32, 0.45), "S")
-	Kit.eyes(ctx, "Head", h, 0.4, 0.22, 0.1, 0.08, "slit")
-	Kit.horns(ctx, "Head", h + V(0, 0.2, 0.15), 0.65 + st * 0.12, "split", "S") -- split crown
+	if not ctx.Gallery then
+		Kit.eyes(ctx, "Head", h, 0.4, 0.22, 0.1, 0.08, "slit")
+		Kit.horns(ctx, "Head", h + V(0, 0.2, 0.15), 0.65 + st * 0.12, "split", "S") -- split crown
+	end
 	Kit.wing(ctx, "WingL", V(-0.45, 1.85, -0.2), -1, 1.6 + st * 0.35, 4 + st, "P", "A", nil)
 	Kit.wing(ctx, "WingR", V(0.45, 1.85, -0.2), 1, 1.6 + st * 0.35, 4 + st, "P", "A", nil)
 	for i = 1, 2 + st do
@@ -1543,12 +1547,13 @@ function CreatureFactory.build(speciesId: string, opts: any?): Model
 	local k = species.Size * CreatureFactory.StageScale[stage] * (o.Scale or 1)
 	local palette, mutationMat = applyMutation(species.Palette, o.Mutation)
 	local ctx = Kit.newCtx(species.Name, palette, stage, k)
+	ctx.Gallery = stage == 3 and o.Gallery == true
 	if mutationMat and mutationMat ~= Enum.Material.Neon and mutationMat ~= Enum.Material.ForceField then
 		ctx.Materials.S = mutationMat
 	end
 	local builder = B[species.Id] or B.VOLTKIT
 	local gemAt = builder(ctx, stage)
-	if stage == 3 and o.Gallery then
+	if ctx.Gallery then
 		Gallery.apply(ctx, species.Id)
 	end
 	rarityGem(ctx, gemAt + Vector3.new(0, 0, -0.05), o.Rarity)

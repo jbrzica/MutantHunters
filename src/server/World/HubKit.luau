@@ -289,12 +289,12 @@ function Kit.gardens(parent: Instance)
 		Flora.tree(p, tree, 17 + i % 5 * 3, rgb(87, 145, 59))
 	end
 	for i = 0, 9 do
-		local f = cf(-i * 16, 0, 235)
+		local f = cf(-i * 16, 1.94, 235)
 		part(p, "Trail", f * cf(0, 0.17, 0), v(16, 0.25, 10), stone, Enum.Material.Pavement)
 	end
-	badge(p, cf(-118, 6, 241) * rot(0, math.pi / 2, 0), size(17, 3), "RADIO TRAIL   /   01")
+	badge(p, cf(-118, 8, 241) * rot(0, math.pi / 2, 0), size(17, 3), "RADIO TRAIL   /   01")
 	for _, z in { 233, 241 } do
-		part(p, "Post", cf(-118, 3, z), v(0.6, 6, 0.6), steel)
+		part(p, "Post", cf(-118, 5, z), v(0.6, 7, 0.6), steel)
 	end
 end
 
