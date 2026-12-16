@@ -52,6 +52,12 @@ Net.ToServer = {
 	"ArenaForfeit", -- (battleId: string)
 	"ArenaClaimTitles", -- ()
 	"ArenaOpen", -- () asks for the current arena state (summary, queue state, live battle view)
+	"SaveSettings", -- (settings: { [string]: boolean | number }) SettingsLogic.Schema keys only
+	"TutorialAction", -- (action: "Skip" | "Restart")
+	"BuyProduct", -- (productKey: string) shows the Roblox purchase prompt if the product is configured
+	"BuyPass", -- (passKey: string) shows the Roblox game pass prompt if the pass is configured
+	"DevMockPurchase", -- (productKey: string) STUDIO + mock data store only: labeled test purchase
+	"DevCommand", -- (command: string, arg: string?) STUDIO + mock data store only (DevService)
 }
 
 Net.ToClient = {

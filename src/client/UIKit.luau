@@ -10,16 +10,35 @@ local Players = game:GetService("Players")
 
 local UIKit = {}
 
+--[[
+	Theme: an industrial field-terminal look (original, not copied from any game).
+	  * dark slate panels in two layers (Panel, PanelLight)
+	  * warm off-white text, muted grey-green secondary text
+	  * teal (Accent) = research / interaction / primary buttons
+	  * amber (Yellow / Amber) = danger, warnings, events
+	  * green / red only for success / failure states, always next to a text label
+	Keep the old key names (Blue, Yellow...) so every controller picks up the theme automatically:
+	Blue is now the primary (teal) button colour.
+]]
 UIKit.Colors = {
-	Panel = Color3.fromRGB(24, 28, 34),
-	PanelLight = Color3.fromRGB(40, 46, 56),
-	Text = Color3.fromRGB(240, 240, 240),
-	Muted = Color3.fromRGB(170, 175, 185),
-	Green = Color3.fromRGB(70, 190, 90),
-	Red = Color3.fromRGB(200, 70, 70),
-	Yellow = Color3.fromRGB(230, 190, 60),
-	Blue = Color3.fromRGB(70, 130, 220),
-	Gray = Color3.fromRGB(90, 95, 105),
+	Panel = Color3.fromRGB(21, 25, 30), -- dark slate
+	PanelLight = Color3.fromRGB(35, 42, 49), -- raised surface
+	Edge = Color3.fromRGB(62, 74, 82), -- thin outlines
+	Text = Color3.fromRGB(236, 230, 218), -- warm neutral
+	Muted = Color3.fromRGB(150, 160, 158),
+	Accent = Color3.fromRGB(38, 166, 160), -- teal
+	Amber = Color3.fromRGB(232, 158, 52),
+	Green = Color3.fromRGB(86, 182, 112),
+	Red = Color3.fromRGB(206, 82, 70),
+	Yellow = Color3.fromRGB(232, 158, 52), -- amber (old key)
+	Blue = Color3.fromRGB(30, 132, 128), -- primary button (teal, old key)
+	Gray = Color3.fromRGB(66, 74, 82), -- secondary / disabled button
+}
+
+UIKit.Fonts = {
+	Title = Enum.Font.GothamBlack,
+	Body = Enum.Font.GothamBold,
+	Mono = Enum.Font.Code, -- timers and numbers that should not jump around
 }
 
 function UIKit.rgb(c: { number }?): Color3
@@ -67,9 +86,82 @@ function UIKit.frame(props: { [string]: any }): Frame
 	f.BackgroundColor3 = UIKit.Colors.Panel
 	f.BorderSizePixel = 0
 	for k, v in props do
-		(f :: any)[k] = v
+		if k ~= "Stroke" then
+			(f :: any)[k] = v
+		end
+	end
+	if props.Stroke then
+		UIKit.stroke(f, if typeof(props.Stroke) == "Color3" then props.Stroke else nil)
 	end
 	return f
+end
+
+-- Thin outline (panel edges). Default colour: UIKit.Colors.Edge.
+function UIKit.stroke(parent: GuiObject, color: Color3?, thickness: number?): UIStroke
+	local st = Instance.new("UIStroke")
+	st.Color = color or UIKit.Colors.Edge
+	st.Thickness = thickness or 1
+	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	st.Parent = parent
+	return st
+end
+
+--[[
+	A titled window panel: dark body, a teal accent bar and a title line. Returns (panel, body);
+	put content in `body`. Used by the newer screens (settings, store); older screens keep their
+	own layout but share the colours above.
+]]
+function UIKit.window(name: string, titleText: string, parent: Instance): (Frame, Frame)
+	local panel = UIKit.frame({
+		Name = name,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.5, 0.62),
+		Visible = false,
+		Stroke = true,
+		Parent = parent,
+	})
+	local size = Instance.new("UISizeConstraint")
+	size.MaxSize = Vector2.new(640, 520)
+	size.MinSize = Vector2.new(300, 240)
+	size.Parent = panel
+	UIKit.corner(panel, 10)
+	local bar = UIKit.frame({
+		Name = "AccentBar",
+		Size = UDim2.new(1, 0, 0, 4),
+		BackgroundColor3 = UIKit.Colors.Accent,
+		Parent = panel,
+	})
+	UIKit.corner(bar, 2)
+	UIKit.label({
+		Name = "Title",
+		Size = UDim2.new(0.8, 0, 0, 30),
+		Position = UDim2.new(0, 12, 0, 8),
+		Text = titleText,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Font = UIKit.Fonts.Title,
+		MaxTextSize = 24,
+		Parent = panel,
+	})
+	UIKit.button({
+		Name = "Close",
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.new(0, 34, 0, 30),
+		Position = UDim2.new(1, -8, 0, 8),
+		Text = "X",
+		BackgroundColor3 = UIKit.Colors.Gray,
+		Parent = panel,
+	}, function()
+		panel.Visible = false
+	end)
+	local body = UIKit.frame({
+		Name = "Body",
+		Size = UDim2.new(1, -24, 1, -54),
+		Position = UDim2.new(0, 12, 0, 46),
+		BackgroundTransparency = 1,
+		Parent = panel,
+	})
+	return panel, body
 end
 
 function UIKit.label(props: { [string]: any }): TextLabel
@@ -111,9 +203,23 @@ function UIKit.button(props: { [string]: any }, onClick: () -> ()): TextButton
 	limit.Parent = b
 	UIKit.corner(b, 6)
 	b.Activated:Connect(function()
+		if b:GetAttribute("Disabled") then
+			return
+		end
 		onClick()
 	end)
 	return b
+end
+
+-- Disabled look + no clicks, with an optional reason shown instead of the text.
+function UIKit.setEnabled(button: TextButton, enabled: boolean, reason: string?)
+	button:SetAttribute("Disabled", if enabled then nil else true)
+	button.AutoButtonColor = enabled
+	button.BackgroundTransparency = if enabled then 0 else 0.45
+	button.TextTransparency = if enabled then 0 else 0.35
+	if reason and not enabled then
+		button.Text = reason
+	end
 end
 
 -- Removes every child except layouts/padding/constraints (used to redraw lists).

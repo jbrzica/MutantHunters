@@ -183,6 +183,11 @@ export type Snapshot = {
 	Materials: { [string]: number },
 	OfflineIncomeCapSeconds: number,
 	Index: { IndexEntry },
+	Settings: { [string]: any }, -- SettingsLogic.Schema keys
+	Tutorial: { Step: number, Done: boolean, Skipped: boolean },
+	Boosts: { Xp: number, Coins: number }, -- os.time() when each paid boost ends (0 = none)
+	SnapshotTime: number, -- server os.time() when this snapshot was built (for boost countdowns)
+	Passes: { [string]: boolean }, -- owned game passes (MonetizationConfig.Passes keys)
 }
 
 return {}

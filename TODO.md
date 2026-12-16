@@ -3,6 +3,9 @@
 Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers · **P2** = before public release · **P3** = later.
 
 ## P0: final-design Studio session (nothing after Stage A has run in Studio)
+- [ ] Stage G events: use the DEV panel to start each of the 5 events; check banner/TRACK, spawns, Exiled Signal prompt, Toxic Night lighting is restored, rewards arrive once, and everything is cleaned up at the end.
+- [ ] Stage G tutorial: a new player sees objective 1, steps advance, SKIP and Restart work and survive a rejoin.
+- [ ] Stage G settings/store/theme: windows fit on the smallest phone; store items say "Not available yet"; reduced motion removes the hit flash.
 - [ ] Stage E bosses: fight each of the 4 bosses solo and with 2 players; every telegraph shows >= 1 s before damage, safe lanes/gaps are reachable, shields drop when the nodes die, adds despawn on reset; co-op HP multiplier appears on the boss bar.
 - [ ] Stage E enemies: chargers dash along the telegraph, ranged enemies don't shoot through walls, nodes don't move; silhouettes look right (adjust `ModelFactory` decoration offsets).
 - [ ] Stage E world: walk T1->T2 gate, T2->T3 ridge, T3 canyon bridges, T3->T4 summit trail and the T4 terrace ramps; hazards warn then hurt; nothing spawns inside terrain.
@@ -43,7 +46,7 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [ ] **Shorten the two long extraction routes** (west trail ≈ 890 studs ≈ 56 s and east ravine ≈ 915 studs ≈ 57 s at walk speed 16; target 35–45 s, WORLD_DESIGN.md). Move the Inner/Deep loot points or add a second hub exit path on each side, then re-time in Studio.
 - [ ] Title display UI (titles are saved in `Story.Titles` but not shown anywhere yet).
 - [ ] Decide egg security for good (`EggConfig.SecuredOnReceipt`, provisional true). `false` (carried eggs) is not implemented.
-- [ ] World events (`Runtime.Events` folder exists; no event system yet). The `Event` loot table is ready.
+- [x] World events (Stage G: 5 events in EventConfig/EventService).
 - [ ] Authored map: the team builds the real Tier 1 + cave in Studio following MAP_BUILDING_GUIDE.md and switches `MapMode` to `Authored`.
 - [ ] Test real DataStores on a private published place (session lock with two servers, shutdown saves).
 - [ ] Combat-logging penalty: leaving during PvP combat currently only drops the carried capsule. Consider a short "combat log" timer that keeps the character in the world for N seconds.
@@ -51,13 +54,13 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [ ] Lab upgrades: enable `LabConfig`, add the upgrade remote/UI, and make pedestal and scientist limits read `LabLogic.getLimits` (only storage does now).
 - [ ] Enchantment UI: choose which backpack to apply to (now: always the equipped one; move = equip the other backpack, then "Move here").
 - [ ] Sound effects and basic animations (all optional, free Roblox-made assets only, after the owners decide on asset policy).
-- [ ] Tutorial arrows/hints for the first run (gate → capsule → lab).
+- [x] First-run tutorial objectives (Stage G). Still open: in-world arrows pointing at the next objective.
 - [ ] Info board content in the hub (currently a sign).
-- [ ] Studio debug panel (give coins/level, spawn capsule of rarity X), only when `RunService:IsStudio()`.
+- [x] Studio dev panel (Stage G: events, mock purchases, coins, XP; Studio + mock store only). Still open: spawn a capsule of rarity X.
 
 ## P2
 - [x] Tier 2-4 gameplay content (Stage E: regions, enemies, minibosses, bosses, capsule regions, hazards, field quests). Still open: the sealed cave blast door as an alternative T2 route (CAVE_DESIGN.md §6).
-- [ ] MonetizationService (MarketplaceService `ProcessReceipt` with idempotent receipt handling saved in player data; cosmetics first). Must not bypass progression gates.
+- [x] MonetizationService built and disabled (Stage G). To turn on: create the products/passes in the Creator Dashboard, put the real ids in `MonetizationConfig`, test on a private published place. Still to build: visuals for the pass perks (agent badge, lab decor).
 - [ ] Analytics events (AnalyticsService) for the core loop funnel.
 - [ ] Server-side movement sanity beyond carriers (general speed/teleport detection, fly detection).
 - [ ] Rebalance after playtests (BALANCE.md).

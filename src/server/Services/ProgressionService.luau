@@ -29,6 +29,8 @@ local BiomeConfig = require(Shared.Config.BiomeConfig)
 local CombatConfig = require(Shared.Config.CombatConfig)
 local ProgressionMath = require(Shared.Logic.ProgressionMath)
 local WorldLogic = require(Shared.Logic.WorldLogic)
+local MonetizationConfig = require(Shared.Config.MonetizationConfig)
+local MonetizationLogic = require(Shared.Logic.MonetizationLogic)
 
 local Loadout = require(script.Parent.Parent.Util.Loadout)
 
@@ -114,6 +116,8 @@ function ProgressionService:AddXp(player: Player, amount: number, source: string
 	end
 	local oldLevel = data.Level
 	local boosted = amount * (1 + Loadout.bonuses(data).XpGain) -- Scholar enchantment
+	-- paid XP boost (MonetizationConfig): more XP only; level and boss gates still apply
+	boosted *= MonetizationLogic.multiplier(data.Purchases, MonetizationConfig.Products, "Xp", os.time())
 	local newLevel, newXp, gained = ProgressionMath.addXp(data.Level, data.Xp, boosted, ProgressionConfig)
 	data.Level = newLevel
 	data.Xp = newXp

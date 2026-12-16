@@ -222,6 +222,18 @@ return function(t)
 			t.expect(d.Level).toBe(1)
 			t.expect(d.Xp).toBe(0)
 		end)
+		t.it("paid boost end times are repaired, and old v4 saves get the Boosts record", function()
+			local d = DataSchema.createDefault(STARTER, t.idMaker("b"), 0)
+			t.expect(d.Purchases.Boosts.Xp).toBe(0)
+			d.Purchases.Boosts = nil
+			DataSchema.reconcile(d, DataSchema.createDefault(STARTER, t.idMaker("c"), 0))
+			t.expect(d.Purchases.Boosts.Coins).toBe(0)
+			d.Purchases.Boosts.Xp = 0 / 0
+			d.Purchases.Boosts.Coins = -5
+			DataSchema.sanitize(d)
+			t.expect(d.Purchases.Boosts.Xp).toBe(0)
+			t.expect(d.Purchases.Boosts.Coins).toBe(0)
+		end)
 		t.it("migrates a v2 save to v3: adds empty quest/story/egg data, keeps everything else", function()
 			local d = prepare(t, v1Save())
 			d.SchemaVersion = 2

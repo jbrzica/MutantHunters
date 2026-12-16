@@ -57,6 +57,12 @@ GameConfig.RateLimits = {
 	ArenaQueue = { Capacity = 3, PerSecond = 0.5 },
 	ArenaAction = { Capacity = 4, PerSecond = 2 },
 	ArenaOpen = { Capacity = 3, PerSecond = 1 },
+	SaveSettings = { Capacity = 3, PerSecond = 0.5 },
+	TutorialAction = { Capacity = 2, PerSecond = 0.5 },
+	BuyProduct = { Capacity = 2, PerSecond = 0.5 },
+	BuyPass = { Capacity = 2, PerSecond = 0.5 },
+	DevMockPurchase = { Capacity = 2, PerSecond = 0.5 },
+	DevCommand = { Capacity = 4, PerSecond = 1 },
 } :: { [string]: { Capacity: number, PerSecond: number } }
 
 -- Debug / testing helpers. NEVER enable these in a published game.

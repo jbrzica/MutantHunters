@@ -2,6 +2,33 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-16: Final design, Stage G: server events, disabled monetization, tutorial, settings, UI theme
+
+Branch `feature/full-game-foundation`. Not merged, no PR.
+
+### Server events (`EventConfig`, `EventLogic` (pure), `EventService`, `EventController`)
+* One event at a time, every 15-25 min (first one ~8 min after start; Studio runs use x0.1 delays so a full cycle can be watched). Each event is announced 45 s ahead, picks a tier that at least one player on the server can enter (weighted by how many can), and cleans up everything it created when it ends, even with no participants.
+* **Mutation Outbreak**: the tier's elites spawn at 4 enemy spawn points for 5 min. **Containment Breach**: one of the tier's minibosses at a random spot, a co-op fight that ends when it falls. **Capsule Storm**: 4 waves of 4 capsules with the `LootTables.Event` weights (no paid odds). **Exiled Signal** (tier 2+ only): a beacon to search for, with a hold prompt that the server checks for distance and zone. **Toxic Night**: night lighting and x1.5 hazard damage in one tier.
+* Participation (kills of event enemies, seconds spent in the event tier, or finding the signal) is tracked per event instance. The reward (coins and XP x tier value, plus the tier material) is claimed exactly once per player per event (`EventLogic.claim`, then a grant with no yield).
+* `EnemyService:SpawnEventEnemy / ClearEvent / SetHazardScale`. Event enemies never respawn, and `EnemyKilled` carries the event tag.
+* Client: a non-blocking banner (top-right) with a countdown and a TRACK toggle (compass direction and distance). It only reads the attributes on `Workspace.Runtime.Events`.
+
+### Monetization: built, but disabled (`MonetizationConfig`, `MonetizationLogic` (pure), `MonetizationService`)
+* Every product and pass `Id` is nil, so nothing can be bought or granted, the store shows "Not available yet", and `ProcessReceipt` answers NotProcessedYet for every receipt. No made-up ids.
+* Ready for real ids: 2 boosts (2x XP / 1.5x coins for 30 min, extended up to 6 h, never stacked; coin boosts only multiply kills, quests and events, never selling or lab income), and 2 cosmetic passes (their perks only set an attribute, and no visuals are built yet).
+* Receipt flow: grant and record the receipt with no yield in between, then save (`PlayerDataService:SaveNow`), and report PurchaseGranted only after the save succeeds. Receipts are idempotent and receipts older than 60 days are pruned. Data: `Purchases.Boosts` was added to the unreleased v4 shape (default, reconcile and sanitize, with a test).
+* Dev tools (`DevService`, the dev panel): Studio only **and** only on the in-memory mock store. They offer start event, `[TEST]` mock purchases, coins and XP. Ordinary players never see the panel.
+
+### Tutorial and settings (`TutorialConfig`, `TutorialLogic`, `SettingsLogic` (pure), `PlayerMetaService`, `MetaController`)
+* 6 objectives (leave the hub, first kill, first capsule deposited, team a mutant, meet an NPC, level 3). They are evaluated on the server from saved data and the live zone, saved in `data.Tutorial`, and can be skipped or restarted. There are no rewards, so they cannot be farmed.
+* Settings: reduced motion (drops the hit flash), and music / effects volume on the SoundGroups "Music" / "Effects". There are no sounds yet, and the panel says so. The server stores only known keys, type-checked and clamped. O key or the SETTINGS button; a short help text.
+* UI theme: UIKit colours are now dark slate, warm text, teal accent and amber warnings. The old key names are kept, so every screen picks up the theme. New `UIKit.window` (titled panel with an accent bar and close button), `UIKit.stroke`, `UIKit.setEnabled` (disabled state with a reason), and `UIKit.Fonts`.
+
+### Verified (outside Roblox only)
+* `luau tests/run.luau`: **356 passed, 0 failed** (new: Event.spec, Meta.spec; DataSchema.spec covers Boosts).
+* `luau-lsp analyze` (Roblox definitions): 0 errors. `stylua --check`: clean. `rojo build`: OK. Lune map / animator / weapon smoke tests: 0 failures.
+* **NOT RUN, requires Roblox Studio**: every event end to end (spawns, beacons, lighting restore, rewards), the receipt flow (needs real product ids on a published place), the tutorial tracker, the settings and store windows on phone layouts, and the dev panel.
+
 ## 2026-12-16: Final design, Stage E: tiers 2-4, enemy behaviours, the four bosses
 
 Branch `feature/full-game-foundation`. Not merged, no PR.

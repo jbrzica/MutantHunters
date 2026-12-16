@@ -13,6 +13,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -71,7 +72,8 @@ local function onHitEffect(from: any, to: any, weaponKind: any, hit: any)
 	else
 		beam(from, to, Color3.fromRGB(230, 255, 200), 0.6, 0.06)
 	end
-	if hit == true then
+	-- the red impact flash is skipped with Settings > Reduced motion (the beam still shows the hit)
+	if hit == true and Players.LocalPlayer:GetAttribute("ReducedMotion") ~= true then
 		burst(to, Color3.fromRGB(255, 80, 60))
 	end
 end

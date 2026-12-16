@@ -47,7 +47,7 @@
 	  - Regular enemies are scaled ONCE at spawn for their difficulty region (WorldLogic.scaleEnemy).
 	  - AI only runs for enemies with a player within WorldConfig.EnemyActivationRange.
 	  - A guardian drops ONE guarded capsule, reserved for its fighters (CapsuleService).
-	  - EnemyKilled(enemyId, players, position) tells QuestService who gets kill credit.
+	  - EnemyKilled(enemyId, players, position, eventTag?) tells QuestService and EventService who gets kill credit.
 ]]
 
 local Players = game:GetService("Players")
@@ -120,6 +120,7 @@ type EnemyState = {
 	Adds: { EnemyState },
 	Dead: boolean,
 	HealthLabel: TextLabel,
+	EventTag: string?, -- spawned by a server event (EventService): never respawns, removed when it ends
 }
 
 local AI_INTERVAL = 0.3
@@ -425,11 +426,14 @@ local function onDied(state: EnemyState)
 			end
 		end
 	end
-	EnemyService.EnemyKilled:Fire(state.EnemyId, credited, position)
+	EnemyService.EnemyKilled:Fire(state.EnemyId, credited, position, state.EventTag)
 
 	task.delay(2, function()
 		state.Model:Destroy()
 	end)
+	if state.EventTag then
+		return -- event enemies are one-off
+	end
 	task.delay(info.RespawnSeconds, function()
 		spawnEnemy(state.EnemyId, info, state.Home, state.Tier, state.IsBoss, state.Region)
 	end)
@@ -1013,6 +1017,8 @@ local function setHazardLook(h: HazardState, phase: string)
 	end
 end
 
+local hazardScale: { [number]: number } = {} -- tier -> damage multiplier (server events)
+
 local function hazardTick(hazards: { HazardState })
 	local now = workspace:GetServerTimeNow()
 	local roots: { [Player]: BasePart } = {}
@@ -1029,7 +1035,9 @@ local function hazardTick(hazards: { HazardState })
 			for player, root in roots do
 				local p = root.Position
 				if WorldLogic.inHazard(h.Def, { p.X, p.Y - 3, p.Z }) then
-					CombatService:DamagePlayer(player, h.Def.Damage) -- safe zones take 0 inside DamagePlayer
+					-- Toxic Night (EventService) raises hazard damage in one tier
+					local damage = math.floor(h.Def.Damage * (hazardScale[h.Def.Tier] or 1) + 0.5)
+					CombatService:DamagePlayer(player, damage) -- safe zones take 0 inside DamagePlayer
 				end
 			end
 		end
@@ -1039,6 +1047,56 @@ end
 ---------------------------------------------------------------------------------------------------
 
 function EnemyService:Init() end
+
+---------------------------------------------------------------------------------------------------
+-- Server events (EventService)
+---------------------------------------------------------------------------------------------------
+
+--[[
+	Spawns a one-off enemy (or boss when isBoss) for a server event. It fights and rewards like a
+	normal enemy, never respawns and is removed by ClearEvent. EnemyKilled carries the tag as its
+	4th argument so EventService can count participation. Returns nil for unknown ids.
+]]
+function EnemyService:SpawnEventEnemy(
+	enemyId: string,
+	position: Vector3,
+	tier: number,
+	region: string,
+	tag: string,
+	isBoss: boolean
+): Model?
+	local base = if isBoss then CombatConfig.Bosses[enemyId] else CombatConfig.Enemies[enemyId]
+	if not base or (not isBoss and base.Add) then
+		warn("[EnemyService] event enemy id not usable: " .. enemyId)
+		return nil
+	end
+	local info = if isBoss then base else WorldLogic.scaleEnemy(base, region, WorldConfig)
+	local state = spawnEnemy(enemyId, info, position, tier, isBoss, region)
+	state.EventTag = tag
+	state.Model:SetAttribute("EventTag", tag)
+	return state.Model
+end
+
+-- Removes every living enemy spawned with this tag (no rewards). Safe to call more than once.
+function EnemyService:ClearEvent(tag: string)
+	for _, state in enemies do
+		if state.EventTag == tag and not state.Dead then
+			if state.IsBoss then
+				clearSummons(state)
+				if state.ShieldBubble then
+					state.ShieldBubble:Destroy()
+					state.ShieldBubble = nil
+				end
+			end
+			despawn(state)
+		end
+	end
+end
+
+-- Hazard damage multiplier for one tier (1 = normal). Used by Toxic Night.
+function EnemyService:SetHazardScale(tier: number, scale: number)
+	hazardScale[tier] = if scale == 1 then nil else math.clamp(scale, 0, 3)
+end
 
 local function tierOpen(tier: number): boolean
 	local info = BiomeConfig.Tiers[tier]

@@ -381,6 +381,11 @@ function SnapshotBuilder.build(data: any): Types.Snapshot
 		Materials = table.clone(data.Materials),
 		OfflineIncomeCapSeconds = EconomyConfig.OfflineIncomeCapSeconds,
 		Index = buildIndex(data),
+		Settings = table.clone(data.Settings),
+		Tutorial = table.clone(data.Tutorial),
+		Boosts = table.clone(data.Purchases.Boosts),
+		SnapshotTime = os.time(),
+		Passes = table.clone(data.Purchases.Passes),
 	}
 end
 

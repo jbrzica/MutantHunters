@@ -358,6 +358,27 @@ function PlayerDataService:MarkDirty(player: Player)
 	end
 end
 
+--[[
+	Saves this player's data now and returns whether the save succeeded. YIELDS (DataStore call).
+	Used by receipt processing: a purchase is only reported as granted once it is saved.
+]]
+function PlayerDataService:SaveNow(player: Player): boolean
+	local profile = profiles[player]
+	if not profile or not profile.Ready or profile.Releasing then
+		return false
+	end
+	local ok, reason = store:save(profile.Key, profile.Data, false)
+	if not ok then
+		warn(string.format("[PlayerDataService] save for %s failed: %s", player.Name, reason))
+	end
+	return ok
+end
+
+-- True when data is held in memory only (Studio mock store, or DataStores unavailable).
+function PlayerDataService:IsUsingMockStore(): boolean
+	return usingMock
+end
+
 function PlayerDataService:MakeId(): string
 	return makeId()
 end

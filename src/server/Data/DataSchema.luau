@@ -57,7 +57,11 @@ export type PlayerData = {
 	Tutorial: { Step: number, Done: boolean, Skipped: boolean },
 	Settings: { [string]: any },
 	Arena: { [string]: any }, -- ranked arena (RankLogic)
-	Purchases: { Receipts: { [string]: number }, Passes: { [string]: boolean } },
+	Purchases: {
+		Receipts: { [string]: number }, -- purchase id -> os.time() granted (receipt idempotency)
+		Passes: { [string]: boolean }, -- cached game pass ownership (Roblox is the source of truth)
+		Boosts: { Xp: number, Coins: number }, -- os.time() when each paid boost ends (0 = none)
+	},
 	PendingV4: boolean?, -- set by MIGRATIONS[4], cleared by the load pipeline after config-based upgrades
 }
 
@@ -168,7 +172,7 @@ function DataSchema.createDefault(starter: any, makeId: () -> string, now: numbe
 			History = {}, -- archived seasons
 			ClaimedRewards = {}, -- "season:title" -> true (cosmetic season titles, once each)
 		},
-		Purchases = { Receipts = {}, Passes = {} },
+		Purchases = { Receipts = {}, Passes = {}, Boosts = { Xp = 0, Coins = 0 } },
 	}
 end
 
@@ -415,6 +419,10 @@ function DataSchema.sanitize(data: any)
 				data.Settings[flag] = flag ~= "ReducedMotion"
 			end
 		end
+	end
+	if type(data.Purchases) == "table" and type(data.Purchases.Boosts) == "table" then
+		data.Purchases.Boosts.Xp = math.floor(cleanNumber(data.Purchases.Boosts.Xp, 0, 0, 1e10))
+		data.Purchases.Boosts.Coins = math.floor(cleanNumber(data.Purchases.Boosts.Coins, 0, 0, 1e10))
 	end
 	if type(data.Tutorial) == "table" then
 		data.Tutorial.Step = math.floor(cleanNumber(data.Tutorial.Step, 1, 1, 100))

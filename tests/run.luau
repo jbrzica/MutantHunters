@@ -31,6 +31,8 @@ local specs = {
 	require("./Gear.spec"),
 	require("./Arena.spec"),
 	require("./Boss.spec"),
+	require("./Event.spec"),
+	require("./Meta.spec"),
 }
 
 for _, spec in specs do

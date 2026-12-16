@@ -33,6 +33,10 @@ local ORDER = {
 	"QuestService", -- cave storyline: NPCs, quests, parkour, shortcuts, story gates, eggs
 	"CompanionService", -- mutant team deploy/recall and its PvE damage/heal/guard (one scheduler)
 	"ArenaService", -- ranked 1v1 turn-based mutant arena (the only PvP) + practice bot
+	"EventService", -- server events (outbreak, breach, capsule storm, exiled signal, toxic night)
+	"PlayerMetaService", -- tutorial tracker and player settings
+	"MonetizationService", -- developer products / game passes (disabled until real ids exist)
+	"DevService", -- Studio-only developer commands (mock data store only)
 }
 
 local loaded: { [string]: any } = {}
