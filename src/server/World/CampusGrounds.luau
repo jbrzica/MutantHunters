@@ -103,10 +103,10 @@ function Grounds.plant(parent: Instance)
 		end
 	end
 	Flora.tree(p, cf(-21, 0, 45), 17, rgb(104, 145, 54))
-	Flora.tree(p, cf(22, 0, 45), 21, rgb(69, 135, 75))
+	Flora.tree(p, cf(24, 0, 47), 21, rgb(69, 135, 75))
 	causeway(p, v(-61, 20, -90), v(96, 20, -90))
 
-	ranger(p, cf(11, 0, 4) * rot(0, -0.65, 0), ivory)
+	ranger(p, cf(14, 0, 14) * rot(0, -0.65, 0), ivory)
 	ranger(p, cf(-18, 0, 8) * rot(0, 1.35, 0), rgb(230, 144, 46))
 end
 return Grounds

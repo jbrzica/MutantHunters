@@ -138,7 +138,7 @@ local function refinery(p: Instance, o: CFrame)
 	for i = 0, 3 do
 		local f = o * cf(i * 36, 0, 0)
 		local h = if i == 2 then 121 else 73 + i * 6
-		part(p, "Podium", f * cf(0, 13, 0), v(36, 49, 22), rgb(102, 74, 63), Enum.Material.CorrodedMetal)
+		part(p, "Podium", f * cf(0, 13, 0), v(36, 62, 22), rgb(102, 74, 63), Enum.Material.CorrodedMetal)
 		drum(p, f * cf(0, h * 0.5, 0), 18, h, bronze, Enum.Material.CorrodedMetal)
 		for j = 0, 2 do
 			drum(p, f * cf(0, h - 4 - j * 14, 0), 20, 4, if j == 1 then gold else slate, metal)
@@ -174,7 +174,7 @@ function Flora.trail(paths: Instance)
 			part(p, "Band", post * cf(0, 1.53, 0), v(0.82, 0.38, 0.82), gold)
 		end
 		for i = 0, 8 do
-			local pos = cf(s * (9 + math.sin(1.7 * i)), 0, -171 - 22 * i)
+			local pos = cf(s * (9 + math.sin(1.7 * i)), 1.86, -171 - 22 * i)
 			Flora.tuft(p, pos, 2.7, i + 4, true)
 			if i % 3 == 0 then
 				part(p, "Waymarker", pos * cf(0, 2.12, 0), v(1.1, 4.7, 1.1), slate, metal)
@@ -203,9 +203,9 @@ function Flora.horizon(world: Instance)
 	-- Snow shelves interrupt the straight edges of the peak. The falls descend to
 	-- the rock boundary, behind the playable forest and in front of the ridge path.
 	for i = -3, 3 do
-		local f = cf(170 + i * 25, 145, -636)
+		local f = cf(184 + i * 25, 145, -636)
 		local h = 218 - math.abs(i) * 23 + 12 * math.sin(1.65 * i)
-		slope(p, f, 65, h, 6, rgb(97, 129, 169), 0.27 + 0.06 * math.cos(1.4 * i))
+		slope(p, f, 76, h, 6, rgb(97, 129, 169), 0.27 + 0.06 * math.cos(1.4 * i))
 	end
 	for i = 0, 6 do
 		local h = 105 + 8 * math.cos(i * 1.6)
@@ -228,7 +228,7 @@ function Flora.horizon(world: Instance)
 	for _, s in { -1, 1 } do
 		local f = cf(s * 329, 62, -646)
 		for i = -3, 3 do
-			local h = 132 + math.cos(i * 2.7) * 11
+			local h = (if s < 0 then 171 else 132) + math.cos(i * 2.7) * 11
 			local foot = f * cf(i * 32, h * 0.5, 0)
 			part(
 				p,
@@ -248,7 +248,7 @@ function Flora.horizon(world: Instance)
 			)
 		end
 	end
-	refinery(p, cf(-378, 192, -646))
+	refinery(p, cf(-395, 230, -646))
 	geode(p, cf(260, 193, -646))
 	-- Side ridges are in the same compass direction as the playable tiers.
 	for _, s in { -1, 1 } do

@@ -21,6 +21,7 @@ local SpeciesConfig = require(Shared.Config.SpeciesConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local MutantConfig = require(Shared.Config.MutantConfig)
 local Kit = require(script.Parent.CreatureKit)
+local Gallery = require(script.Parent.GalleryDetails)
 
 local add, seg = Kit.add, Kit.seg
 local V = Vector3.new
@@ -1547,6 +1548,9 @@ function CreatureFactory.build(speciesId: string, opts: any?): Model
 	end
 	local builder = B[species.Id] or B.VOLTKIT
 	local gemAt = builder(ctx, stage)
+	if stage == 3 and o.Gallery then
+		Gallery.apply(ctx, species.Id)
+	end
 	rarityGem(ctx, gemAt + Vector3.new(0, 0, -0.05), o.Rarity)
 	-- Legendary+: brighter accents (subtle: only glow parts gain a little size/transparency play).
 	local rarity = o.Rarity and RarityConfig.Rarities[o.Rarity]

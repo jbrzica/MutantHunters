@@ -124,7 +124,7 @@ end
 
 local function portal(parent: Instance)
 	local p = group(parent, "Arena Gate")
-	local o = cf(46, 0, -41) * rot(0, -0.55, 0)
+	local o = cf(43, 0, -46) * rot(0, -0.55, 0)
 	local mid = o * cf(0, 11, 0)
 	drum(p, o * cf(0, 1.34, 0), 29, 2.2, steel, metal, true)
 	drum(p, o * cf(0, 2.5, 0), 29.3, 0.24, ivory)
@@ -175,14 +175,14 @@ local function exhibit(parent: Instance, x: number, z: number, id: string, angle
 	drum(p, o * cf(0, 2, 0), 12, 0.2, rgb(93, 126, 60), Enum.Material.Grass)
 	local f = o * rot(0, angle, 0)
 	part(p, "Outcrop", f * cf(0, 2.3, 0), v(6.3, 1.5, 7.2), rgb(115, 106, 100), Enum.Material.Rock, true)
-	specimen(p, f * cf(0, 3.05, 0), id, if id == "STORMREND" then 1.53 else 2.12)
+	specimen(p, f * cf(0, 3.05, 0), id, if id == "STORMREND" then 1.48 else 1.86)
 	for i = 1, 8 do
 		local a = o * rot(0, i * math.pi / 4, 0)
 		Flora.tuft(p, a * cf(0, 2.1, 5), 1.4, i, true)
 		part(p, "RailPost", a * cf(0, 2.6, 6.52), v(0.24, 2.5, 0.24), steel)
 		rod(p, a * v(0, 3.75, 6.52), a * rot(0, math.pi / 4, 0) * v(0, 3.75, 6.52), 0.19, slate, metal)
 	end
-	local terminal = o * rot(0, -0.7, 0) * cf(0, 1.65, 7)
+	local terminal = o * rot(0, -0.7, 0) * cf(0, 1.56, 6.94)
 	part(p, "Terminal", terminal, v(3.9, 2.95, 1.4), slate, metal)
 	badge(p, terminal * cf(0, 0.65, 0.78), size(3.65, 1.45), string.upper(Creatures.stageName(id, 3)), aqua)
 	part(p, "Indicator", terminal * cf(0, -0.5, 0.75), v(2.2, 0.1, 0.15), aqua, neon)
@@ -267,8 +267,8 @@ function Kit.plaza(parent: Instance)
 		Flora.planter(parent, o, i, i ~= 2 and i ~= 4)
 	end
 	Grounds.plant(parent)
-	exhibit(parent, 16, 13, "STORMREND", 2.1)
-	exhibit(parent, 22, 27, "PEBBLEHORN", 2.26)
+	exhibit(parent, 24, 16, "STORMREND", 2.05)
+	exhibit(parent, 27, 30, "PEBBLEHORN", 2.03)
 	reactor(parent)
 	portal(parent)
 end

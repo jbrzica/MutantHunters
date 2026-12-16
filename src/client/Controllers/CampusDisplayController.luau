@@ -49,7 +49,10 @@ function Controller.Start()
 					if type(id) ~= "string" or not Species[id] then
 						continue
 					end
-					local model = CreatureFactory.build(id, { Stage = 3, Scale = anchor:GetAttribute("DisplayScale") })
+					local model = CreatureFactory.build(
+						id,
+						{ Stage = 3, Gallery = true, Scale = anchor:GetAttribute("DisplayScale") }
+					)
 					model:PivotTo(anchor.CFrame)
 					model.Parent = anchor
 					live[anchor] = {

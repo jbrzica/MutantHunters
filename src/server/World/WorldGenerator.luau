@@ -808,7 +808,7 @@ local function buildVegetation(t1Folder: Instance)
 					Flora.fir(trees, CFrame.new(p), height * 1.4)
 				end
 				if placed % 2 == 0 then
-					Flora.tuft(trees, CFrame.new(p + Vector3.new(2, 0, 1)), 2.8, placed, placed % 4 == 0)
+					Flora.tuft(trees, CFrame.new(p + Vector3.new(2, 1.85, 1)), 2.8, placed, placed % 4 == 0)
 				end
 			end
 			table.insert(avoid, p)
