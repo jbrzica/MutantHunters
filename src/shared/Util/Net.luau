@@ -44,6 +44,11 @@ Net.ToServer = {
 	"RequestSync", -- ()
 	"QuestAction", -- (action: "Accept" | "Claim" | "Abandon", questId: string)
 	"OpenEgg", -- (eggId: string)
+	"ArenaQueue", -- (mode: "Ranked" | "Practice", team: { speciesId x3 })
+	"ArenaCancel", -- ()
+	"ArenaAction", -- (battleId: string, turn: number, kind: "Move" | "Switch" | "Pass", arg: string | number?)
+	"ArenaForfeit", -- (battleId: string)
+	"ArenaClaimTitles", -- ()
 }
 
 Net.ToClient = {
@@ -51,6 +56,8 @@ Net.ToClient = {
 	"Notify", -- (message: string, kind: "Info" | "Success" | "Warning" | "Error")
 	"HitEffect", -- (from: Vector3, to: Vector3, weaponKind: string, hit: boolean)
 	"Dialogue", -- (view: { NpcId, Name, Title, Lines, QuestId?, QuestName?, Summary?, Status? })
+	"ArenaQueueStatus", -- (status: { State: "Idle" | "Searching" | "Matched", Mode?, Since?, Message? })
+	"ArenaUpdate", -- (view: BattleLogic.view + Deadline, Mode, OpponentName, OpponentRank, RpDelta?)
 }
 
 local FOLDER_NAME = "Remotes"

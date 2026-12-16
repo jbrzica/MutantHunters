@@ -9,8 +9,9 @@
 	Capped ranks from the season leaderboard (never stored as owned flags):
 	  Apex     = top ApexSlots eligible players,
 	  Dominion = the next DominionSlots eligible players.
-	  Eligible = Overlord and at least MinSeasonMatches ranked matches this season. Capped ranks only
-	  switch on once at least CappedMinEligible players are eligible (small populations).
+	  Eligible = Overlord and at least MinSeasonMatches ranked matches this season. Only eligible
+	  players are written to the season leaderboard, so its order IS the eligible order. Capped
+	  ranks only switch on once at least CappedMinEligible players are on it (small populations).
 	HIDDEN MMR: Elo (start 1000). RP gains/losses lean toward the MMR so a player whose RP is below
 	their skill climbs faster, and the opposite. Placement matches give 1.5x.
 ]]
@@ -24,7 +25,7 @@ ArenaConfig.OverlordRp = 2400 -- = 6 ranks x 4 divisions x 100
 ArenaConfig.ApexSlots = 50
 ArenaConfig.DominionSlots = 250
 ArenaConfig.MinSeasonMatches = 20
-ArenaConfig.CappedMinEligible = 400
+ArenaConfig.CappedMinEligible = 300 -- = Apex + Dominion slots: all of them must be filled
 
 -- RP and MMR
 ArenaConfig.StartMmr = 1000

@@ -32,6 +32,7 @@ local ORDER = {
 	"EnemyService", -- NPC enemies and the boss
 	"QuestService", -- cave storyline: NPCs, quests, parkour, shortcuts, story gates, eggs
 	"CompanionService", -- mutant team deploy/recall and its PvE damage/heal/guard (one scheduler)
+	"ArenaService", -- ranked 1v1 turn-based mutant arena (the only PvP) + practice bot
 }
 
 local loaded: { [string]: any } = {}
