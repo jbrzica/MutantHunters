@@ -27,9 +27,13 @@ export type PlayerData = {
 	Equipment: {
 		OwnedArmor: { [string]: boolean },
 		EquippedArmor: string,
-		WeaponLevels: { [string]: number },
-		OwnedBackpacks: { [string]: boolean }, -- v2
+		WeaponLevels: { [string]: number }, -- owned weapons -> upgrade level (1-5)
+		EquippedMelee: string?, -- v4 weapon slots (GearLogic.repair keeps them valid)
+		EquippedRanged: string?,
+		OwnedBackpacks: { [string]: boolean }, -- v2 (v4: backpack = mutant team loadout)
 		EquippedBackpack: string, -- v2
+		OwnedCarriers: { [string]: boolean }, -- v4 capsule carriers
+		EquippedCarrier: string, -- v4
 	},
 	Inventory: { Consumables: { [string]: number }, Loot: { [string]: number } },
 	Enchantments: { [string]: any }, -- v2: id -> { Id, Type, Level, AppliedTo, ObtainedAt, Source }
@@ -46,25 +50,41 @@ export type PlayerData = {
 	Collection: { Eggs: { [string]: any }, Index: { [string]: number } }, -- v3: unopened eggs + hatch index
 	Stats: { [string]: number },
 	CreatedAt: number,
+	-- v4 (final design)
+	Carrier: { InFlight: { [string]: any } }, -- capsules being carried (restored after a crash/rejoin)
+	Team: { string }, -- mutant ids in the backpack combat team (TeamLogic)
+	Materials: { [string]: number }, -- evolution catalysts and crafting materials
+	Tutorial: { Step: number, Done: boolean, Skipped: boolean },
+	Settings: { [string]: any },
+	Arena: { [string]: any }, -- ranked arena (RankLogic)
+	Purchases: {
+		Receipts: { [string]: number }, -- purchase id -> os.time() granted (receipt idempotency)
+		Passes: { [string]: boolean }, -- cached game pass ownership (Roblox is the source of truth)
+		Boosts: { Xp: number, Coins: number }, -- os.time() when each paid boost ends (0 = none)
+	},
+	PendingV4: boolean?, -- set by MIGRATIONS[4], cleared by the load pipeline after config-based upgrades
 }
 
 local DataSchema = {}
 
 --[[
 	Version history
-	  1: v0.1 prototype
-	  2: v0.2 backpacks (OwnedBackpacks, EquippedBackpack), Enchantments, Lab.UpgradeLevel,
+	1: v0.1 prototype
+	2: v0.2 backpacks (OwnedBackpacks, EquippedBackpack), Enchantments, Lab.UpgradeLevel,
 	     Progression.HighestTierUnlocked, Stats.EnchantmentsFound
-	  3: v0.3 world/cave storyline: Quests (Active, Claimed, LastClaimAt, Completions),
+	3: v0.3 world/cave storyline: Quests (Active, Claimed, LastClaimAt, Completions),
 	     Story (Npcs, Clues, Chapters, Flags, Shortcuts, Titles, Discoveries),
 	     Collection (Eggs, Index), Stats.QuestsCompleted, Stats.EggsHatched
+	4: final design: capsule carriers (OwnedCarriers, EquippedCarrier, Carrier.InFlight), backpack =
+	     mutant Team, mutant SpeciesId/Level/Xp/Stage/Favorite/Origin/Production, Materials,
+	     Tutorial, Settings, Arena, Purchases, Lab.LastIncomeAt, Collection.Index keyed by species id
 ]]
-DataSchema.CURRENT_VERSION = 3
+DataSchema.CURRENT_VERSION = 4
 
 --[[
 	Creates data for a brand new player.
 	`starter` = { StartingCoins, StarterScientistRarity, StarterWeapons = {...}, StarterConsumables = {...},
-	              StarterBackpack }
+	              StarterBackpack, StarterCarrier }
 	`makeId` returns a unique string id (HttpService:GenerateGUID on the server).
 ]]
 function DataSchema.createDefault(starter: any, makeId: () -> string, now: number): PlayerData
@@ -87,15 +107,19 @@ function DataSchema.createDefault(starter: any, makeId: () -> string, now: numbe
 			OwnedArmor = { None = true },
 			EquippedArmor = "None",
 			WeaponLevels = weaponLevels,
+			EquippedMelee = starter.StarterWeapons[1],
+			EquippedRanged = starter.StarterWeapons[2],
 			OwnedBackpacks = { [starter.StarterBackpack] = true },
 			EquippedBackpack = starter.StarterBackpack,
+			OwnedCarriers = { [starter.StarterCarrier] = true },
+			EquippedCarrier = starter.StarterCarrier,
 		},
 		Inventory = {
 			Consumables = table.clone(starter.StarterConsumables or {}),
 			Loot = {},
 		},
 		Enchantments = {},
-		Lab = { UpgradeLevel = 1 },
+		Lab = { UpgradeLevel = 1, LastIncomeAt = now },
 		Progression = { HighestTierUnlocked = 1 },
 		DefeatedBosses = {},
 		Quests = { Active = {}, Claimed = {}, LastClaimAt = {}, Completions = {} },
@@ -122,6 +146,33 @@ function DataSchema.createDefault(starter: any, makeId: () -> string, now: numbe
 			EggsHatched = 0,
 		},
 		CreatedAt = now,
+		Carrier = { InFlight = {} },
+		Team = {},
+		Materials = {},
+		Tutorial = { Step = 1, Done = false, Skipped = false },
+		Settings = {
+			ReducedMotion = false,
+			MusicVolume = 0.5,
+			SfxVolume = 0.8,
+			CameraShake = true,
+			DamageNumbers = true,
+		},
+		Arena = {
+			Season = 1,
+			Rp = 0,
+			Mmr = 1000,
+			PeakRp = 0,
+			Wins = 0,
+			Losses = 0,
+			Draws = 0,
+			Streak = 0,
+			SeasonMatches = 0,
+			Processed = {}, -- match id -> time applied (each result is applied exactly once)
+			Recent = {}, -- { {Opponent = userId, At = time} } for anti-farming
+			History = {}, -- archived seasons
+			ClaimedRewards = {}, -- "season:title" -> true (cosmetic season titles, once each)
+		},
+		Purchases = { Receipts = {}, Passes = {}, Boosts = { Xp = 0, Coins = 0 } },
 	}
 end
 
@@ -176,6 +227,32 @@ MIGRATIONS[3] = function(data: any)
 	end
 end
 
+--[[
+	v3 -> v4 (final design). Only ADDS containers and a flag. It never removes or changes coins,
+	levels, mutants, scientists, stored capsules or owned gear.
+	The parts that need config (carrier matching the old backpack capacity, mutant species ids,
+	collection index by species id) run in the load pipeline when PendingV4 is true
+	(see PlayerDataService.prepare / tests/DataSchema.spec.luau), then the flag is cleared.
+]]
+MIGRATIONS[4] = function(data: any)
+	if type(data.Equipment) ~= "table" then
+		data.Equipment = {}
+	end
+	data.PendingV4 = true
+	if type(data.Team) ~= "table" then
+		data.Team = {}
+	end
+	if type(data.Carrier) ~= "table" then
+		data.Carrier = { InFlight = {} }
+	end
+	if type(data.Materials) ~= "table" then
+		data.Materials = {}
+	end
+	if type(data.Lab) == "table" and type(data.Lab.LastIncomeAt) ~= "number" then
+		data.Lab.LastIncomeAt = 0 -- 0 = no offline income for the time before this update
+	end
+end
+
 -- Runs every needed migration. Returns (data, migratedFromVersion).
 function DataSchema.migrate(data: any): (any, number)
 	local from = tonumber(data.SchemaVersion) or 0
@@ -222,6 +299,14 @@ local ID_MAPS = {
 	Discoveries = true,
 	Eggs = true,
 	Index = true,
+	-- v4
+	OwnedCarriers = true,
+	InFlight = true,
+	Materials = true,
+	Processed = true,
+	ClaimedRewards = true,
+	Receipts = true,
+	Passes = true,
 }
 
 local function deepClone(value: any): any
@@ -283,6 +368,66 @@ function DataSchema.sanitize(data: any)
 	end
 	if type(data.Equipment) == "table" and type(data.Equipment.EquippedBackpack) ~= "string" then
 		data.Equipment.EquippedBackpack = nil -- BackpackLogic.repair sets the starter
+	end
+	if type(data.Equipment) == "table" and type(data.Equipment.EquippedCarrier) ~= "string" then
+		data.Equipment.EquippedCarrier = nil -- CarrierLogic.repair sets the starter
+	end
+	if type(data.Lab) == "table" then
+		data.Lab.LastIncomeAt = cleanNumber(data.Lab.LastIncomeAt, 0, 0, 1e12)
+	end
+	if type(data.Materials) == "table" then
+		for id, count in data.Materials do
+			if type(id) ~= "string" or type(count) ~= "number" or count ~= count or count <= 0 then
+				data.Materials[id] = nil
+			else
+				data.Materials[id] = math.floor(math.min(count, 1e9))
+			end
+		end
+	end
+	if type(data.Arena) == "table" then
+		local arena = data.Arena
+		arena.Rp = math.floor(cleanNumber(arena.Rp, 0, 0, 1e7))
+		arena.Mmr = cleanNumber(arena.Mmr, 1000, 0, 5000)
+		arena.PeakRp = math.floor(cleanNumber(arena.PeakRp, arena.Rp, 0, 1e7))
+		for _, field in { "Wins", "Losses", "Draws" } do
+			arena[field] = math.floor(cleanNumber(arena[field], 0, 0, 1e7))
+		end
+		arena.Streak = math.floor(cleanNumber(arena.Streak, 0, -1e4, 1e4))
+		arena.Season = math.floor(cleanNumber(arena.Season, 1, 1, 1e4))
+		arena.SeasonMatches = math.floor(cleanNumber(arena.SeasonMatches, 0, 0, 1e7))
+		for _, field in { "Processed", "History", "ClaimedRewards" } do
+			if type(arena[field]) ~= "table" then
+				arena[field] = {}
+			end
+		end
+		-- Recent must be a clean array of { Opponent, At }
+		local recent = {}
+		if type(arena.Recent) == "table" then
+			for _, entry: any in ipairs(arena.Recent) do
+				if type(entry) == "table" and type(entry.Opponent) == "number" and type(entry.At) == "number" then
+					table.insert(recent, { Opponent = entry.Opponent, At = entry.At })
+				end
+			end
+		end
+		arena.Recent = recent
+	end
+	if type(data.Settings) == "table" then
+		data.Settings.MusicVolume = cleanNumber(data.Settings.MusicVolume, 0.5, 0, 1)
+		data.Settings.SfxVolume = cleanNumber(data.Settings.SfxVolume, 0.8, 0, 1)
+		for _, flag in { "ReducedMotion", "CameraShake", "DamageNumbers" } do
+			if type(data.Settings[flag]) ~= "boolean" then
+				data.Settings[flag] = flag ~= "ReducedMotion"
+			end
+		end
+	end
+	if type(data.Purchases) == "table" and type(data.Purchases.Boosts) == "table" then
+		data.Purchases.Boosts.Xp = math.floor(cleanNumber(data.Purchases.Boosts.Xp, 0, 0, 1e10))
+		data.Purchases.Boosts.Coins = math.floor(cleanNumber(data.Purchases.Boosts.Coins, 0, 0, 1e10))
+	end
+	if type(data.Tutorial) == "table" then
+		data.Tutorial.Step = math.floor(cleanNumber(data.Tutorial.Step, 1, 1, 100))
+		data.Tutorial.Done = data.Tutorial.Done == true
+		data.Tutorial.Skipped = data.Tutorial.Skipped == true
 	end
 end
 

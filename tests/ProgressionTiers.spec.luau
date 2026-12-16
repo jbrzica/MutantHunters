@@ -64,13 +64,29 @@ return function(t)
 					BiomeConfig
 				)
 			).toBe(4)
-			-- Unbuilt tiers stay closed for actual entry
-			t.expect(select(2, ProgressionMath.canEnterTier(2, 40, bosses, BiomeConfig))).toBe("NotImplemented")
+			-- All tiers are built now: requirements alone decide entry
+			t.expect((ProgressionMath.canEnterTier(2, 40, bosses, BiomeConfig))).toBe(true)
+			t.expect(select(2, ProgressionMath.canEnterTier(3, 40, bosses, BiomeConfig))).toBe("Boss")
+			local closed = { Tiers = table.clone(BiomeConfig.Tiers) }
+			closed.Tiers[2] = table.clone(BiomeConfig.Tiers[2])
+			closed.Tiers[2].Implemented = false
+			t.expect(select(2, ProgressionMath.canEnterTier(2, 40, bosses, closed))).toBe("NotImplemented")
 		end)
-		t.it("only Tier 1 is built; Tiers 2-4 have full planned content definitions", function()
-			t.expect(BiomeConfig.Tiers[1].Implemented).toBe(true)
-			for tier = 2, 4 do
-				t.expect(BiomeConfig.Tiers[tier].Implemented).toBe(false)
+		t.it("all four tiers are built and their content ids exist", function()
+			local CombatConfig = require("../src/shared/Config/CombatConfig")
+			for tier = 1, 4 do
+				t.expect(BiomeConfig.Tiers[tier].Implemented).toBe(true)
+				t.expect(BiomeConfig.Content[tier].Built).toBe(true)
+				local c = BiomeConfig.Content[tier]
+				for _, list in { c.RegularEnemies, c.StrongEnemies, c.CapsuleGuardians } do
+					for _, id in list do
+						t.expect(CombatConfig.Enemies[id] ~= nil).toBeTruthy()
+					end
+				end
+				for _, id in c.MiniBosses do
+					t.expect(CombatConfig.Bosses[id] ~= nil).toBeTruthy()
+				end
+				t.expect(#c.RegularEnemies >= 3).toBeTruthy()
 			end
 			for tier = 1, 4 do
 				local c = BiomeConfig.Content[tier]

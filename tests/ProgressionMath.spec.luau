@@ -41,9 +41,8 @@ return function(t)
 		end)
 		t.it("tier unlocks need level AND previous boss", function()
 			t.expect((ProgressionMath.canEnterTier(1, 1, {}, BiomeConfig))).toBeTruthy()
-			-- Tier 2 isn't built yet, so it's always NotImplemented in the prototype
-			t.expect(select(2, ProgressionMath.canEnterTier(2, 99, { Tier1Boss = true }, BiomeConfig)))
-				.toBe("NotImplemented")
+			-- Tier 2 is built (Stage E): level 11 + the Tier 1 boss opens it
+			t.expect((ProgressionMath.canEnterTier(2, 99, { Tier1Boss = true }, BiomeConfig))).toBe(true)
 			-- Pretend tier 2 is implemented to check the real rules
 			local fake = { Tiers = { [2] = { MinLevel = 11, RequiredBossKey = "Tier1Boss", Implemented = true } } }
 			t.expect(select(2, ProgressionMath.canEnterTier(2, 10, { Tier1Boss = true }, fake))).toBe("Level")

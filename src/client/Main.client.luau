@@ -15,12 +15,21 @@ local Controllers = Client.Controllers
 
 local ORDER = {
 	"HUDController",
+	"FieldDeckController",
 	"InventoryController",
 	"CombatController",
 	"InputController",
 	"EffectsController",
 	"LabController",
 	"JournalController",
+	"CompanionController",
+	"CampusDisplayController",
+	"ArenaController",
+	"BossBarController",
+	"EventController",
+	"MetaController",
+	"CodexController",
+	"AtmosphereController",
 }
 
 for _, name in ORDER do

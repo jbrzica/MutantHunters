@@ -16,7 +16,14 @@ return function(t)
 		end)
 		for _, category in { "MeleeWeapons", "RangedWeapons", "Armor", "Scientists" } do
 			t.it(category .. " follow the overlap rule and every tier has an elite + standard items", function()
-				local entries = EquipmentConfig.Catalog[category]
+				local entries = if category == "MeleeWeapons"
+					then EquipmentProgression.weaponEntries(CombatConfig, "Melee")
+					elseif category == "RangedWeapons" then EquipmentProgression.weaponEntries(
+						CombatConfig,
+						"Ranged"
+					)
+					elseif category == "Armor" then EquipmentProgression.armorEntries(CombatConfig)
+					else EquipmentConfig.Catalog[category]
 				local violations = EquipmentProgression.checkOverlap(entries)
 				if #violations > 0 then
 					error(table.concat(violations, "\n"))
@@ -61,27 +68,6 @@ return function(t)
 			t.expect(string.find(text, "TierBestDecreases", 1, true) ~= nil).toBeTruthy()
 		end)
 		t.it("implemented catalog entries match the real game configs", function()
-			for _, e in EquipmentConfig.Catalog.MeleeWeapons do
-				if e.Implemented then
-					local w = CombatConfig.Weapons[e.Id]
-					t.expect(w.Kind).toBe("Melee")
-					t.expect(e.Power).toBeNear(w.Damage / w.Cooldown, 0.05)
-				end
-			end
-			for _, e in EquipmentConfig.Catalog.RangedWeapons do
-				if e.Implemented then
-					local w = CombatConfig.Weapons[e.Id]
-					t.expect(w.Kind).toBe("Ranged")
-					t.expect(e.Power).toBeNear(w.Damage / w.Cooldown, 0.05)
-				end
-			end
-			for _, e in EquipmentConfig.Catalog.Armor do
-				if e.Implemented then
-					local a = CombatConfig.Armor[e.Id]
-					t.expect(e.Power)
-						.toBeNear((CombatConfig.BaseHealth + a.BonusHealth) / (1 - a.DamageReduction), 0.05)
-				end
-			end
 			for _, e in EquipmentConfig.Catalog.Scientists do
 				if e.Implemented then
 					t.expect(e.Power).toBeNear(ScientistConfig.Rarities[e.Id].Speed, 1e-9)

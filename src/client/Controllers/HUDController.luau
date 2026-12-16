@@ -4,15 +4,14 @@
 	=============
 	Always-visible UI:
 	  * top-left:   coins, income per second, rating, backpack x/y, level + tier + XP bar, health bar
-	  * top-centre: current zone, PvP status (protected / vulnerable / safe) and timers
-	                (respawn protection, protection from your last killer, combat tag)
+	  * top-centre: current zone, combat status (SAFE ZONE / EXPLORING / IN COMBAT / BOSS FIGHT)
+	                and the recovery-cache timer after a death (the open world is PvE only)
 	  * bottom-centre: backpack banner "Backpack 2/4" with the carried rarities and a DROP button
-	  * right side: big touch-friendly buttons (Gear, Mutants, Lab, Door, Medkit, Serum)
+	  * right side: collapsible field menu and server ranks
 	  * notifications from the server
 
-	Values come from player attributes the server sets (Coins, Level, Zone, PvPStatus,
-	ProtectedUntil, CombatTagUntil, KillerProtectedUntil, KillerName, CarriedCount, CarryCapacity,
-	CarriedRarities) and from the snapshot in ClientState. Nothing here can change
+	Values come from player attributes the server sets (Coins, Level, Zone, CombatStatus,
+	RecoveryCacheUntil, CarriedCount, CarryCapacity, CarriedRarities) and from the snapshot in ClientState. Nothing here can change
 	game state except by firing a remote that the server validates.
 ]]
 
@@ -53,76 +52,81 @@ local notifyList: Frame
 local function buildStats(screen: ScreenGui)
 	local box = UIKit.frame({
 		Name = "Stats",
-		Size = UDim2.fromScale(0.22, 0.2),
-		Position = UDim2.fromScale(0.01, 0.02),
-		BackgroundTransparency = 0.25,
+		Size = UDim2.fromScale(0.28, 0.158),
+		Position = UDim2.new(0.012, 0, 0, 24),
+		BackgroundColor3 = Color3.fromRGB(25, 33, 40),
+		BackgroundTransparency = 0.13,
 		Parent = screen,
 	})
 	local size = Instance.new("UISizeConstraint")
-	size.MinSize = Vector2.new(170, 110)
-	size.MaxSize = Vector2.new(320, 170)
+	size.MinSize = Vector2.new(177, 64)
+	size.MaxSize = Vector2.new(277, 78)
 	size.Parent = box
-	UIKit.corner(box)
-	UIKit.padding(box, 6)
-
-	coinsLabel = UIKit.label({
-		Size = UDim2.fromScale(1, 0.3),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = C.Yellow,
-		MaxTextSize = 28,
-		Text = "Coins: 0",
-		Parent = box,
+	UIKit.corner(box, 17)
+	UIKit.stroke(box, Color3.fromRGB(80, 96, 98), 1.5)
+	local portrait = Instance.new("ImageLabel")
+	portrait.Name = "Hunter"
+	portrait.Size = UDim2.fromScale(0.21, 0.76)
+	portrait.Position = UDim2.fromScale(0.022, 0.12)
+	local aspect = Instance.new("UIAspectRatioConstraint")
+	aspect.Parent = portrait
+	portrait.BackgroundColor3 = Color3.fromRGB(36, 78, 79)
+	portrait.Image = string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", player.UserId)
+	portrait.Parent = box
+	UIKit.corner(portrait, 100)
+	UIKit.stroke(portrait, C.Edge, 2)
+	local function text(x: number, y: number, w: number, h: number, color: Color3): TextLabel
+		return UIKit.label({
+			Size = UDim2.fromScale(w, h),
+			Position = UDim2.fromScale(x, y),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = color,
+			MaxTextSize = 15,
+			Parent = box,
+		})
+	end
+	levelLabel = text(0.26, 0.06, 0.38, 0.23, C.Text)
+	coinsLabel = text(0.65, 0.06, 0.33, 0.23, C.Yellow)
+	coinsLabel.TextXAlignment = Enum.TextXAlignment.Right
+	incomeLabel = text(0.26, 0.75, 0.71, 0.18, Color3.fromRGB(206, 221, 222))
+	local function bar(y: number, h: number, color: Color3): (Frame, Frame)
+		local base = UIKit.frame({
+			Size = UDim2.fromScale(0.7, h),
+			Position = UDim2.fromScale(0.26, y),
+			BackgroundColor3 = Color3.fromRGB(13, 20, 25),
+			Parent = box,
+		})
+		local fill = UIKit.frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, Parent = base })
+		UIKit.corner(base, 8)
+		UIKit.corner(fill, 8)
+		return base, fill
+	end
+	local _, xp = bar(0.63, 0.064, Color3.fromRGB(42, 210, 198))
+	xpFill = xp
+	local hpBack, hp = bar(0.33, 0.25, C.Green)
+	healthFill = hp
+	healthLabel = UIKit.label({
+		Size = UDim2.fromScale(1, 1),
+		Text = "100 / 100",
+		ZIndex = 2,
+		MaxTextSize = 15,
+		TextStrokeTransparency = 0.48,
+		Parent = hpBack,
 	})
-	incomeLabel = UIKit.label({
-		Size = UDim2.fromScale(1, 0.18),
-		Position = UDim2.fromScale(0, 0.3),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = C.Muted,
-		Text = "+0/s",
-		Parent = box,
-	})
-	levelLabel = UIKit.label({
-		Size = UDim2.fromScale(1, 0.18),
-		Position = UDim2.fromScale(0, 0.5),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = "Level 1",
-		Parent = box,
-	})
-
-	local xpBack = UIKit.frame({
-		Size = UDim2.fromScale(1, 0.1),
-		Position = UDim2.fromScale(0, 0.69),
-		BackgroundColor3 = C.PanelLight,
-		Parent = box,
-	})
-	UIKit.corner(xpBack, 4)
-	xpFill = UIKit.frame({ Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.Blue, Parent = xpBack })
-	UIKit.corner(xpFill, 4)
-
-	local hpBack = UIKit.frame({
-		Size = UDim2.fromScale(1, 0.16),
-		Position = UDim2.fromScale(0, 0.84),
-		BackgroundColor3 = C.PanelLight,
-		Parent = box,
-	})
-	UIKit.corner(hpBack, 4)
-	healthFill = UIKit.frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Green, Parent = hpBack })
-	UIKit.corner(healthFill, 4)
-	healthLabel = UIKit.label({ Size = UDim2.fromScale(1, 1), Text = "100 / 100", ZIndex = 2, Parent = hpBack })
 end
 
 local function buildStatus(screen: ScreenGui)
 	local box = UIKit.frame({
 		Name = "Status",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromScale(0.32, 0.12),
+		Size = UDim2.fromScale(0.22, 0.11),
 		Position = UDim2.fromScale(0.5, 0.01),
-		BackgroundTransparency = 0.35,
+		BackgroundTransparency = 0.43,
 		Parent = screen,
 	})
 	local size = Instance.new("UISizeConstraint")
-	size.MinSize = Vector2.new(210, 60)
-	size.MaxSize = Vector2.new(440, 105)
+	size.MinSize = Vector2.new(112, 40)
+	size.MaxSize = Vector2.new(174, 54)
 	size.Parent = box
 	UIKit.corner(box)
 	UIKit.padding(box, 4)
@@ -150,13 +154,13 @@ local function buildCarry(screen: ScreenGui)
 		Name = "Carry",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Size = UDim2.fromScale(0.4, 0.08),
-		Position = UDim2.fromScale(0.5, 0.86),
+		Position = UDim2.fromScale(0.5, 0.79),
 		BackgroundTransparency = 0.2,
 		Visible = false,
 		Parent = screen,
 	})
 	local size = Instance.new("UISizeConstraint")
-	size.MinSize = Vector2.new(260, 44)
+	size.MinSize = Vector2.new(204, 40)
 	size.MaxSize = Vector2.new(520, 70)
 	size.Parent = carryFrame
 	UIKit.corner(carryFrame)
@@ -180,84 +184,78 @@ local function buildCarry(screen: ScreenGui)
 end
 
 local function buildButtons(screen: ScreenGui)
-	-- Right side, above the mobile jump button.
-	local column = UIKit.frame({
+	local function menuChip(name: string, y: number, label: string, callback: () -> ()): TextButton
+		local b = UIKit.button({
+			Name = name,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(0.988, 0, 0.46, y),
+			Size = UDim2.fromOffset(76, 38),
+			Text = label,
+			MaxTextSize = 13,
+			BackgroundColor3 = C.Panel,
+			Parent = screen,
+		}, callback)
+		UIKit.stroke(b, C.Accent)
+		return b
+	end
+	local tray = UIKit.frame({
 		Name = "Buttons",
+		Size = UDim2.fromOffset(224, 233),
+		Position = UDim2.new(0.988, -84, 0.49, 0),
 		AnchorPoint = Vector2.new(1, 0.5),
-		Size = UDim2.fromScale(0.09, 0.54),
-		Position = UDim2.fromScale(0.99, 0.42),
-		BackgroundTransparency = 1,
+		Visible = false,
+		Stroke = true,
 		Parent = screen,
+		ZIndex = 8,
 	})
-	local size = Instance.new("UISizeConstraint")
-	size.MinSize = Vector2.new(64, 270)
-	size.MaxSize = Vector2.new(110, 440)
-	size.Parent = column
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0.012, 0)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = column
-
-	local entries: { { any } } = {
-		{
-			"Journal (J)",
-			C.Yellow,
-			function()
-				ClientState.PanelRequested:Fire("Journal")
-			end,
-		},
-		{
-			"Gear (P)",
-			C.Yellow,
-			function()
-				ClientState.PanelRequested:Fire("Gear")
-			end,
-		},
-		{
-			"Mutants (M)",
-			C.Blue,
-			function()
-				ClientState.PanelRequested:Fire("Mutants")
-			end,
-		},
-		{
-			"Lab (N)",
-			C.Blue,
-			function()
-				ClientState.PanelRequested:Fire("Scientists")
-			end,
-		},
-		{
-			"Door (L)",
-			C.Gray,
-			function()
-				Net.get("ToggleLabDoor"):FireServer()
-			end,
-		},
-		{
-			"Medkit (Q)",
-			C.Green,
-			function()
-				Net.get("UseConsumable"):FireServer("Medkit")
-			end,
-		},
-		{
-			"Serum (R)",
-			C.Green,
-			function()
-				Net.get("UseConsumable"):FireServer("RegenSerum")
-			end,
-		},
+	UIKit.corner(tray, 12)
+	UIKit.padding(tray, 8)
+	local grid = Instance.new("UIGridLayout")
+	grid.CellPadding = UDim2.fromOffset(6, 5)
+	grid.CellSize = UDim2.fromOffset(101, 39)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = tray
+	local function shut()
+		tray.Visible = false
+	end
+	screen:GetPropertyChangedSignal("Enabled"):Connect(shut)
+	local menu = menuChip("Menu", -10, "MENU", function()
+		tray.Visible = not tray.Visible
+	end)
+	tray:GetPropertyChangedSignal("Visible"):Connect(function()
+		menu.Text = if tray.Visible then "CLOSE" else "MENU"
+	end)
+	menuChip("Ranks", 35, "RANKS", function()
+		shut()
+		ClientState.PanelRequested:Fire("Rankings")
+	end)
+	local items = {
+		{ "Journal  J", "Journal" },
+		{ "Gear  P", "Gear" },
+		{ "Mutants  M", "Mutants" },
+		{ "Lab  N", "Scientists" },
+		{ "Arena  K", "Arena" },
+		{ "Codex  I", "Codex" },
+		{ "Shop  B", "Shop" },
+		{ "Door  L", "Door" },
+		{ "Settings  O", "Settings" },
+		{ "Store", "Store" },
 	}
-	for index, entry in entries do
+	for i, item in items do
 		UIKit.button({
-			Size = UDim2.fromScale(1, 0.115), -- 8 buttons + padding fit the column
-			LayoutOrder = index,
-			BackgroundColor3 = entry[2],
-			Text = entry[1],
-			MaxTextSize = 16,
-			Parent = column,
-		}, entry[3] :: () -> ())
+			Text = item[1],
+			LayoutOrder = i,
+			MaxTextSize = 14,
+			BackgroundColor3 = if i == 5 then C.Blue else C.PanelLight,
+			Parent = tray,
+		}, function()
+			shut()
+			if item[2] == "Door" then
+				Net.get("ToggleLabDoor"):FireServer()
+			else
+				ClientState.PanelRequested:Fire(item[2])
+			end
+		end)
 	end
 end
 
@@ -323,7 +321,7 @@ end
 
 local function refreshCoins()
 	local coins = player:GetAttribute("Coins")
-	coinsLabel.Text = "Coins: " .. Format.abbreviate(if type(coins) == "number" then coins else 0)
+	coinsLabel.Text = "◈  " .. Format.abbreviate(if type(coins) == "number" then coins else 0)
 end
 
 local function attributeNumber(name: string, default: number): number
@@ -337,8 +335,8 @@ local function refreshIncomeLine()
 		return
 	end
 	incomeLabel.Text = string.format(
-		"+%s/s   Rating %d   Bag %d/%d",
-		Format.abbreviate(snapshot.IncomePerSecond),
+		"+%s/min   •   Rating %d   •   Bag %d/%d",
+		Format.abbreviate(snapshot.IncomePerSecond * 60),
 		snapshot.Rating,
 		attributeNumber("CarriedCount", 0),
 		attributeNumber("CarryCapacity", snapshot.CarryCapacity or 1)
@@ -351,13 +349,7 @@ local function refreshSnapshot(snapshot: any)
 	if snapshot.MaxLevel and snapshot.Level >= snapshot.MaxLevel then
 		levelLabel.Text = string.format("Level %d (MAX)  Tier %d", snapshot.Level, tier)
 	else
-		levelLabel.Text = string.format(
-			"Level %d  Tier %d  (%s / %s XP)",
-			snapshot.Level,
-			tier,
-			Format.abbreviate(snapshot.Xp),
-			Format.abbreviate(snapshot.XpToNext)
-		)
+		levelLabel.Text = string.format("Lv. %d    T%d", snapshot.Level, tier)
 	end
 	local ratio = if snapshot.XpToNext > 0 then math.clamp(snapshot.Xp / snapshot.XpToNext, 0, 1) else 1
 	xpFill.Size = UDim2.fromScale(ratio, 1)
@@ -414,34 +406,25 @@ local function refreshStatus()
 	if type(parkour) == "string" then
 		zoneLabel.Text ..= "  |  Parkour " .. parkour
 	end
-	local status = player:GetAttribute("PvPStatus")
+	local status = player:GetAttribute("CombatStatus")
 	local text = if type(status) == "string" then status else ""
-	local protectedUntil = player:GetAttribute("ProtectedUntil")
-	if type(protectedUntil) == "number" then
-		local left = protectedUntil - workspace:GetServerTimeNow()
-		if left > 0 then
-			text ..= " (" .. Format.time(left) .. ")"
-		end
-	end
 	pvpLabel.Text = text
-	pvpLabel.TextColor3 = if player:GetAttribute("Vulnerable") == true
+	pvpLabel.TextColor3 = if text == "IN COMBAT" or text == "BOSS FIGHT"
 		then C.Red
-		elseif player:GetAttribute("InSafeZone") == true then C.Green
+		elseif text == "SAFE ZONE" then C.Green
 		else C.Muted
 
 	-- Timers (all run at the same time; show every one that is active)
 	local serverNow = workspace:GetServerTimeNow()
 	local timers = {}
-	local tagLeft = attributeNumber("CombatTagUntil", 0) - serverNow
-	if tagLeft > 0 then
-		table.insert(timers, "Combat tag " .. Format.time(tagLeft))
-	end
-	local killerLeft = attributeNumber("KillerProtectedUntil", 0) - serverNow
-	local killerName = player:GetAttribute("KillerName")
-	if killerLeft > 0 and type(killerName) == "string" and killerName ~= "" then
-		table.insert(timers, "Safe from " .. killerName .. " " .. Format.time(killerLeft))
+	local cacheLeft = attributeNumber("RecoveryCacheUntil", 0) - serverNow
+	if cacheLeft > 0 then
+		table.insert(timers, "Recover your capsules: " .. Format.time(cacheLeft))
 	end
 	timerLabel.Text = table.concat(timers, "  |  ")
+	local box = zoneLabel.Parent :: Frame
+	box.Visible = not (text == "SAFE ZONE" and #timers == 0 and not parkour)
+		and (UIKit.hud().AbsoluteSize.X >= 640 or text == "IN COMBAT" or #timers > 0)
 end
 
 local function refreshHealth()
@@ -456,8 +439,41 @@ local function refreshHealth()
 	healthLabel.Text = string.format("%d / %d", math.ceil(humanoid.Health), math.ceil(humanoid.MaxHealth))
 end
 
+-- Studio's legacy chat opens over the portrait. Only move a default-sized desktop
+-- chat and leave the input bar, channels and modern TextChatService untouched.
+local function placeLegacyChat()
+	local gui = game:GetService("StarterGui")
+	if not game:IsLoaded() then
+		game.Loaded:Wait()
+	end
+	task.wait(1.7)
+	local cam = workspace.CurrentCamera
+	if not cam or cam.ViewportSize.X < 980 or cam.ViewportSize.Y < 560 then
+		return
+	end
+	for _ = 1, 16 do
+		local ok, ready = pcall(function()
+			local pos = gui:GetCore("ChatWindowPosition")
+			local extent = gui:GetCore("ChatWindowSize")
+			if typeof(pos) ~= "UDim2" or typeof(extent) ~= "UDim2" then
+				return false
+			end
+			if pos == UDim2.new() and math.abs(extent.X.Scale - 0.4) < 0.01 then
+				gui:SetCore("ChatWindowSize", UDim2.fromScale(0.27, 0.28))
+				gui:SetCore("ChatWindowPosition", UDim2.fromScale(0.012, 0.66))
+			end
+			return true
+		end)
+		if ok and ready then
+			return
+		end
+		task.wait(0.25)
+	end
+end
+
 function HUDController.Start()
-	local screen = UIKit.getScreen()
+	task.spawn(placeLegacyChat)
+	local screen = UIKit.hud()
 	buildStats(screen)
 	buildStatus(screen)
 	buildCarry(screen)

@@ -44,7 +44,7 @@ return function(t)
 				end
 			end
 		end)
-		t.it("elite capacities are 4 / 7 / 9 and none above the maximum of 10", function()
+		t.it("elite capacities are 4 / 6 / 9 and none above the maximum of 10", function()
 			local elite = {}
 			for _, info in EquipmentConfig.Backpacks do
 				t.expect(info.Capacity <= EquipmentConfig.MaxBackpackCapacity).toBeTruthy()
@@ -54,7 +54,7 @@ return function(t)
 				end
 			end
 			t.expect(elite[1]).toBe(4)
-			t.expect(elite[2]).toBe(7)
+			t.expect(elite[2]).toBe(6)
 			t.expect(elite[3]).toBe(9)
 			t.expect(EquipmentConfig.MaxBackpackCapacity).toBe(10)
 		end)

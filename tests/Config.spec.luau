@@ -24,14 +24,16 @@ return function(t)
 			end
 			t.expect(total).toBeNear(100, 1e-9)
 		end)
-		t.it("tier value multipliers match the design (1, 2.2, 5, 10)", function()
+		t.it("tier value multipliers match the final design (1, 2.5, 5, 10)", function()
 			t.expect(BiomeConfig.Tiers[1].ValueMultiplier).toBe(1)
-			t.expect(BiomeConfig.Tiers[2].ValueMultiplier).toBe(2.2)
+			t.expect(BiomeConfig.Tiers[2].ValueMultiplier).toBe(2.5)
 			t.expect(BiomeConfig.Tiers[3].ValueMultiplier).toBe(5)
 			t.expect(BiomeConfig.Tiers[4].ValueMultiplier).toBe(10)
 		end)
 		t.it("mutation multipliers match the design", function()
-			local expected = { Normal = 1, Golden = 2, Toxic = 3, Frozen = 4, Glitch = 6, Void = 10, Celestial = 20 }
+			-- compressed in Stage D so one lucky roll does not outweigh progression
+			local expected =
+				{ Normal = 1, Golden = 1.25, Toxic = 1.5, Frozen = 1.75, Glitch = 2, Void = 2.5, Celestial = 3 }
 			for id, mult in expected do
 				t.expect(MutantConfig.Mutations[id].IncomeMultiplier).toBe(mult)
 			end

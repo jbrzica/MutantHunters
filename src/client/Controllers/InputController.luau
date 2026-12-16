@@ -68,6 +68,13 @@ local BINDINGS: { { Name: string, Key: Enum.KeyCode, Run: () -> () } } = {
 		end,
 	},
 	{
+		Name = "MH_Arena",
+		Key = Enum.KeyCode.K,
+		Run = function()
+			ClientState.PanelRequested:Fire("Arena")
+		end,
+	},
+	{
 		Name = "MH_Gear",
 		Key = Enum.KeyCode.P,
 		Run = function()
@@ -79,6 +86,20 @@ local BINDINGS: { { Name: string, Key: Enum.KeyCode, Run: () -> () } } = {
 		Key = Enum.KeyCode.J,
 		Run = function()
 			ClientState.PanelRequested:Fire("Journal")
+		end,
+	},
+	{
+		Name = "MH_Codex",
+		Key = Enum.KeyCode.I,
+		Run = function()
+			ClientState.PanelRequested:Fire("Codex")
+		end,
+	},
+	{
+		Name = "MH_Settings",
+		Key = Enum.KeyCode.O,
+		Run = function()
+			ClientState.PanelRequested:Fire("Settings")
 		end,
 	},
 	{

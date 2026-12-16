@@ -19,6 +19,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local EconomyConfig = require(Shared.Config.EconomyConfig)
+local MonetizationConfig = require(Shared.Config.MonetizationConfig)
+local MonetizationLogic = require(Shared.Logic.MonetizationLogic)
 local Validate = require(Shared.Util.Validate)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -46,6 +48,11 @@ function EconomyService:AddCoins(player: Player, amount: number, reason: string)
 	local data = PlayerDataService:GetData(player)
 	if not data or not Validate.finiteNumber(amount) or amount < 0 then
 		return false
+	end
+	-- paid coin boost (MonetizationConfig): only PvE earnings, never selling or lab income
+	-- ("Quest:QT2_x" -> "Quest")
+	if MonetizationConfig.BoostedCoinReasons[string.match(reason, "^[^:]+") or reason] then
+		amount *= MonetizationLogic.multiplier(data.Purchases, MonetizationConfig.Products, "Coins", os.time())
 	end
 	local whole = math.floor(amount)
 	if whole == 0 then

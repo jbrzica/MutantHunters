@@ -21,7 +21,7 @@ LootTables.Order = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic"
 
 -- Ordinary natural capsules in the world (the brief's table).
 LootTables.WorldCapsule = {
-	A = { Common = 55, Uncommon = 27, Rare = 12, Epic = 4.5, Legendary = 1.2, Mythic = 0.25, Exotic = 0.05 },
+	A = { Common = 55, Uncommon = 27, Rare = 12, Epic = 4.5, Legendary = 1.2, Mythic = 0.27, Exotic = 0.03 },
 	B = { Common = 40, Uncommon = 29, Rare = 20, Epic = 8, Legendary = 2.4, Mythic = 0.5, Exotic = 0.1 },
 	C = { Common = 25, Uncommon = 28, Rare = 28, Epic = 13, Legendary = 4.8, Mythic = 1, Exotic = 0.2 },
 } :: { [string]: Weights }

@@ -75,7 +75,10 @@ for _, id in EQ.BackpackOrder do
 	)
 end
 local violations = EP.checkOverlap(EP.backpackEntries(EQ))
-for _, list in EQ.Catalog do
+local CC = require("../src/shared/Config/CombatConfig")
+for _, list in
+	{ EQ.Catalog.Scientists, EP.weaponEntries(CC, "Melee"), EP.weaponEntries(CC, "Ranged"), EP.armorEntries(CC) }
+do
 	for _, v in EP.checkOverlap(list) do
 		table.insert(violations, v)
 	end

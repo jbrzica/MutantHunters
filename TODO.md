@@ -2,6 +2,31 @@
 
 Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers · **P2** = before public release · **P3** = later.
 
+## Campus redesign, 2026-12-16
+
+- [x] Generate a terraced campus, three forest approaches, garden trail, higher terrain and connecting ramps.
+- [x] Add the institute, arena portal, animated displays, lab galleries, field suit and compact controls.
+- [x] Check the exported place in solo Studio with mock data, including the 38 routes in `tools/studio_campus_check.luau`.
+- [ ] Run a multi-client session for simultaneous arrivals, visitor access and ownership. Check small touch devices, gamepad fallback and frame times at full capacity.
+- [ ] Review the remaining Studio asset warning (203785492) on another installation. The literal ID is absent from the source and exported place.
+
+## P0: remaining final-design Studio checks
+- [ ] Stage G events: use the DEV panel to start each of the 5 events; check banner/TRACK, spawns, Exiled Signal prompt, Toxic Night lighting is restored, rewards arrive once, and everything is cleaned up at the end.
+- [ ] Stage G tutorial: a new player sees objective 1, steps advance, SKIP and Restart work and survive a rejoin.
+- [ ] Stage G settings/store/theme: windows fit on the smallest phone; store items say "Not available yet"; reduced motion removes the hit flash.
+- [ ] Stage E bosses: fight each of the 4 bosses solo and with 2 players; every telegraph shows >= 1 s before damage, safe lanes/gaps are reachable, shields drop when the nodes die, adds despawn on reset; co-op HP multiplier appears on the boss bar.
+- [ ] Stage E enemies: chargers dash along the telegraph, ranged enemies don't shoot through walls, nodes don't move; silhouettes look right (adjust `ModelFactory` decoration offsets).
+- [ ] Stage E world: walk T1->T2 gate, T2->T3 ridge, T3 canyon bridges, T3->T4 summit trail and the T4 terrace ramps; hazards warn then hurt; nothing spawns inside terrain.
+- [ ] Companions: team deploys on combat, attacks/heals, recalls on combat end and parkour; check server load with 16 players x 10 slots.
+- [ ] Arena: practice match end to end; 2-player ranked match; leave before/after turn 2; RP change once; leaderboard write (needs API access to DataStores in Studio).
+- [ ] Weapons: every archetype is held correctly (flip `WeaponArt` TIP / Tool.Grip if backwards); equip/sell/upgrade with materials at the shop.
+- [ ] Armor speed and Defense, boosts (Adrenal Shot / Shell Tonic) out in the field only.
+- [ ] Kill times vs BALANCING.md (normal 4-10 s, elite 15-35 s, T1 boss 60-150 s) and adjust `CombatConfig`.
+- [ ] Lab income per minute display and offline income on rejoin.
+- [ ] Stage H codex: I opens it; Index previews turn and switch stages; undiscovered species show "???"; Map cards show the right locked reason and "you are here".
+- [ ] Stage H atmosphere: colours change when walking hub -> T1 -> T4 and back; Reduced motion makes it instant; an authored map with its own Atmosphere is left alone.
+- [ ] Output says `Server started with 22 services` (the older 16-service lines below are for v0.2/v0.3).
+
 ## P0: v0.3 Studio session (nothing from v0.3 has run in Studio)
 - [ ] Press Play on an empty place (MapMode Auto → Generated): no start-up errors, `[MapBuilder]` reports no problems, Output says `Server started with 16 services`.
 - [ ] Set **Max Players = 16** for the place in the Creator Dashboard.
@@ -29,10 +54,17 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [ ] Check mobile layout in the device emulator (right-side buttons vs jump button, panels on small screens).
 
 ## P1
+- [ ] Arena leaderboard screen (the server already reads and caches the top 300).
+- [ ] Game pass perk visuals (Agent badge, lab decor); now they only set a `Perk_<name>` attribute.
+- [ ] Achievements and non-arena leaderboards.
+- [ ] Game logo, icon and thumbnails (made or licensed by the owners).
+- [ ] Sounds and music (owners' own or Roblox-licensed assets; the volume settings are ready).
+- [ ] In-world tutorial arrows/beacons (the tutorial is a card only).
+- [ ] Create real product/pass IDs in the Creator Dashboard and enter them in `MonetizationConfig` (docs/STUDIO_SETUP.md).
 - [ ] **Shorten the two long extraction routes** (west trail ≈ 890 studs ≈ 56 s and east ravine ≈ 915 studs ≈ 57 s at walk speed 16; target 35–45 s, WORLD_DESIGN.md). Move the Inner/Deep loot points or add a second hub exit path on each side, then re-time in Studio.
 - [ ] Title display UI (titles are saved in `Story.Titles` but not shown anywhere yet).
 - [ ] Decide egg security for good (`EggConfig.SecuredOnReceipt`, provisional true). `false` (carried eggs) is not implemented.
-- [ ] World events (`Runtime.Events` folder exists; no event system yet). The `Event` loot table is ready.
+- [x] World events (Stage G: 5 events in EventConfig/EventService).
 - [ ] Authored map: the team builds the real Tier 1 + cave in Studio following MAP_BUILDING_GUIDE.md and switches `MapMode` to `Authored`.
 - [ ] Test real DataStores on a private published place (session lock with two servers, shutdown saves).
 - [ ] Combat-logging penalty: leaving during PvP combat currently only drops the carried capsule. Consider a short "combat log" timer that keeps the character in the world for N seconds.
@@ -40,13 +72,13 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [ ] Lab upgrades: enable `LabConfig`, add the upgrade remote/UI, and make pedestal and scientist limits read `LabLogic.getLimits` (only storage does now).
 - [ ] Enchantment UI: choose which backpack to apply to (now: always the equipped one; move = equip the other backpack, then "Move here").
 - [ ] Sound effects and basic animations (all optional, free Roblox-made assets only, after the owners decide on asset policy).
-- [ ] Tutorial arrows/hints for the first run (gate → capsule → lab).
+- [x] First-run tutorial objectives (Stage G). Still open: in-world arrows pointing at the next objective.
 - [ ] Info board content in the hub (currently a sign).
-- [ ] Studio debug panel (give coins/level, spawn capsule of rarity X), only when `RunService:IsStudio()`.
+- [x] Studio dev panel (Stage G: events, mock purchases, coins, XP; Studio + mock store only). Still open: spawn a capsule of rarity X.
 
 ## P2
-- [ ] Tier 2 gameplay content (v0.3 builds it closed: `WorldConfig.Tiers[2].Built = false`). Needs regions, enemies, boss, capsule regions; the sealed cave blast door can become an alternative route (CAVE_DESIGN.md §6). Tiers 3–4 likewise.
-- [ ] MonetizationService (MarketplaceService `ProcessReceipt` with idempotent receipt handling saved in player data; cosmetics first). Must not bypass progression gates.
+- [x] Tier 2-4 gameplay content (Stage E: regions, enemies, minibosses, bosses, capsule regions, hazards, field quests). Still open: the sealed cave blast door as an alternative T2 route (CAVE_DESIGN.md §6).
+- [x] MonetizationService built and disabled (Stage G). To turn on: create the products/passes in the Creator Dashboard, put the real ids in `MonetizationConfig`, test on a private published place. Still to build: visuals for the pass perks (agent badge, lab decor).
 - [ ] Analytics events (AnalyticsService) for the core loop funnel.
 - [ ] Server-side movement sanity beyond carriers (general speed/teleport detection, fly detection).
 - [ ] Rebalance after playtests (BALANCE.md).
@@ -69,3 +101,6 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [x] M6 Combat, NPC, boss, PvP rules and protections.
 - [x] M7 Persistence (session locking, retries, migrations, mock store).
 - [x] M8 Static checks + unit tests + docs (Studio testing still pending, see P0).
+
+## Hub visual pass
+- [ ] Verify rendered campus in Studio, lab door and capsule deposit, kiosk access, arena prompt, all exits, low-end mobile budget and two clients. Check asset 203785492.

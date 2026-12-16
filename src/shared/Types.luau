@@ -31,6 +31,43 @@ export type MutantView = {
 	Slot: number?,
 	SellValue: number,
 	Family: string?, -- "Mystery" / "Exiled" for egg creatures (an origin, NOT a rarity)
+	-- v4 (final design)
+	SpeciesId: string,
+	StageName: string, -- name of the current evolution form
+	Role: string,
+	Origin: string, -- "Standard" / "Exiled" (an origin tag, not a rarity)
+	Level: number,
+	Xp: number,
+	XpToNext: number, -- 0 at max level
+	Stage: number, -- 1..3
+	Favorite: boolean,
+	InTeam: boolean,
+	TrainCost: number?, -- nil at max level
+	EvolveText: string?, -- e.g. "Lv 8 + 3 Adaptation Gel + 1,500 coins"; nil when fully evolved
+	EvolveReady: boolean,
+}
+
+export type CarrierView = {
+	Id: string,
+	DisplayName: string,
+	Tier: number,
+	Capacity: number,
+	Cost: number,
+	MinLevel: number,
+	BossKey: string?,
+	Owned: boolean,
+	Equipped: boolean,
+	BuyBlock: string?, -- why it can't be bought (nil = can buy)
+}
+
+export type IndexEntry = {
+	SpeciesId: string,
+	Discovered: boolean, -- false: shown as a silhouette, name hidden
+	Name: string?, -- nil until discovered
+	Role: string?,
+	HomeTier: number,
+	Origin: string, -- Exiled entries are listed as "???" until discovered
+	Count: number,
 }
 
 -- v0.3 quest journal
@@ -118,6 +155,8 @@ export type Snapshot = {
 	EquippedArmor: string,
 	OwnedArmor: { [string]: boolean },
 	WeaponLevels: { [string]: number },
+	EquippedMelee: string?,
+	EquippedRanged: string?,
 	Consumables: { [string]: number },
 	Loot: { [string]: number },
 	DefeatedBosses: { [string]: boolean },
@@ -136,6 +175,19 @@ export type Snapshot = {
 	ActiveBonuses: { string }, -- readable lines, e.g. "+6% move speed"
 	-- v0.3 cave storyline
 	Journal: JournalView,
+	-- v4 (final design): mutant team, capsule carrier, materials, collection index
+	Team: { string }, -- ordered mutant ids
+	TeamCapacity: number, -- from the equipped backpack
+	EquippedCarrier: string,
+	Carriers: { CarrierView },
+	Materials: { [string]: number },
+	OfflineIncomeCapSeconds: number,
+	Index: { IndexEntry },
+	Settings: { [string]: any }, -- SettingsLogic.Schema keys
+	Tutorial: { Step: number, Done: boolean, Skipped: boolean },
+	Boosts: { Xp: number, Coins: number }, -- os.time() when each paid boost ends (0 = none)
+	SnapshotTime: number, -- server os.time() when this snapshot was built (for boost countdowns)
+	Passes: { [string]: boolean }, -- owned game passes (MonetizationConfig.Passes keys)
 }
 
 return {}

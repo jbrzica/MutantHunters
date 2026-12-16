@@ -3,7 +3,7 @@
 	Map smoke test (OPTIONAL tool, needs Lune: https://github.com/lune-org/lune, e.g. `rokit add lune-org/lune`)
 
 	Runs the real MapBuilder + WorldGenerator headless with Lune's Roblox instance library and checks:
-	generated build, 16 labs facing the plaza, markers found, no marker problems, rebuild replaces the
+	generated build, 16 labs facing their configured approaches, markers found, no marker problems, rebuild replaces the
 	old generated World, authored mode leaves the hand-built World completely unchanged, a missing lab
 	plot gives a clear error, Generated mode refuses to delete an authored World, and a foreign
 	Workspace.Runtime is not deleted.
@@ -293,14 +293,14 @@ check("terrain written (empty place)", terrainCalls.FillBlock > 0, terrainCalls.
 check("mode Generated", refs.Mode == "Generated")
 check("16 labs", #refs.Labs == 16)
 check("no marker problems", #refs.Problems == 0, table.concat(refs.Problems, " | "))
+local layout = requireShim(wrap(game:GetService("ReplicatedStorage").Shared.Config.MapLayout))
 local doorsOk = true
 for _, lab in refs.Labs do
-	-- the door faces the plaza, perpendicular to the hub wall the lab stands on
-	local c = lab.Center
-	local expected = if math.abs(c.Z) > math.abs(c.X)
-		then Vector3.new(0, 0, -math.sign(c.Z))
-		else Vector3.new(-math.sign(c.X), 0, 0)
-	if lab.Facing:Dot(expected) < 0.99 then
+	-- The plots now follow several streets and terraces.
+	local coords, yaw = layout.GetLabPlacement(lab.Index)
+	local expected = Vector3.new(math.sin(yaw), 0, math.cos(yaw))
+	local origin = Vector3.new(coords[1], coords[2], coords[3])
+	if lab.Facing:Dot(expected) < 0.99 or (lab.Center-origin).Magnitude > 0.01 then
 		doorsOk = false
 		print("  lab", lab.Index, "facing", lab.Facing, "center", lab.Center)
 	end
@@ -308,7 +308,7 @@ for _, lab in refs.Labs do
 		doorsOk = false
 	end
 end
-check("every lab door faces the hub center; labs live in Runtime.PlayerBases", doorsOk)
+check("each lab matches its configured plot and direction; labs live in Runtime.PlayerBases", doorsOk)
 local overlap = false
 for i, a in refs.Labs do
 	for j, b in refs.Labs do
@@ -331,22 +331,54 @@ for _, sp in refs.CapsuleSpawns do
 end
 check("cave capsule spawns", caveCount > 0, caveCount)
 check("enemy spawns", #refs.EnemySpawns > 0, #refs.EnemySpawns)
-check("guardians", #refs.Guardians == 3, #refs.Guardians)
+local WC = requireShim(wrap(game:GetService("ReplicatedStorage").Shared.Config.WorldConfig))
+local CC = requireShim(wrap(game:GetService("ReplicatedStorage").Shared.Config.CaveConfig))
+check("guardians (world + cave)", #refs.Guardians == #WC.Guardians + #CC.Guardians, #refs.Guardians)
 local arenas = 0
 for _ in refs.BossArenas do
 	arenas += 1
 end
-check("4 boss arenas", arenas == 4, arenas)
+check("boss arenas (world + cave)", arenas == #WC.BossArenas + #CC.BossArenas, arenas)
 local npcs = 0
 for _ in refs.Npcs do
 	npcs += 1
 end
-check("8 NPC markers", npcs == 8, npcs)
+check("NPC markers (cave + open world)", npcs == #CC.NpcPlacements + #WC.SurfaceNpcs, npcs)
 local courses = 0
 for _ in refs.Courses do
 	courses += 1
 end
-check("6 parkour courses", courses == 6, courses)
+check("parkour courses", courses == #CC.Courses + #CC.SurfaceCourses, courses)
+-- Stage E: every tier has enemies, capsule spawns (including a lucky hidden one) and quest objects
+for tier = 1, 4 do
+	local enemiesInTier, capsulesInTier, lucky = 0, 0, 0
+	for _, sp in refs.EnemySpawns do
+		if sp.Tier == tier then
+			enemiesInTier += 1
+		end
+	end
+	for _, sp in refs.CapsuleSpawns do
+		if sp.Tier == tier and not sp.Cave then
+			capsulesInTier += 1
+			if sp.Luck > 1 then
+				lucky += 1
+			end
+		end
+	end
+	check("tier " .. tier .. " enemy spawns", enemiesInTier >= 10, enemiesInTier)
+	check("tier " .. tier .. " capsule spawns", capsulesInTier >= 15, capsulesInTier)
+	if tier >= 2 then
+		check("tier " .. tier .. " hidden lucky capsule sites", lucky >= 2, lucky)
+	end
+end
+local objectsOk = true
+for _, object in WC.SurfaceObjects do
+	if not refs.QuestObjects[object.ObjectId] then
+		objectsOk = false
+		print("  missing quest object", object.ObjectId)
+	end
+end
+check("open-world quest objects", objectsOk)
 check("warnings during generated build", #warnings == 0, table.concat(warnings, " | "))
 
 local childCount = #world:GetDescendants()

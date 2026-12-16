@@ -24,13 +24,19 @@ local ORDER = {
 	"BaseService", -- laboratory ownership, doors, access control
 	"MutantService", -- mutant displays, placement, passive income, selling
 	"ResearchService", -- scientists researching stored capsules
-	"PvPService", -- PvP eligibility, protection timers, combat tags
+	"CombatStateService", -- PvE combat tags (deploy/recall, gear lock), carried count. No open-world PvP.
 	"EquipmentService", -- backpacks (capacity) and enchantments
 	"CapsuleService", -- world capsules: spawn, pickup, carry, drop, deposit
 	"CombatService", -- health, weapons, damage, respawn
 	"InventoryService", -- shop, armor, weapon upgrades, consumables, loot selling
 	"EnemyService", -- NPC enemies and the boss
 	"QuestService", -- cave storyline: NPCs, quests, parkour, shortcuts, story gates, eggs
+	"CompanionService", -- mutant team deploy/recall and its PvE damage/heal/guard (one scheduler)
+	"ArenaService", -- ranked 1v1 turn-based mutant arena (the only PvP) + practice bot
+	"EventService", -- server events (outbreak, breach, capsule storm, exiled signal, toxic night)
+	"PlayerMetaService", -- tutorial tracker and player settings
+	"MonetizationService", -- developer products / game passes (disabled until real ids exist)
+	"DevService", -- Studio-only developer commands (mock data store only)
 }
 
 local loaded: { [string]: any } = {}

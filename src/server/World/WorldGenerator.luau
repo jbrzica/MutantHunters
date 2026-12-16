@@ -8,7 +8,7 @@
 	    SafeHub          floor, walls with 4 exits + sight-blocking baffles, spawn, stations, 16 lab plots
 	    Biomes.Tier1     regions A/B/C, deep plateau with cliffs and ramps, river + bridge, waterfall,
 	                     radio tower, trees/mushrooms/crystals, paths, arenas, spawn markers
-	    Biomes.Tier2..4  only distant landmarks + closed gate signs (future content)
+	    Biomes.Tier2..4  built by World/TierWorld (Stage E): wasteland, ridge, crystal canyons, summit
 	    CaveNetwork      4 layers carved out of rock terrain, landmarks, lights, markers, courses
 	    ReservedExpansionAreas  ground + invisible markers ONLY
 	    Connections      gate markers
@@ -26,9 +26,14 @@ local WorldConfig = require(Shared.Config.WorldConfig)
 local CaveConfig = require(Shared.Config.CaveConfig)
 local BiomeConfig = require(Shared.Config.BiomeConfig)
 local WorldLogic = require(Shared.Logic.WorldLogic)
+local CombatConfig = require(Shared.Config.CombatConfig)
 
+local Flora = require(script.Parent.CampusFlora)
+local Kit = require(script.Parent.HubKit)
+local FrontierArt = require(script.Parent.FrontierArt)
 local Build = require(script.Parent.Build)
 local Markers = require(script.Parent.Markers)
+local TierWorld = require(script.Parent.TierWorld)
 
 local Tags = Markers.Tags
 local WorldGenerator = {}
@@ -107,11 +112,58 @@ local function keepClear(center: Vector3, radius: number)
 	table.insert(clearAreas, { Center = center, Radius = radius })
 end
 
--- Surface height of the generated Tier 1 (flat 0, deep plateau at DeepPlateauHeight).
+-- Is (x, z) inside a box (x/z only)?
+local function inBoxXZ(box: any, x: number, z: number): boolean
+	return x >= box.Min[1] and x <= box.Max[1] and z >= box.Min[3] and z <= box.Max[3]
+end
+
+-- Inside a Tier 3 canyon trench?
+local function inCanyon(x: number, z: number, margin: number): boolean
+	for _, canyon in WorldConfig.Canyons do
+		if
+			math.abs(x - canyon.X) <= canyon.Width / 2 + margin
+			and z >= canyon.Min - margin
+			and z <= canyon.Max + margin
+		then
+			return true
+		end
+	end
+	return false
+end
+
+-- Inside (or close to) a hazard box?
+local function nearHazard(x: number, z: number, margin: number): boolean
+	for _, h in WorldConfig.Hazards do
+		if x >= h.Min[1] - margin and x <= h.Max[1] + margin and z >= h.Min[3] - margin and z <= h.Max[3] + margin then
+			return true
+		end
+	end
+	return false
+end
+
+--[[
+	Surface height of the generated world at (x, z): canyon floors, the ridge, then each tier's region
+	surface (WorldConfig.Tiers[t].Surface; deeper regions are checked first, like the zones).
+]]
 local function groundY(x: number, z: number): number
-	local deep = WorldConfig.Tiers[1].Regions.C[1]
-	if x >= deep.Min[1] and x <= deep.Max[1] and z >= deep.Min[3] and z <= deep.Max[3] then
-		return WorldConfig.DeepPlateauHeight
+	if inCanyon(x, z, 0) then
+		return WorldConfig.Canyons[1].Floor
+	end
+	local ridge = WorldConfig.ExtraZones[1]
+	if inBoxXZ(ridge, x, z) then
+		return WorldConfig.Tiers[2].Surface.A
+			+ (420 - x) / 840 * (WorldConfig.Tiers[3].Surface.A - WorldConfig.Tiers[2].Surface.A)
+	end
+	for regionIndex = #WorldConfig.RegionOrder, 1, -1 do
+		local region = WorldConfig.RegionOrder[regionIndex]
+		for tier = 1, 4 do
+			local info = WorldConfig.Tiers[tier]
+			for _, box in info.Regions[region] or {} do
+				if inBoxXZ(box, x, z) then
+					return info.Surface[region]
+				end
+			end
+		end
 	end
 	return 0
 end
@@ -124,33 +176,18 @@ local function buildStall(parent: Instance, position: Vector3, title: string, co
 	local model = Instance.new("Model")
 	model.Name = stationId
 	model.Parent = parent
+	local facing = CFrame.lookAt(position, position + Vector3.new(position.X, 0, position.Z - 48))
 	local counter = Build.part({
 		Name = "Counter",
 		Size = Vector3.new(14, 4, 4),
-		Position = position + Vector3.new(0, 2, 0),
+		CFrame = facing * CFrame.new(0, 2, 0),
 		Color = color,
 		Material = Enum.Material.Metal,
 		Parent = model,
 	})
 	counter:SetAttribute("StationId", stationId)
 	game:GetService("CollectionService"):AddTag(counter, Tags.Station)
-	for _, dx in { -6, 6 } do
-		Build.part({
-			Name = "Post",
-			Size = Vector3.new(1, 10, 1),
-			Position = position + Vector3.new(dx, 5, -3),
-			Color = Color3.fromRGB(50, 50, 55),
-			Parent = model,
-		})
-	end
-	Build.part({
-		Name = "Roof",
-		Size = Vector3.new(16, 1, 8),
-		Position = position + Vector3.new(0, 10.5, -2),
-		Color = color,
-		Parent = model,
-	})
-	Build.sign("Sign", position + Vector3.new(0, 12.5, -2), Vector3.new(0, 0, 1), Vector2.new(16, 3), title, model)
+	Kit.kiosk(model, facing, title, color)
 end
 
 local function buildHub(world: Instance)
@@ -172,6 +209,9 @@ local function buildHub(world: Instance)
 	local segment = half - exitHalf
 	for _, side in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 		local nx, nz = side[1], side[2]
+		if nz == 1 then
+			continue
+		end
 		for _, sign in { -1, 1 } do
 			local along = sign * (exitHalf + segment / 2)
 			local pos = Vector3.new(
@@ -227,15 +267,18 @@ local function buildHub(world: Instance)
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "HubSpawn"
 	spawn.Anchored = true
-	spawn.Size = Vector3.new(12, 1, 12)
-	spawn.Position = v(layout.SpawnPosition) + Vector3.new(0, 0.5, 0)
+	spawn.Size = Vector3.new(12, 0.2, 12)
+	spawn.Position = v(layout.SpawnPosition) + Vector3.new(0, 0.1, 0)
 	spawn.Color = Color3.fromRGB(80, 200, 255)
-	spawn.Material = Enum.Material.Neon
+	spawn.Material = Enum.Material.Metal
+	spawn.Transparency = 1
 	spawn.Duration = 0 -- no forcefield: safety comes from the safe zone
 	spawn.Neutral = true
 	spawn.Parent = hubFolder
 	game:GetService("CollectionService"):AddTag(spawn, Tags.HubSpawn)
 
+	Kit.plaza(hubFolder)
+	Kit.gardens(hubFolder)
 	local shops = folder("Shops", hubFolder)
 	for _, station in layout.Stations do
 		buildStall(shops, v(station.Position), station.Title, Build.rgb(station.Color), station.Id)
@@ -285,9 +328,9 @@ local function buildTier1Terrain()
 		local length = math.sqrt(rise * rise + run * run) + 6
 		local cf = CFrame.new(x, rise / 2 - 3, -460 + run / 2) * CFrame.Angles(angle, 0, 0)
 		fillOriented(cf, Vector3.new(24, 6, length), Enum.Material.Ground)
+		keepClear(Vector3.new(x, 0, -430), 35)
 	end
-	-- Boundary mountains (the playable edge). Tiers 2-4 are not built yet, so the edge is closed;
-	-- the gate structures show where the future routes go.
+	-- The east gate is cut through the boundary by TierWorld once both plateaux exist.
 	local b = t1.Bounds
 	local thick = 40
 	fillBox(
@@ -323,6 +366,11 @@ local function buildTier1Terrain()
 			else rng:NextNumber(b.Min[3], b.Max[3])
 		fillBall(Vector3.new(px, WALL_HEIGHT - 5, pz), rng:NextNumber(25, 45), Enum.Material.Rock)
 	end
+	-- A walkable forest track in the same terrain as the forest floor. Breaks at the bridge.
+	for z = -360, -160, 16 do
+		local offset = math.sin(z / 31) * 2
+		fillBox(Vector3.new(-6 + offset, -5, z - 8), Vector3.new(6 + offset, 0, z + 8), Enum.Material.Ground)
+	end
 	-- Contaminated river across the Inner forest (north band), crossed by the central bridge and two fords
 	fillBox(Vector3.new(b.Min[1], -6, -392), Vector3.new(b.Max[1], 0, -372), Enum.Material.Air)
 	fillBox(Vector3.new(b.Min[1], -6, -392), Vector3.new(b.Max[1], -1.5, -372), Enum.Material.Water)
@@ -346,6 +394,7 @@ local function buildTier1Features(t1Folder: Instance)
 		Material = Enum.Material.WoodPlanks,
 		Parent = paths,
 	})
+	Flora.trail(paths)
 	-- Path markings for the extraction routes
 	for _, route in WorldConfig.ExtractionRoutes do
 		local points = route.Waypoints
@@ -427,6 +476,9 @@ local function buildTier1Features(t1Folder: Instance)
 	})
 	keepClear(Vector3.new(-200, 0, 230), 24) -- radio tower climb
 	keepClear(Vector3.new(-400, 0, -96), 26) -- waterfall + secret climb
+	for z = -370, -150, 18 do
+		keepClear(Vector3.new(0, 0, z), 13)
+	end
 	keepClear(Vector3.new(0, 0, -382), 22) -- central bridge
 end
 
@@ -478,7 +530,8 @@ local function scatter(
 	seed: number,
 	spacing: number,
 	zones: { any },
-	region: string
+	region: string,
+	tier: number
 ): { Vector3 }
 	local r = Random.new(seed)
 	local points: { Vector3 } = {}
@@ -492,11 +545,18 @@ local function scatter(
 		local zone = WorldLogic.findZone(zones, { x, y + 3, z })
 		local ok = zone ~= nil
 			and zone.Region == region
-			and zone.Tier == 1
+			and zone.Tier == tier
 			and not zone.CaveLayer
 			and not nearAvoid(Vector3.new(x, y, z), 14)
-		-- keep clear of the river and the deep cliff edge
-		ok = ok and not (z > -398 and z < -366) and not (z > -470 and z < -450)
+			and not inCanyon(x, z, 6)
+			and not nearHazard(x, z, 6)
+		if tier == 1 then
+			-- keep clear of the river and the deep cliff edge
+			ok = ok and not (z > -398 and z < -366) and not (z > -470 and z < -450)
+		elseif tier == 4 then
+			-- keep clear of the terrace cliff edges and their ramps
+			ok = ok and not (z > -962 and z < -938) and not (z > -1112 and z < -1088)
+		end
 		if ok then
 			for _, p in points do
 				if (Vector3.new(p.X - x, 0, p.Z - z)).Magnitude < spacing then
@@ -512,16 +572,41 @@ local function scatter(
 	return points
 end
 
-local function buildTier1Gameplay(t1Folder: Instance, zones: { any })
-	local capsuleFolder = folder("CapsuleSpawnPoints", t1Folder)
-	local enemyFolder = folder("EnemySpawnPoints", t1Folder)
-	local guardianFolder = folder("GuardianMarkers", t1Folder)
-	local arenaFolder = folder("BossArenas", t1Folder)
+-- Arena entrances face the way players arrive: T1 south (hub), T2 west (gate), T3 east (ridge), T4 south.
+local ARENA_ENTRANCE = { [1] = math.pi / 2, [2] = math.pi, [3] = 0, [4] = math.pi / 2 } :: { [number]: number }
 
+-- Keeps the gameplay spots of Tiers 2-4 free BEFORE their scenery is placed.
+local function reserveGameplaySpots()
+	for _, arena in WorldConfig.BossArenas do
+		keepClear(v(arena.Center), arena.Radius + 10)
+	end
+	for _, guard in WorldConfig.Guardians do
+		keepClear(v(guard.Position), 16)
+	end
+	for _, list in { WorldConfig.SurfaceNpcs, WorldConfig.SurfaceObjects, WorldConfig.HiddenCapsuleSites } do
+		for _, item in list do
+			keepClear(v(item.Position), 8)
+		end
+	end
+	for _, h in WorldConfig.Hazards do
+		keepClear(Vector3.new((h.Min[1] + h.Max[1]) / 2, h.Min[2], (h.Min[3] + h.Max[3]) / 2), 10)
+	end
+	for _, connection in WorldConfig.Connections do
+		keepClear(v(connection.Position), 22)
+	end
+end
+
+-- Spawn points, guardians, arenas, NPCs and objects of every tier (all as markers).
+local function buildGameplay(biomes: Instance, zones: { any })
+	local function tierFolder(tier: number, name: string): Folder
+		return folder(name, folder("Tier" .. tier, biomes))
+	end
 	for _, arena in WorldConfig.BossArenas do
 		local c = v(arena.Center)
-		-- entrance faces south (toward the hub)
-		buildArena(arenaFolder, c, arena.Radius, string.upper(arena.BossId), math.pi / 2)
+		local arenaFolder = tierFolder(arena.Tier, "BossArenas")
+		local boss = CombatConfig.Bosses[arena.BossId]
+		local title = string.upper(if boss then boss.DisplayName else arena.BossId)
+		buildArena(arenaFolder, c, arena.Radius, title, ARENA_ENTRANCE[arena.Tier] or math.pi / 2)
 		keepClear(c, arena.Radius + 10)
 		Markers.create(
 			Tags.BossArena,
@@ -535,6 +620,7 @@ local function buildTier1Gameplay(t1Folder: Instance, zones: { any })
 	end
 	for _, guard in WorldConfig.Guardians do
 		local p = v(guard.Position)
+		local guardianFolder = tierFolder(guard.Tier, "GuardianMarkers")
 		Markers.create(Tags.Guardian, guard.GuardId, CFrame.new(p), Vector3.new(4, 1, 4), {
 			GuardId = guard.GuardId,
 			EnemyId = guard.EnemyId,
@@ -553,9 +639,26 @@ local function buildTier1Gameplay(t1Folder: Instance, zones: { any })
 		keepClear(p, 16)
 	end
 	local index = 0
+	for _, site in WorldConfig.HiddenCapsuleSites do
+		index += 1
+		Markers.create(
+			Tags.CapsuleSpawn,
+			"HiddenCapsule" .. index,
+			CFrame.new(v(site.Position)),
+			Vector3.new(4, 1, 4),
+			{
+				Tier = site.Tier,
+				Region = site.Region,
+				Luck = site.Luck,
+			},
+			tierFolder(site.Tier, "CapsuleSpawnPoints")
+		)
+		table.insert(avoid, v(site.Position))
+	end
 	for _, setup in WorldConfig.CapsuleRegions do
 		local boxes = WorldConfig.Tiers[setup.Tier].Regions[setup.Region]
-		for _, p in scatter(boxes, setup.Points, setup.Seed, 24, zones, setup.Region) do
+		local capsuleFolder = tierFolder(setup.Tier, "CapsuleSpawnPoints")
+		for _, p in scatter(boxes, setup.Points, setup.Seed, 24, zones, setup.Region, setup.Tier) do
 			index += 1
 			Markers.create(Tags.CapsuleSpawn, "CapsuleSpawn" .. index, CFrame.new(p), Vector3.new(4, 1, 4), {
 				Tier = setup.Tier,
@@ -567,15 +670,61 @@ local function buildTier1Gameplay(t1Folder: Instance, zones: { any })
 	end
 	for groupIndex, group in ipairs(WorldConfig.EnemyGroups) do
 		local count = WorldLogic.spawnCount(group.Count, group.Region, WorldConfig)
-		local points = scatter({ group.Area }, count, 900 + groupIndex, 30, zones, group.Region)
+		local points = scatter({ group.Area }, count, 900 + groupIndex, 30, zones, group.Region, group.Tier)
+		local enemyFolder = tierFolder(group.Tier, "EnemySpawnPoints")
 		for i, p in points do
-			Markers.create(Tags.EnemySpawn, group.EnemyId .. i, CFrame.new(p), Vector3.new(3, 1, 3), {
-				EnemyId = group.EnemyId,
-				Tier = group.Tier,
-				Region = group.Region,
-			}, enemyFolder)
+			Markers.create(
+				Tags.EnemySpawn,
+				group.EnemyId .. groupIndex .. "_" .. i,
+				CFrame.new(p),
+				Vector3.new(3, 1, 3),
+				{
+					EnemyId = group.EnemyId,
+					Tier = group.Tier,
+					Region = group.Region,
+				},
+				enemyFolder
+			)
 			table.insert(avoid, p)
 		end
+	end
+	for _, npc in WorldConfig.SurfaceNpcs do
+		local p = v(npc.Position)
+		local zone = WorldLogic.findZone(zones, { p.X, p.Y + 3, p.Z })
+		local npcFolder = tierFolder(if zone and zone.Tier then zone.Tier else 2, "QuestNpcs")
+		Markers.create(Tags.Npc, npc.NpcId, CFrame.new(p), Vector3.new(2, 1, 2), { NpcId = npc.NpcId }, npcFolder)
+		-- a small field tent so the NPC reads as a camp from a distance
+		Build.part({
+			Name = "CampTent",
+			Size = Vector3.new(10, 0.6, 8),
+			Position = p + Vector3.new(0, 7, 6),
+			Color = Color3.fromRGB(70, 150, 150),
+			Material = Enum.Material.Fabric,
+			CanCollide = false,
+			Parent = npcFolder,
+		})
+		for _, dx in { -4.6, 4.6 } do
+			Build.part({
+				Name = "TentPole",
+				Size = Vector3.new(0.5, 7, 0.5),
+				Position = p + Vector3.new(dx, 3.5, 9.5),
+				Color = Color3.fromRGB(60, 60, 60),
+				Material = Enum.Material.Metal,
+				Parent = npcFolder,
+			})
+		end
+	end
+	for _, object in WorldConfig.SurfaceObjects do
+		local p = v(object.Position)
+		local zone = WorldLogic.findZone(zones, { p.X, p.Y + 3, p.Z })
+		Markers.create(
+			Tags.QuestObject,
+			object.ObjectId,
+			CFrame.new(p),
+			Vector3.new(2, 1, 2),
+			{ ObjectId = object.ObjectId },
+			tierFolder(if zone and zone.Tier then zone.Tier else 2, "QuestObjects")
+		)
 	end
 end
 
@@ -584,7 +733,7 @@ local function buildVegetation(t1Folder: Instance)
 	local b = WorldConfig.Tiers[1].Bounds
 	local placed, tries = 0, 0
 	local hub = MapLayout.HubZone
-	while placed < 130 and tries < 4000 do
+	while placed < 222 and tries < 4000 do
 		tries += 1
 		local x = rng:NextNumber(b.Min[1] + 12, b.Max[1] - 12)
 		local z = rng:NextNumber(b.Min[3] + 12, b.Max[3] - 12)
@@ -636,7 +785,7 @@ local function buildVegetation(t1Folder: Instance)
 					Parent = trees,
 				})
 			else
-				local height = rng:NextNumber(12, 22)
+				local height = rng:NextNumber(14, 30)
 				local width = rng:NextNumber(1.6, 2.6)
 				Build.part({
 					Name = "Trunk",
@@ -648,18 +797,19 @@ local function buildVegetation(t1Folder: Instance)
 					Parent = trees,
 				})
 				if region ~= "C" then
-					local canopy = rng:NextNumber(9, 15)
-					Build.part({
-						Name = "Canopy",
-						Shape = Enum.PartType.Ball,
-						Size = Vector3.new(canopy, canopy, canopy),
-						Position = p + Vector3.new(0, height + canopy * 0.3, 0),
-						Color = Color3.fromHSV(rng:NextNumber(0.2, 0.3), 0.6, rng:NextNumber(0.35, 0.55)),
-						Material = Enum.Material.Grass,
-						CanCollide = false,
-						CanQuery = false,
-						Parent = trees,
-					})
+					local canopy = rng:NextNumber(15, 25)
+					Flora.crown(
+						trees,
+						CFrame.new(p + Vector3.new(0, height, 0)),
+						canopy,
+						Color3.fromHSV(rng:NextNumber(0.17, 0.34), 0.63, rng:NextNumber(0.4, 0.69)),
+						placed % 4 == 0
+					)
+				else
+					Flora.fir(trees, CFrame.new(p), height * 1.4)
+				end
+				if placed % 2 == 0 then
+					Flora.tuft(trees, CFrame.new(p + Vector3.new(2, 1.85, 1)), 2.8, placed, placed % 4 == 0)
 				end
 			end
 			table.insert(avoid, p)
@@ -671,80 +821,74 @@ end
 -- FUTURE TIERS (landmarks only), CONNECTIONS, RESERVED AREAS
 ---------------------------------------------------------------------------------------------------
 
-local function buildFutureTiers(biomes: Instance)
-	local t2 = folder("Tier2", biomes)
-	for i, x in { 620, 700, 780 } do
-		Build.part({
-			Name = "Chimney",
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(100 + i * 10, 14, 14),
-			CFrame = CFrame.new(x, 50 + i * 5, -250 - i * 40) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = Color3.fromRGB(90, 85, 80),
-			Material = Enum.Material.Metal,
-			Parent = t2,
-		})
-		Build.part({
-			Name = "ToxicGlow",
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.new(18, 18, 18),
-			Position = Vector3.new(x, 110 + i * 10, -250 - i * 40),
-			Color = Color3.fromRGB(150, 255, 60),
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-			Parent = t2,
-		})
+-- Gate geometry per connection: the direction you walk INTO the destination, and the opening width.
+local GATE_SHAPES = {
+	T1_T2_Gate = { Into = Vector3.new(1, 0, 0), Width = 32 },
+	T2_T3_Ridge = { Into = Vector3.new(-1, 0, 0), Width = 52 },
+	T3_T4_Path = { Into = Vector3.new(0, 0, -1), Width = 40 },
+} :: { [string]: { Into: Vector3, Width: number } }
+
+-- A checkpoint gate: frame, a see-through field (the ZONE check is the real lock, see
+-- ProgressionService) and a sign with the real requirements on the side you arrive from.
+local function buildGate(parent: Instance, connection: any, info: any)
+	local shape = GATE_SHAPES[connection.Id]
+	if not shape then
+		return
 	end
-	local t3 = folder("Tier3", biomes)
-	for i, z in { -150, -320, -480 } do
+	local p = v(connection.Position)
+	local into = shape.Into
+	local across = Vector3.new(-into.Z, 0, into.X)
+	local w = shape.Width
+	FrontierArt.gate(parent, CFrame.lookAt(p, p + into), w, connection.To)
+	for _, side in { -1, 1 } do
 		Build.part({
-			Name = "BunkerTower",
-			Size = Vector3.new(24, 80 + i * 8, 24),
-			Position = Vector3.new(-640 - i * 40, 40 + i * 4, z),
-			Color = Color3.fromRGB(110, 115, 120),
-			Material = Enum.Material.Concrete,
-			Parent = t3,
-		})
-		Build.part({
-			Name = "WarningLight",
-			Size = Vector3.new(6, 3, 6),
-			Position = Vector3.new(-640 - i * 40, 82 + i * 8, z),
-			Color = Color3.fromRGB(255, 60, 40),
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-			Parent = t3,
-		})
-	end
-	local t4 = folder("Tier4", biomes)
-	local h = WorldConfig.Tier4Height
-	for i = 1, 9 do
-		local p = Vector3.new(rng:NextNumber(-350, 350), h + rng:NextNumber(-20, 60), rng:NextNumber(-1200, -900))
-		Build.part({
-			Name = "FloatingIsland",
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.new(rng:NextNumber(30, 60), rng:NextNumber(14, 24), rng:NextNumber(30, 60)),
-			Position = p,
-			Color = Color3.fromRGB(70, 50, 90),
-			Material = Enum.Material.Slate,
-			Parent = t4,
-		})
-		Build.part({
-			Name = "VoidCrystal",
-			Size = Vector3.new(5, rng:NextNumber(14, 30), 5),
-			Position = p + Vector3.new(0, 16, 0),
-			Color = Color3.fromRGB(190, 90, 255),
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-			Parent = t4,
+			Name = "GatePillar",
+			Size = Vector3.new(4, 30, 4),
+			CFrame = CFrame.lookAt(
+				p + across * side * (w / 2 + 2) + Vector3.new(0, 15, 0),
+				p + across * side * (w / 2 + 2) + Vector3.new(0, 15, 0) + into
+			),
+			Color = Color3.fromRGB(60, 60, 70),
+			Material = Enum.Material.DiamondPlate,
+			Parent = parent,
 		})
 	end
 	Build.part({
-		Name = "GiantVoidCrystal",
-		Size = Vector3.new(16, 120, 16),
-		CFrame = CFrame.new(0, h + 40, -1050) * CFrame.Angles(0, 0.4, math.rad(8)),
-		Color = Color3.fromRGB(200, 110, 255),
-		Material = Enum.Material.Neon,
-		Parent = t4,
+		Name = "GateBeam",
+		Size = Vector3.new(w + 8, 4, 4),
+		CFrame = CFrame.lookAt(p + Vector3.new(0, 30, 0), p + Vector3.new(0, 30, 0) + into),
+		Color = Color3.fromRGB(60, 60, 70),
+		Material = Enum.Material.DiamondPlate,
+		Parent = parent,
 	})
+	local open = info.Implemented and not connection.Future
+	Build.part({
+		Name = "GateField",
+		Size = Vector3.new(w, 26, 1),
+		CFrame = CFrame.lookAt(p + Vector3.new(0, 13, 0), p + Vector3.new(0, 13, 0) + into),
+		Color = if open then Color3.fromRGB(80, 220, 200) else Color3.fromRGB(255, 60, 60),
+		Material = Enum.Material.ForceField,
+		Transparency = 0.4,
+		CanCollide = not open, -- a closed route is physically shut; an open one is checked by zone
+		Parent = parent,
+	})
+	local previous = BiomeConfig.Tiers[connection.To - 1]
+	local boss = previous and previous.BossKey and CombatConfig.Bosses[previous.BossKey]
+	Build.sign(
+		"GateSign",
+		p + Vector3.new(0, 36, 0) - into * 3,
+		-into,
+		Vector2.new(24, 6),
+		string.format(
+			"%s\nLevel %d + defeat %s\n%s",
+			string.upper(info.Name),
+			info.MinLevel,
+			if boss then boss.DisplayName else "the previous boss",
+			if open then "" else "(closed)"
+		),
+		parent,
+		if open then Color3.fromRGB(120, 230, 210) else Color3.fromRGB(255, 120, 120)
+	)
 end
 
 local function buildConnections(world: Instance)
@@ -760,43 +904,8 @@ local function buildConnections(world: Instance)
 			connections
 		)
 		local destination = connection.To
-		if type(destination) == "number" and connection.From ~= "Cave" then
-			local info = BiomeConfig.Tiers[destination]
-			if connection.From == 1 then
-				-- a closed gate on the boundary wall with the real requirements
-				Build.part({
-					Name = "GateFrame",
-					Size = Vector3.new(4, 30, 34),
-					Position = p + Vector3.new(-4, 15, 0),
-					Color = Color3.fromRGB(60, 60, 70),
-					Material = Enum.Material.DiamondPlate,
-					Parent = connections,
-				})
-				Build.part({
-					Name = "GateBarrier",
-					Size = Vector3.new(2, 24, 26),
-					Position = p + Vector3.new(-6, 12, 0),
-					Color = Color3.fromRGB(255, 60, 60),
-					Material = Enum.Material.ForceField,
-					Transparency = 0.3,
-					Parent = connections,
-				})
-				Build.sign(
-					"GateSign",
-					p + Vector3.new(-8, 26, 0),
-					Vector3.new(-1, 0, 0),
-					Vector2.new(20, 5),
-					string.format(
-						"%s\nLevel %d + defeat %s\n%s",
-						string.upper(info.Name),
-						info.MinLevel,
-						"The Rot King",
-						if info.Implemented then "" else "(coming soon)"
-					),
-					connections,
-					Color3.fromRGB(255, 120, 120)
-				)
-			end
+		if type(destination) == "number" and connection.From ~= "Cave" and connection.Kind == "Gate" then
+			buildGate(connections, connection, BiomeConfig.Tiers[destination])
 		end
 	end
 end
@@ -926,7 +1035,7 @@ local function buildCaveDecor(parent: Instance, room: any)
 			})
 		end
 	elseif landmark == "GlowingNests" then
-		for i = 1, 4 do
+		for _ = 1, 4 do
 			Build.disc(
 				"Nest",
 				base + Vector3.new(rng:NextNumber(-14, 14), 0.3, rng:NextNumber(-12, 12)),
@@ -978,7 +1087,7 @@ local function buildCaveDecor(parent: Instance, room: any)
 			Parent = parent,
 		})
 	elseif landmark == "CandleCell" then
-		for i = 1, 6 do
+		for _ = 1, 6 do
 			Build.part({
 				Name = "Candle",
 				Size = Vector3.new(0.6, 1.5, 0.6),
@@ -1001,7 +1110,7 @@ local function buildCaveDecor(parent: Instance, room: any)
 			})
 		end
 	elseif landmark == "ResearchCamp" or landmark == "CollapsedCrates" then
-		for i = 1, 4 do
+		for _ = 1, 4 do
 			Build.part({
 				Name = "Crate",
 				Size = Vector3.new(4, 4, 4),
@@ -1013,7 +1122,7 @@ local function buildCaveDecor(parent: Instance, room: any)
 			})
 		end
 	elseif landmark == "DrippingStone" then
-		for i = 1, 5 do
+		for _ = 1, 5 do
 			Build.part({
 				Name = "Stalactite",
 				Size = Vector3.new(2, 6, 2),
@@ -1349,6 +1458,18 @@ end
 -- Builds Workspace.World. Returns it. `terrainAllowed` = the place's terrain was empty.
 function WorldGenerator.generate(terrainAllowed: boolean): Model
 	writeTerrain = terrainAllowed
+	local sun = game:GetService("Lighting")
+	sun.GlobalShadows = true
+	sun.ShadowSoftness = 0.28
+	sun.OutdoorAmbient = Color3.fromRGB(159, 164, 183)
+	sun.Ambient = Color3.fromRGB(126, 128, 148)
+	sun.EnvironmentDiffuseScale = 0.42
+	sun.EnvironmentSpecularScale = 0.35
+	sun.Brightness = 2.64
+	sun.ClockTime = 14.7
+	sun.GeographicLatitude = 28
+	sun.ExposureCompensation = 0.23
+
 	avoid = {}
 	clearAreas = {}
 	local world = Instance.new("Model")
@@ -1356,15 +1477,34 @@ function WorldGenerator.generate(terrainAllowed: boolean): Model
 	world:SetAttribute("MH_Generated", true)
 	world.Parent = workspace
 	buildHub(world)
+	Flora.horizon(world)
 	local biomes = folder("Biomes", world)
 	local t1 = folder("Tier1", biomes)
 	local zones = WorldLogic.buildZones(MapLayout.HubZone, WorldConfig, CaveConfig)
 	buildTier1Terrain()
+	-- Replace grass only on newly generated terrain, below the paved district.
+	fillBox(Vector3.new(-148, -8, -148), Vector3.new(148, 4, 212), Enum.Material.Air)
+	fillBox(Vector3.new(-150, -16, 206), Vector3.new(150, 0, 300), Enum.Material.LeafyGrass)
 	buildCave(world) -- before scatter: cave entrances and courses are avoid points
 	buildTier1Features(t1)
-	buildTier1Gameplay(t1, zones)
+	keepClear(Vector3.new(380, 16, -540), 60)
+	reserveGameplaySpots() -- before the Tier 2-4 scenery, so props never land on arenas or NPCs
+	TierWorld.build({
+		fillBox = fillBox,
+		fillBall = fillBall,
+		fillOriented = fillOriented,
+		folder = folder,
+		keepClear = keepClear,
+		addAvoid = function(p: Vector3)
+			table.insert(avoid, p)
+		end,
+		nearAvoid = nearAvoid,
+		rng = rng,
+		surfaceBottom = SURFACE_BOTTOM,
+		wallHeight = WALL_HEIGHT,
+	}, biomes)
+	buildGameplay(biomes, zones)
 	buildVegetation(t1)
-	buildFutureTiers(biomes)
 	buildConnections(world)
 	buildReserved(world)
 	return world

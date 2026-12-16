@@ -2,6 +2,152 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-16 — Terraced research campus
+
+### What changed
+* Extended the existing generated map on `feature/hub-visual-overhaul`. No save migration, new dependencies or paid assets. Kept the gameplay services, zone unlock checks, lab ownership and five interactive counters.
+* The generated arrival is on the promenade. A brief shoulder view frames the animated helix, first lab and arena. Respawns use the assigned lab. The owner marker and local door now find labs in `Runtime.PlayerBases`.
+* Added the southern gardens, a westbound radio trail, three forest approaches, and ascending terrain with adapted landmarks, canyons, routes, hazards and parkour. The decorative horizon echoes the concept, while the actual industrial region remains east and the crystal region west.
+* Added field-suit cosmetics, a new Spore Blaster appearance, six lab displays, two animated specimens, a five-slot HUD, MENU, and a compact RANKS panel sorted by level on the current server. The arena leaderboard is independent.
+* Project assets are generated from the source at Play. The default place opens with a bare edit view. A pre-existing authored World still takes priority in Auto mode.
+
+### Checks performed
+* 359 Luau tests passed. Luau LSP analysis of src returned no errors. Selene and StyLua checked the changed gameplay sources.
+* Opened the Rojo export in desktop Studio and used MCP in solo Play with MockStore. The 22 services started. Counted 16 complete labs, 5 station markers, 8 display anchors, 128 enemy and 129 capsule spawn markers.
+* Ran `tools/studio_campus_check.luau` in the server context. All 38 routes succeeded with a 2-stud radius, 5-stud high agent and jumping disabled. Also sampled Terrain on 14 paths and fixed overhanging rock at both canyon exits. A route result measures geometry only.
+* Clicked MENU, RANKS, close, and slot two to equip and unequip. Activated the arena prompt and observed the arena panel. Verified the camera offset resets, the owner door is passable, death respawns the player at the lab, and ReducedMotion pauses the helix.
+* Built and posed all 84 species-stage combinations in Studio, checked cosmetic collision flags and inspected real screenshots. Observed the 70-part field outfit on R15. A synthetic classic rig passed a repeat-fit and weld check. No full R6 playthrough.
+* The isolated MCP module context could not read the running MapService cache. Counts above were measured directly from live tagged instances. The Studio log also reports a content type mismatch for asset 203785492 during startup. The literal ID is absent from the source and the exported place.
+* Open checks include multiplayer ownership, a complete progression playthrough, phones, gamepads and performance at capacity. No live data, upload or publishing. The optional Lune smoke suite was not run.
+
+## 2026-12-16: Final design, Stage H: codex, zone atmosphere, final docs and morning handoff
+Last stage of the FINAL MASTER PROMPT run. Start with docs/MORNING_HANDOFF.md.
+
+### Built
+* `CodexController` (I key, CODEX button): **Index** tab shows every discovered species as a 3D
+  preview of the real `CreatureFactory` model with Stage 1/2/3 buttons; undiscovered species are a
+  black silhouette with "???", undiscovered Exiled species are hidden. **Map** tab shows one card per
+  tier (level range, open/locked reason, boss name, "you are here").
+* `BiomeConfig.Atmosphere` + `AtmosphereController`: a local Atmosphere and colour grading per zone,
+  tweened over 2 s (instant with Reduced motion). It does nothing if the place already has its own
+  Atmosphere, so an authored map keeps its look.
+* Help text in Settings lists every key binding.
+* Docs: GAME_DESIGN.md rewritten for the final design; new docs/IMPLEMENTATION_STATUS.md,
+  docs/ASSET_CATALOG.md, docs/TEST_REPORT.md, docs/STUDIO_SETUP.md, docs/MORNING_HANDOFF.md; README
+  updated (PvE, keys, configs, test count, build path).
+
+### Verified (outside Roblox only)
+* `luau tests/run.luau`: 356 passed, 0 failed. luau-lsp: 0 errors. `stylua --check`: clean.
+  `rojo build`: OK. Lune map / animator / weapon smoke tests: 0 failures. No `rbxassetid` in `src`.
+* The codex and atmosphere were type-checked only. **NOT RUN — requires Roblox Studio.**
+
+## 2026-12-16: Final design, Stage G: server events, disabled monetization, tutorial, settings, UI theme
+
+Branch `feature/full-game-foundation`. Not merged, no PR.
+
+### Server events (`EventConfig`, `EventLogic` (pure), `EventService`, `EventController`)
+* One event at a time, every 15-25 min (first one ~8 min after start; Studio runs use x0.1 delays so a full cycle can be watched). Each event is announced 45 s ahead, picks a tier that at least one player on the server can enter (weighted by how many can), and cleans up everything it created when it ends, even with no participants.
+* **Mutation Outbreak**: the tier's elites spawn at 4 enemy spawn points for 5 min. **Containment Breach**: one of the tier's minibosses at a random spot, a co-op fight that ends when it falls. **Capsule Storm**: 4 waves of 4 capsules with the `LootTables.Event` weights (no paid odds). **Exiled Signal** (tier 2+ only): a beacon to search for, with a hold prompt that the server checks for distance and zone. **Toxic Night**: night lighting and x1.5 hazard damage in one tier.
+* Participation (kills of event enemies, seconds spent in the event tier, or finding the signal) is tracked per event instance. The reward (coins and XP x tier value, plus the tier material) is claimed exactly once per player per event (`EventLogic.claim`, then a grant with no yield).
+* `EnemyService:SpawnEventEnemy / ClearEvent / SetHazardScale`. Event enemies never respawn, and `EnemyKilled` carries the event tag.
+* Client: a non-blocking banner (top-right) with a countdown and a TRACK toggle (compass direction and distance). It only reads the attributes on `Workspace.Runtime.Events`.
+
+### Monetization: built, but disabled (`MonetizationConfig`, `MonetizationLogic` (pure), `MonetizationService`)
+* Every product and pass `Id` is nil, so nothing can be bought or granted, the store shows "Not available yet", and `ProcessReceipt` answers NotProcessedYet for every receipt. No made-up ids.
+* Ready for real ids: 2 boosts (2x XP / 1.5x coins for 30 min, extended up to 6 h, never stacked; coin boosts only multiply kills, quests and events, never selling or lab income), and 2 cosmetic passes (their perks only set an attribute, and no visuals are built yet).
+* Receipt flow: grant and record the receipt with no yield in between, then save (`PlayerDataService:SaveNow`), and report PurchaseGranted only after the save succeeds. Receipts are idempotent and receipts older than 60 days are pruned. Data: `Purchases.Boosts` was added to the unreleased v4 shape (default, reconcile and sanitize, with a test).
+* Dev tools (`DevService`, the dev panel): Studio only **and** only on the in-memory mock store. They offer start event, `[TEST]` mock purchases, coins and XP. Ordinary players never see the panel.
+
+### Tutorial and settings (`TutorialConfig`, `TutorialLogic`, `SettingsLogic` (pure), `PlayerMetaService`, `MetaController`)
+* 6 objectives (leave the hub, first kill, first capsule deposited, team a mutant, meet an NPC, level 3). They are evaluated on the server from saved data and the live zone, saved in `data.Tutorial`, and can be skipped or restarted. There are no rewards, so they cannot be farmed.
+* Settings: reduced motion (drops the hit flash), and music / effects volume on the SoundGroups "Music" / "Effects". There are no sounds yet, and the panel says so. The server stores only known keys, type-checked and clamped. O key or the SETTINGS button; a short help text.
+* UI theme: UIKit colours are now dark slate, warm text, teal accent and amber warnings. The old key names are kept, so every screen picks up the theme. New `UIKit.window` (titled panel with an accent bar and close button), `UIKit.stroke`, `UIKit.setEnabled` (disabled state with a reason), and `UIKit.Fonts`.
+
+### Verified (outside Roblox only)
+* `luau tests/run.luau`: **356 passed, 0 failed** (new: Event.spec, Meta.spec; DataSchema.spec covers Boosts).
+* `luau-lsp analyze` (Roblox definitions): 0 errors. `stylua --check`: clean. `rojo build`: OK. Lune map / animator / weapon smoke tests: 0 failures.
+* **NOT RUN, requires Roblox Studio**: every event end to end (spawns, beacons, lighting restore, rewards), the receipt flow (needs real product ids on a published place), the tutorial tracker, the settings and store windows on phone layouts, and the dev panel.
+
+## 2026-12-16: Final design, Stage E: tiers 2-4, enemy behaviours, the four bosses
+
+Branch `feature/full-game-foundation`. Not merged, no PR.
+
+### World (generated map)
+* `server/World/TierWorld.luau` builds Toxic Wasteland (T2, east), Crystal Expanse (T3, west, two canyons with bridges) and Forbidden Summit (T4, north mesa on three terraces at y 80 / 100 / 120), plus the T2->T3 ridge and the T3->T4 summit trail. The terrain is greybox, made only from Terrain fills and Parts at runtime in `Workspace.Runtime`.
+* `WorldGenerator.buildGameplay` now places markers for every tier: 13 boss arenas, guardians, enemy groups, capsule regions, 6 hidden ("lucky") capsule sites, 3 field-research NPC camps and quest objects. Gates (`buildConnections`) are force fields that are solid only for players who may not pass. The zone ejection in `ProgressionService` still enforces the gates server-side.
+* 13 environmental hazards (`WorldConfig.Hazards`): acid pools, vent pulses, crystal and frost pulses, with a visible warning phase before damage (`WorldLogic.hazardPhase / inHazard`, ticked every 0.5 s on the server).
+
+### Enemies and bosses
+* T2-T4 each have 3 ordinary archetypes (Melee, Charger, Ranged), an elite, a capsule guardian, 2 minibosses and a main boss (`CombatConfig`, real stats instead of T1 scaling). New behaviours in `EnemyService`: **Charger** (telegraphed dash), **Ranged** (telegraphed shot that needs line of sight; keeps its distance), **Node** (shield pylons).
+* Bosses use a data-driven attack rotation (`BossLogic`, pure and tested): Slam, Rush, Cone, Lanes (safe lanes are never adjacent), Beam, Burst, Sweep (always has gaps) and Adds. Each attack shows a telegraph (`server/World/Telegraph.luau`) for at least 1 s before damage. Phases unlock attacks and speed them up.
+  * **Brambleback Warden** (T1, id `Tier1Boss` kept): slam, rush with a recovery window, sprout adds, and a heartwood shield at 60% / 30% (destroy 2 nodes; the boss takes 15% damage until then).
+  * **Furnace Maw** (T2): cone, vent lanes, slam, adds in phase 2.
+  * **Prism Revenant** (T3): hovers, beam, burst, rotating prism-core shields at 75 / 50 / 25%.
+  * **ZERO Designate** (T4): 3 phases, sweeps with gaps, lanes, rush, phase-target shields at 66% / 33%.
+* Adds and shield nodes give no rewards, never respawn and are removed on boss death or reset.
+* **Co-op scaling**: boss max HP x(1 + 0.6 per extra active contributor), at most 5 counted. It is rescanned every 2 s and keeps the HP fraction. Participation for loot uses the unscaled HP, so a group is not punished.
+* `CombatService:DamageEnemy` respects a `DamageTaken` model attribute (shields, recovery windows).
+* `ModelFactory.createEnemy` gives every `Look` its own primitive silhouette (Crawler, Quadruped, Spitter, Brute, Floater, Sentinel, Crystal, Warden, Reptile, Revenant, Apex). The Body ball stays the only hitbox; decorations are massless and do not collide or block raycasts.
+* `client/Controllers/BossBarController.luau`: a boss bar for the nearest boss within 140 studs (HP, phase x/y, shield state, co-op multiplier). It only reads.
+
+### Quests, loot, economy
+* Chapter CH5 "Field Reports": 3 NPCs and 9 quests (3 per tier), including one parkour climb per tier (`CaveConfig.SurfaceCourses`) and a boss kill per tier. New tier loot materials, boss trophies and relics in `EconomyConfig.LootItems`; enchantment drop entries for every new enemy and boss.
+* `tools/economy_sim.luau` now uses the real T2-T4 enemies, skips adds and nodes, and places quests without a `Tier` field by their required level. Cumulative progression: 4.0 / 9.7 / 20.1 / 44.9 h (targets 4 / 10 / 21 / 46). See BALANCING.md.
+
+### Verified (outside Roblox only)
+* `luau tests/run.luau`: **331 passed, 0 failed** (new: Boss.spec; World/ProgressionTiers/Quest specs extended for tiers 2-4).
+* `luau-lsp analyze` (Roblox definitions): 0 errors. `stylua --check`: clean. `rojo build`: OK.
+* Lune: `tools/map_smoke_test.luau` 0 failures (per tier: >=25 enemy spawns, >=28 capsule spawns, 2 lucky sites for T2+; 13 arenas, 9 guardians, 11 NPCs, 9 courses). `tools/animator_smoke.luau` 84 rigs, 0 failures. `tools/weapon_smoke.luau` 30 weapons, 0 failures.
+* `luau tools/economy_sim.luau`, `luau tools/arena_sim.luau`, `luau tools/balance_report.luau`.
+* **NOT RUN, requires Roblox Studio**: everything that moves. This covers boss attacks and telegraph timing, charger dashes and ranged line of sight in real terrain, hazard damage, shield nodes and the ForceField bubble, co-op rescaling, the enemy silhouettes (the offsets were checked by reading the code only), the boss bar, the generated terrain of tiers 2-4 (walkability of ramps, the canyon bridges, the summit trail), and gate force fields.
+
+## 2026-12-16: Final design, Stages C, F and D: companions, ranked arena, gear catalog and economy retune
+
+Branch `feature/full-game-foundation`. Not merged, no PR.
+
+### Stage C: mutant team in combat, evolution, lab income
+* `CompanionService` deploys the backpack team when PvE combat starts and recalls it when combat ends or the hunter enters parkour. One 0.5 s server loop serves all players (nearest enemy, damage through `CombatService:DamageEnemy`, heal pulses, tank guard, support boost). Contributions have diminishing returns (`CompanionLogic`, 0.82^k) so 10 slots are not 10x damage; role diversity adds up to +20%.
+* Client: `CompanionController` renders the team locally (LOD caps, formation behind the hunter); `Shared/Art/CreatureAnimator` animates the procedural creatures (attack/hit/reveal/recall clips via `workspace:BulkMoveTo`).
+* Team UI (team/unteam, train, evolve, favourite, sell), evolution catalysts (`MaterialConfig`: Adaptation Gel, Apex Core), offline lab income capped at 90 min.
+
+### Stage F: ranked 1v1 mutant arena (the only PvP)
+* Pure rules: `BattleLogic` (3 mutants per side, normalized role stats, energy 3/+1/max 5, affinity x1.2/x0.85, 25-turn limit) and `RankLogic` (Iron..Titanium IV-I, Overlord, Dominion/Apex caps, hidden MMR, RP clamps, Gold floor, anti-farm, 8-week seasons, exactly-once results). `tools/arena_sim.luau` balance run: species win rates 39-63%.
+* `ArenaService`: practice vs bot, same-server ranked queue, turn deadlines, forfeit/abort on leave, BindToClose aborts, season roll and title claims, OrderedDataStore leaderboard. **Cross-server matchmaking is not implemented** (`CrossServerEnabled = false`), see docs/ARENA.md.
+* `ArenaController` (K key / HUD button): lobby with team picker (owned, discovered, loaners), queue, battle screen (viewport, HP, energy, timer, moves, switches, log), result screen.
+
+### Stage D: gear catalog and economy retune
+* **30 weapons** (`CombatConfig.Weapons`): Blade / Striker / Maul and Rapid / Bolter / Launcher in every tier plus elite overflow items; levels 1-5 (+15%), upgrades to level 3+ need the tier's material (Bark Resin, Slag Plate, Prism Shard, Zero Isotope, dropped by that tier's enemies). Two weapon slots (`Equipment.EquippedMelee/EquippedRanged`, unreleased v4 shape, repaired by `GearLogic.repair`).
+* **15 armors**: Light / Balanced / Heavy per tier + elites, Defense with `damage x 100 / (100 + Defense)`, armor speed bonus/penalty, 80% total reduction cap, minimum 1 damage, whole-number damage.
+* **Consumables**: Field/Nano Medkit, Adrenal Shot (+15% damage) and Shell Tonic (+10% reduction) boosts (PvE only, server attributes).
+* `GearLogic` (pure): level + boss gates, upgrade cost, sell rules (starter and equipped gear protected), slot validation, load repair (old level-10 weapons clamped to 5 with a coin refund).
+* Shop UI: tier filter, DPS/HP comparison against the equipped item, lock reasons, two-click sell confirm. `Shared/Art/WeaponArt` gives every archetype its own silhouette.
+* **Economy retune** driven by the new `tools/economy_sim.luau` (see BALANCING.md): lab income cut ~60x and compressed, mutation multipliers 1-3, saved mutants resynced on load, T1 enemy coins 10-30 and HP x2.5, player HP +12/level, XP curve calibrated so tiers take 4 / 6 / 11 / 25 h, T3/T4 prices x0.3 / x0.18.
+
+### Verified (outside Roblox only)
+* `luau tests/run.luau`: **303 passed, 0 failed** (new: Arena.spec, Companion.spec, Gear.spec).
+* `luau-lsp analyze` (Roblox definitions): 0 errors. `stylua --check`: clean. `rojo build`: OK.
+* Lune: `tools/map_smoke_test.luau` 0 failures, `tools/animator_smoke.luau` 84 rigs 0 failures, `tools/weapon_smoke.luau` 30 weapons 0 failures.
+* `luau tools/economy_sim.luau`, `luau tools/arena_sim.luau`, `luau tools/balance_report.luau` (0 overlap violations).
+* **NOT RUN, requires Roblox Studio**: companion deploy/recall and animation, arena remotes/UI/leaderboard/leave paths, weapon hold angle (`WeaponArt` TIP/Grip), equip/sell flows, boosts, armor speed, all kill times in live play.
+
+## 2026-12-16: Final design, Stage A: PvE-only world, data v4, capsule carrier, mutant team
+
+Branch `feature/full-game-foundation` (from v0.3 `b3f1454`). Implements the final master prompt, which replaces older design decisions. Not merged, no PR.
+
+### Changed
+* **Open-world PvP removed.** `PvPService`, `PvPRules`, `PvPConfig`, `CapsuleLossPolicy` and their tests are deleted. `CombatStateService` keeps only PvE combat state (combat tag 8 s, boss 20 s, `CombatStarted`/`CombatEnded` signals for future companion deploy/recall, `CombatStatus` HUD text). Player hits are ignored by `CombatService`. The only PvP will be the ranked mutant arena (Stage F).
+* **Capsule Carrier** (`CarrierLogic`, `EquipmentConfig.Carriers`): capsules are carried by the carrier (starts at 1 slot, 10 carriers up to 10 slots, same tier ranges as backpacks). The **backpack is now the mutant team** (`TeamLogic`, `data.Team`, `SetTeam` remote; lab-placed mutants cannot be in the team).
+* **Death never loses capsules to other players**: all carried capsules drop as an owner-only recovery cache for 90 s, then despawn. A voluntary drop is reserved for its owner for 90 s, then public.
+* **In-flight persistence**: every carried capsule is mirrored in `data.Carrier.InFlight` in the same step as the ledger change; disconnect keeps them (`Ledger.releaseCarried`), the next join restores them (`Ledger.restoreCarried`, ids are never created twice).
+* **Rarity table** 55/27/12/4.5/1.2/0.27/0.03 and final colours; Tier 2 value multiplier 2.5; backpack prices to the final economy ranges.
+* **Data v4** (`DataSchema` migration 3→4, `LoadPipeline`): carriers granted from owned backpacks (old capsule capacity is kept), species ids for old mutants, index remap, mutant level/xp/stage/favorite, materials, tutorial, settings, arena and purchase records. `tests/DataSchema.spec` runs the real `LoadPipeline`.
+* **Mutant growth** (`MutantGrowth`): levels 1-20, evolution at Lv8/Lv16 with catalysts and coins, income/power multipliers.
+
+### Verified (outside Roblox only)
+* `luau tests/run.luau`: **246 passed, 0 failed** (PvP tests removed, v4 and ledger tests added).
+* `luau-lsp analyze` (Roblox definitions): 0 errors. `stylua`: clean. `rojo build`: OK. `lune run tools/map_smoke_test.luau .`: 0 failures. `lune run tools/creature_dump.luau`: 0 problems.
+* **NOT RUN, requires Roblox Studio**: recovery cache pickup/despawn, disconnect/rejoin restore, the order of `CharacterRemoving` vs `PlayerRemoving` on leave (guarded with `IsDescendantOf(Players)`), HUD text.
+
 ## 2026-12-15: v0.3 world progression update (16 players, world graph, regions, cave storyline)
 
 Branch `feature/world-progression-v03`, created from the v0.2 branch `claude/friendly-cray-85b282` at commit **`9c0a86b`**. It is a **stacked** branch: its PR targets the v0.2 branch and must be merged only **after** v0.2 (PR #1). Neither PR was merged by the agent; `main` is untouched.
@@ -132,3 +278,7 @@ Only outside Roblox: unit tests, type checking, formatting, place build. **Nothi
 
 ### Tooling notes
 * Selene couldn't download Roblox definitions in the build environment (network/TLS), so it was not run. luau-lsp with the official Roblox definitions was used instead.
+
+## 2026-12-16 | Generated campus preview
+Based on 9a9ead0. WorldGenerator and HubKit build paving, gardens, reactor north of spawn, service kiosks and arena. MapBuilder adds lab glazing, lighting, roof and benches in generated mode. ArenaController routes the portal through the existing panel signal. Authored terrain is protected by writeTerrain. No new asset dependencies or data changes.
+Rojo 7.7.0 build succeeded. BioHubPreview Play with MockStore started 22 services. MCP reported 934 SafeHub descendants, Institute, MH_ArenaPortal, Lab_1.Roof and player at (-90, 3.2, -121). Selene on four modules reported zero errors and four warnings. Studio reported asset type mismatch for 203785492. MCP screenshots showed HUD over white in preview, so visual acceptance, camera, interaction, performance and multiplayer QA remain open. No standalone Luau suite or type check. Original Place1 was not modified.

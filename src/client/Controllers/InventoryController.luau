@@ -25,9 +25,12 @@ local Format = require(Shared.Util.Format)
 local Net = require(Shared.Util.Net)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local MutantConfig = require(Shared.Config.MutantConfig)
+local MaterialConfig = require(Shared.Config.MaterialConfig)
 local CombatConfig = require(Shared.Config.CombatConfig)
 local EconomyConfig = require(Shared.Config.EconomyConfig)
 local EconomyMath = require(Shared.Logic.EconomyMath)
+local GearLogic = require(Shared.Logic.GearLogic)
+local CombatMath = require(Shared.Logic.CombatMath)
 
 local Client = script.Parent.Parent
 local ClientState = require(Client.ClientState)
@@ -140,6 +143,55 @@ end
 
 ---------------------------------------------------------------- panel contents
 
+-- Taller row for many actions: title + details on top, a full-width row of buttons below.
+local function actionRow(order: number, title: string, titleColor: Color3, details: string, buttons: { ButtonSpec })
+	local item = UIKit.frame({
+		Size = UDim2.new(1, -8, 0, 96),
+		BackgroundColor3 = C.PanelLight,
+		LayoutOrder = order,
+		Parent = list,
+	})
+	UIKit.corner(item, 6)
+	UIKit.padding(item, 5)
+	UIKit.label({
+		Size = UDim2.fromScale(1, 0.3),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = titleColor,
+		Text = title,
+		MaxTextSize = 20,
+		Parent = item,
+	})
+	UIKit.label({
+		Size = UDim2.fromScale(1, 0.28),
+		Position = UDim2.fromScale(0, 0.3),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = C.Muted,
+		Font = Enum.Font.Gotham,
+		Text = details,
+		MaxTextSize = 15,
+		Parent = item,
+	})
+	local width = 1 / math.max(1, #buttons)
+	for index, spec in buttons do
+		local enabled = spec.Enabled ~= false
+		UIKit.button({
+			Size = UDim2.fromScale(width - 0.01, 0.38),
+			Position = UDim2.fromScale(width * (index - 1), 0.62),
+			BackgroundColor3 = if enabled then spec.Color else C.Gray,
+			AutoButtonColor = enabled,
+			Text = spec.Text,
+			MaxTextSize = 15,
+			Parent = item,
+		}, function()
+			if enabled then
+				spec.OnClick()
+			end
+		end)
+	end
+end
+
+local ROLE_SHORT = { Attacker = "ATK", Tank = "TANK", Healer = "HEAL", Scout = "SCOUT", Support = "SUP" }
+
 local function drawMutants(s: any)
 	local placed = 0
 	for _, m in s.Mutants do
@@ -147,45 +199,128 @@ local function drawMutants(s: any)
 			placed += 1
 		end
 	end
+	local team: { string } = s.Team or {}
+	local teamCapacity = s.TeamCapacity or 1
 	infoLabel.Text = string.format(
-		"In lab: %d/%d   Collection: %d/%d   Income: +%s/s   (place/sell only in safe zones)",
+		"Team: %d/%d   Lab: %d/%d   Owned: %d/%d   Lab income: +%s/min (offline max %s)",
+		#team,
+		teamCapacity,
 		placed,
 		s.MutantSlots,
 		#s.Mutants,
 		s.MaxMutants,
-		Format.abbreviate(s.IncomePerSecond)
+		Format.abbreviate(s.IncomePerSecond * 60),
+		Format.time(s.OfflineIncomeCapSeconds or 0)
 	)
 	if #s.Mutants == 0 then
 		header(1, "No mutants yet. Bring a capsule to your lab and a scientist will research it.")
 		return
 	end
-	for index, m in s.Mutants do
+	-- Materials line
+	local materialText = {}
+	for id, count in s.Materials or {} do
+		local info = MaterialConfig.Materials[id]
+		table.insert(materialText, string.format("%s x%d", if info then info.DisplayName else id, count))
+	end
+	table.sort(materialText)
+	header(
+		1,
+		"Team mutants fight beside you. Lab mutants earn coins. Catalysts: "
+			.. (if #materialText > 0 then table.concat(materialText, ", ") else "none yet")
+	)
+
+	-- Team first, then lab, then storage (the server already sorts by lab + income).
+	local ordered = table.clone(s.Mutants)
+	table.sort(ordered, function(a: any, b: any): boolean
+		local function group(m: any): number
+			return if m.InTeam then 0 elseif m.Placed then 1 else 2
+		end
+		if group(a) ~= group(b) then
+			return group(a) < group(b)
+		end
+		return false
+	end)
+	for index, m in ordered do
 		local mutation = MutantConfig.Mutations[m.Mutation]
 		local mutationText = if m.Mutation ~= "Normal" and mutation then mutation.DisplayName .. " " else ""
-		local title = string.format("%s%s (%s, Tier %d)", mutationText, m.Species, rarityName(m.Rarity), m.Tier)
+		local title = string.format(
+			"%s%s%s  Lv %d  (%s, T%d, %s)%s",
+			if m.Favorite then "* " else "",
+			mutationText,
+			m.StageName or m.Species,
+			m.Level or 1,
+			rarityName(m.Rarity),
+			m.Tier,
+			ROLE_SHORT[m.Role] or m.Role or "?",
+			if m.Origin == "Exiled" then "  [EXILED]" else ""
+		)
+		local where = if m.InTeam then "In team" elseif m.Placed then "In lab, slot " .. tostring(m.Slot) else "Stored"
+		local xpText = if (m.XpToNext or 0) > 0 then string.format("XP %d/%d", m.Xp, m.XpToNext) else "Max level"
 		local details = string.format(
-			"+%s/s   %s",
-			Format.abbreviate(m.Income),
-			if m.Placed then "In lab, slot " .. tostring(m.Slot) else "Stored"
+			"%s   +%s/min in lab   %s   %s",
+			where,
+			Format.abbreviate(m.Income * 60),
+			xpText,
+			if m.EvolveText then "Next form: " .. m.EvolveText else "Fully evolved"
 		)
 		local id = m.Id
-		row(index, title, rarityColor(m.Rarity), details, {
+		local buttons: { ButtonSpec } = {
 			{
-				Text = if m.Placed then "Store" else "Place",
+				Text = if m.InTeam then "Unteam" else "Team",
+				Color = C.Green,
+				Enabled = m.InTeam or (not m.Placed and #team < teamCapacity),
+				OnClick = function()
+					local newTeam = table.clone(team)
+					local at = table.find(newTeam, id)
+					if at then
+						table.remove(newTeam, at)
+					else
+						table.insert(newTeam, id)
+					end
+					fire("SetTeam", newTeam) -- the server validates everything
+				end,
+			},
+			{
+				Text = if m.Placed then "Unassign" else "To lab",
 				Color = C.Blue,
-				Enabled = m.Placed or placed < s.MutantSlots,
+				Enabled = m.Placed or (not m.InTeam and placed < s.MutantSlots),
 				OnClick = function()
 					fire("PlaceMutant", id, not m.Placed)
 				end,
 			},
 			{
+				Text = if m.TrainCost then "Train " .. Format.abbreviate(m.TrainCost) else "Max Lv",
+				Color = C.Blue,
+				Enabled = m.TrainCost ~= nil and coins() >= m.TrainCost,
+				OnClick = function()
+					fire("TrainMutant", id)
+				end,
+			},
+			{
+				Text = if m.EvolveText then "Evolve" else "Apex",
+				Color = C.Yellow,
+				Enabled = m.EvolveReady == true,
+				OnClick = function()
+					fire("EvolveMutant", id)
+				end,
+			},
+			{
+				Text = if m.Favorite then "Unfav" else "Fav",
+				Color = C.Gray,
+				OnClick = function()
+					fire("FavoriteMutant", id, not m.Favorite)
+				end,
+			},
+			{
 				Text = "Sell " .. Format.abbreviate(m.SellValue),
 				Color = C.Red,
+				Enabled = not m.Favorite and not m.InTeam,
 				OnClick = function()
 					fire("SellMutant", id)
 				end,
 			},
-		})
+		}
+		actionRow(index + 1, title, rarityColor(m.Rarity), details, buttons)
 	end
 end
 
@@ -260,88 +395,245 @@ local function drawScientists(s: any)
 	})
 end
 
+-- "Tier1Boss" -> "Tier 1 boss"
+local function bossName(bossKey: string?): string
+	if not bossKey then
+		return ""
+	end
+	local tier = string.match(bossKey, "^Tier(%d+)Boss$")
+	return if tier then "Tier " .. tier .. " boss" else bossKey
+end
+
+local BUY_BLOCK_TEXT: { [string]: string } = { Level = "Level too low", Boss = "Boss needed", Coins = "Need coins" }
+
+-- Shop filter: tiers up to the player's own tier + 1 by default ("All tiers" shows the rest).
+local shopShowAll = false
+-- Two-click sell confirmation: the first click arms it, the second (within 5 s) sends SellGear.
+local pendingSell: { Key: string, At: number }? = nil
+
+-- A view of the snapshot shaped like saved data, so the shared GearLogic rules can label buttons.
+-- (Display only: the server checks the same rules on its own data.)
+local function gearData(s: any): any
+	return {
+		Level = s.Level,
+		Coins = coins(),
+		DefeatedBosses = s.DefeatedBosses or {},
+		Materials = s.Materials or {},
+		Equipment = {
+			WeaponLevels = s.WeaponLevels,
+			EquippedMelee = s.EquippedMelee,
+			EquippedRanged = s.EquippedRanged,
+			OwnedArmor = s.OwnedArmor,
+			EquippedArmor = s.EquippedArmor,
+		},
+	}
+end
+
+local function sellButton(kind: string, itemId: string, price: number, enabled: boolean): ButtonSpec
+	local key = kind .. ":" .. itemId
+	local armed = pendingSell ~= nil and pendingSell.Key == key and os.clock() - pendingSell.At < 5
+	return {
+		Text = if armed then "Confirm " .. Format.abbreviate(price) else "Sell " .. Format.abbreviate(price),
+		Color = C.Red,
+		Enabled = enabled,
+		OnClick = function()
+			if armed then
+				pendingSell = nil
+				fire("SellGear", kind, itemId)
+			else
+				pendingSell = { Key = key, At = os.clock() }
+				ClientState.Changed:Fire(ClientState.Snapshot) -- redraw with the armed button
+			end
+		end,
+	}
+end
+
 local function drawShop(s: any)
+	local d = gearData(s)
+	local playerTier = math.clamp(math.ceil(s.Level / 10), 1, 4)
+	local maxTier = if shopShowAll then 4 else math.min(4, playerTier + 1)
 	infoLabel.Text = string.format(
-		"Rating %d. Buying needs you to stand at the shop counter; armor changes only in safe zones.",
-		s.Rating
+		"Rating %d. Buy/sell at the shop counter; equip only in safe zones. Showing tiers 1-%d.",
+		s.Rating,
+		maxTier
 	)
 	local order = 0
 	local function nextOrder(): number
 		order += 1
 		return order
 	end
+	row(nextOrder(), "Filter", C.Muted, "Higher tiers need the previous tier's boss.", {
+		{
+			Text = if shopShowAll then "Near tiers" else "All tiers",
+			Color = C.PanelLight,
+			OnClick = function()
+				shopShowAll = not shopShowAll
+				ClientState.Changed:Fire(ClientState.Snapshot)
+			end,
+		},
+	})
 
+	-- Weapons ---------------------------------------------------------------------------------
+	for _, kind in { "Melee", "Ranged" } do
+		local equippedId = if kind == "Melee" then s.EquippedMelee else s.EquippedRanged
+		local equippedDps = if equippedId
+			then CombatMath.weaponDps(equippedId, s.WeaponLevels[equippedId] or 1, CombatConfig)
+			else 0
+		header(nextOrder(), kind .. " weapons")
+		for _, weaponId in CombatConfig.WeaponOrder do
+			local weapon = CombatConfig.Weapons[weaponId]
+			local level = s.WeaponLevels[weaponId]
+			if weapon.Kind == kind and (weapon.Tier <= maxTier or level) then
+				local dps = CombatMath.weaponDps(weaponId, level or 1, CombatConfig)
+				local diff = dps - equippedDps
+				local req = weapon.Requirements
+				local details = string.format(
+					"T%d %s | %.0f dmg every %.2fs = %.0f DPS (%s%.0f vs equipped) | range %d | lvl %d%s",
+					weapon.Tier,
+					weapon.Archetype,
+					CombatMath.weaponDamage(weaponId, level or 1, CombatConfig),
+					weapon.Cooldown,
+					dps,
+					if diff >= 0 then "+" else "",
+					diff,
+					weapon.Range,
+					req.MinLevel,
+					if req.BossKey then ", " .. bossName(req.BossKey) else ""
+				)
+				local buttons: { ButtonSpec } = {}
+				if level then
+					local isEquipped = weaponId == equippedId
+					table.insert(buttons, {
+						Text = if isEquipped then "Equipped" else "Equip",
+						Color = C.Blue,
+						Enabled = not isEquipped,
+						OnClick = function()
+							fire("EquipWeapon", weaponId)
+						end,
+					})
+					local cost, materialId, materialCount = GearLogic.upgradeCost(weapon, level, CombatConfig)
+					local haveMaterial = not materialId or (d.Materials[materialId] or 0) >= materialCount
+					local materialText = ""
+					if materialId then
+						local info = MaterialConfig.Materials[materialId]
+						materialText =
+							string.format(" +%d %s", materialCount, if info then info.DisplayName else materialId)
+					end
+					table.insert(buttons, {
+						Text = if cost
+							then string.format("Lv%d: %s%s", level + 1, Format.abbreviate(cost), materialText)
+							else "MAX",
+						Color = C.Green,
+						Enabled = cost ~= nil and coins() >= cost and haveMaterial,
+						OnClick = function()
+							fire("UpgradeWeapon", weaponId)
+						end,
+					})
+					if weapon.Cost > 0 then
+						table.insert(
+							buttons,
+							sellButton(
+								"Weapon",
+								weaponId,
+								GearLogic.sellPrice(weapon.Cost, CombatConfig),
+								not isEquipped
+							)
+						)
+					end
+				else
+					local ok, reason = GearLogic.canBuyWeapon(d, weaponId, CombatConfig)
+					table.insert(buttons, {
+						Text = if ok
+							then "Buy " .. Format.abbreviate(weapon.Cost)
+							else (BUY_BLOCK_TEXT[reason or ""] or "Locked") .. " (" .. Format.abbreviate(
+								weapon.Cost
+							) .. ")",
+						Color = C.Green,
+						Enabled = ok,
+						OnClick = function()
+							fire("BuyItem", weaponId)
+						end,
+					})
+				end
+				local title = weapon.DisplayName
+					.. (if level then string.format("  Lv%d/%d", level, weapon.MaxLevel) else "")
+				actionRow(nextOrder(), title, UIKit.rgb(weapon.Color), details, buttons)
+			end
+		end
+	end
+
+	-- Armor -----------------------------------------------------------------------------------
 	header(nextOrder(), "Armor")
+	local current = CombatConfig.Armor[s.EquippedArmor] or CombatConfig.Armor.None
 	for _, armorId in CombatConfig.ArmorOrder do
 		local armor = CombatConfig.Armor[armorId]
 		local owned = armorId == "None" or s.OwnedArmor[armorId] == true
-		local equipped = s.EquippedArmor == armorId
-		local details = string.format(
-			"+%d HP, -%d%% damage taken, needs level %d",
-			armor.BonusHealth,
-			math.floor(armor.DamageReduction * 100 + 0.5),
-			armor.MinLevel
-		)
-		local button: ButtonSpec = { Text = "", Color = C.Gray, OnClick = function() end }
-		if equipped then
-			button = { Text = "Equipped", Color = C.Gray, Enabled = false, OnClick = function() end } :: ButtonSpec
-		elseif owned then
-			button = {
-				Text = "Equip",
-				Color = C.Blue,
-				OnClick = function()
-					fire("EquipArmor", armorId)
-				end,
-			} :: ButtonSpec
-		else
-			button = {
-				Text = "Buy " .. Format.abbreviate(armor.Cost),
-				Color = C.Green,
-				Enabled = coins() >= armor.Cost and s.Level >= armor.MinLevel,
-				OnClick = function()
-					fire("BuyItem", armorId)
-				end,
-			} :: ButtonSpec
+		if armor.Tier <= maxTier or owned then
+			local equipped = s.EquippedArmor == armorId
+			local details = string.format(
+				"T%d %s | +%d HP (%+d), %d defense = -%d%% damage (%+d%%) | speed %+d%% | lvl %d%s",
+				armor.Tier,
+				armor.Style,
+				armor.BonusHealth,
+				armor.BonusHealth - current.BonusHealth,
+				armor.Defense,
+				math.floor(armor.DamageReduction * 100 + 0.5),
+				math.floor((armor.DamageReduction - current.DamageReduction) * 100 + 0.5),
+				math.floor(armor.MoveBonus * 100 + 0.5),
+				armor.MinLevel,
+				if armor.BossKey then ", " .. bossName(armor.BossKey) else ""
+			)
+			local buttons: { ButtonSpec } = {}
+			if owned then
+				table.insert(buttons, {
+					Text = if equipped then "Equipped" else "Equip",
+					Color = C.Blue,
+					Enabled = not equipped,
+					OnClick = function()
+						fire("EquipArmor", armorId)
+					end,
+				})
+				if armorId ~= "None" then
+					table.insert(
+						buttons,
+						sellButton("Armor", armorId, GearLogic.sellPrice(armor.Cost, CombatConfig), not equipped)
+					)
+				end
+			else
+				local ok, reason = GearLogic.canBuyArmor(d, armorId, CombatConfig)
+				table.insert(buttons, {
+					Text = if ok
+						then "Buy " .. Format.abbreviate(armor.Cost)
+						else (BUY_BLOCK_TEXT[reason or ""] or "Locked") .. " (" .. Format.abbreviate(armor.Cost) .. ")",
+					Color = C.Green,
+					Enabled = ok,
+					OnClick = function()
+						fire("BuyItem", armorId)
+					end,
+				})
+			end
+			actionRow(nextOrder(), armor.DisplayName, UIKit.rgb(armor.Color), details, buttons)
 		end
-		row(nextOrder(), armor.DisplayName, UIKit.rgb(armor.Color), details, { button })
 	end
 
-	header(nextOrder(), "Weapon upgrades")
-	for _, weaponId in CombatConfig.StarterWeapons do
-		local weapon = CombatConfig.Weapons[weaponId]
-		local level = s.WeaponLevels[weaponId] or 1
-		local cost = EconomyMath.weaponUpgradeCost(weapon, level)
-		local details = string.format(
-			"%s, level %d/%d, +%d%% damage per level",
-			weapon.Kind,
-			level,
-			weapon.MaxLevel,
-			math.floor(weapon.DamagePerLevel * 100 + 0.5)
-		)
-		row(nextOrder(), weapon.DisplayName, C.Text, details, {
-			{
-				Text = if cost then "Upgrade " .. Format.abbreviate(cost) else "MAX",
-				Color = C.Green,
-				Enabled = cost ~= nil and coins() >= cost,
-				OnClick = function()
-					fire("UpgradeWeapon", weaponId)
-				end,
-			},
-		})
-	end
-
+	-- Consumables -----------------------------------------------------------------------------
 	header(nextOrder(), "Consumables")
 	for _, itemId in CombatConfig.ConsumableOrder do
 		local item = CombatConfig.Consumables[itemId]
 		local count = s.Consumables[itemId] or 0
-		local effect = if item.InstantHeal > 0
-			then string.format("Heals %d instantly", item.InstantHeal)
+		local effect = if item.Boost
+			then string.format("PvE boost, cooldown %ds, level %d", item.Cooldown, item.MinLevel)
+			elseif item.InstantHeal > 0 then string.format(
+				"Heals %d instantly, level %d",
+				item.InstantHeal,
+				item.MinLevel
+			)
 			else string.format("Heals %d/s for %ds", item.HealPerSecond, item.HealDuration)
 		row(nextOrder(), string.format("%s  (x%d)", item.DisplayName, count), C.Text, effect, {
 			{
 				Text = "Buy " .. Format.abbreviate(item.Cost),
 				Color = C.Green,
-				Enabled = coins() >= item.Cost and count < item.MaxStack,
+				Enabled = coins() >= item.Cost and count < item.MaxStack and s.Level >= item.MinLevel,
 				OnClick = function()
 					fire("BuyItem", itemId)
 				end,
@@ -377,17 +669,6 @@ local function drawShop(s: any)
 		end
 	end
 end
-
--- "Tier1Boss" -> "Tier 1 boss"
-local function bossName(bossKey: string?): string
-	if not bossKey then
-		return ""
-	end
-	local tier = string.match(bossKey, "^Tier(%d+)Boss$")
-	return if tier then "Tier " .. tier .. " boss" else bossKey
-end
-
-local BUY_BLOCK_TEXT = { Level = "Level too low", Boss = "Boss needed", Coins = "Need coins" }
 
 local function drawGear(s: any)
 	infoLabel.Text = "Gear changes only in safe zones, out of combat. Buy backpacks at the Equipment Shop."
@@ -431,15 +712,15 @@ local function drawGear(s: any)
 	header(
 		nextOrder(),
 		string.format(
-			"Backpack: %s  (%d/%d capsules)",
+			"Backpack (mutant team): %s  (%d/%d mutants)",
 			if equipped then equipped.DisplayName else "?",
-			if type(carried) == "number" then carried else 0,
-			s.CarryCapacity or 1
+			#(s.Team or {}),
+			s.TeamCapacity or 1
 		)
 	)
 	for _, backpack in s.Backpacks or {} do
 		local title = string.format(
-			"%s  -  %d slot%s%s",
+			"%s  -  %d team slot%s%s",
 			backpack.DisplayName,
 			backpack.Capacity,
 			if backpack.Capacity == 1 then "" else "s",
@@ -485,6 +766,61 @@ local function drawGear(s: any)
 			title,
 			if backpack.Grade == "Elite" then C.Yellow elseif backpack.Owned then C.Text else C.Muted,
 			details,
+			{ button }
+		)
+	end
+
+	-- Capsule carriers (v4: capsules are carried here, the backpack holds the mutant team)
+	header(
+		nextOrder(),
+		string.format(
+			"Capsule carrier  (%d/%d capsules carried)",
+			if type(carried) == "number" then carried else 0,
+			s.CarryCapacity or 1
+		)
+	)
+	for _, carrier in s.Carriers or {} do
+		local reqs = { "Tier " .. carrier.Tier, "level " .. carrier.MinLevel }
+		if carrier.BossKey then
+			table.insert(reqs, bossName(carrier.BossKey))
+		end
+		local id = carrier.Id
+		local button: ButtonSpec
+		if carrier.Equipped then
+			button = { Text = "Equipped", Color = C.Gray, Enabled = false, OnClick = function() end } :: ButtonSpec
+		elseif carrier.Owned then
+			button = {
+				Text = "Equip",
+				Color = C.Blue,
+				OnClick = function()
+					fire("EquipCarrier", id)
+				end,
+			} :: ButtonSpec
+		else
+			local block = carrier.BuyBlock
+			button = {
+				Text = if block
+						and BUY_BLOCK_TEXT[block]
+						and block ~= "Coins"
+					then BUY_BLOCK_TEXT[block]
+					else "Buy " .. Format.abbreviate(carrier.Cost),
+				Color = C.Green,
+				Enabled = block == nil,
+				OnClick = function()
+					fire("BuyCarrier", id)
+				end,
+			} :: ButtonSpec
+		end
+		row(
+			nextOrder(),
+			string.format(
+				"%s  -  %d capsule slot%s",
+				carrier.DisplayName,
+				carrier.Capacity,
+				if carrier.Capacity == 1 then "" else "s"
+			),
+			if carrier.Owned then C.Text else C.Muted,
+			table.concat(reqs, ", "),
 			{ button }
 		)
 	end
@@ -560,7 +896,7 @@ local function redraw()
 end
 
 function InventoryController.Toggle(name: string)
-	if openPanel == name then
+	if openPanel == name or not DRAWERS[name] then
 		openPanel = nil
 		panel.Visible = false
 		return
@@ -653,7 +989,7 @@ function InventoryController.Start()
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
 		local name = prompt:GetAttribute("OpensPanel")
 		if who == player and type(name) == "string" and openPanel ~= name then
-			InventoryController.Toggle(name)
+			ClientState.PanelRequested:Fire(name)
 		end
 	end)
 	-- Count down research timers once per second without rebuilding the list.

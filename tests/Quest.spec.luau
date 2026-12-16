@@ -68,6 +68,9 @@ return function(t)
 				for _, o in CaveConfig.ObjectPlacements do
 					objects[o.ObjectId] = true
 				end
+				for _, o in require("../src/shared/Config/WorldConfig").SurfaceObjects do
+					objects[o.ObjectId] = true
+				end
 				for _, list in { CaveConfig.Courses, CaveConfig.SurfaceCourses } do
 					for _, c in list do
 						courses[c.CourseId] = true

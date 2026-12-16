@@ -10,19 +10,25 @@
 	    ▲                  │
 	    └──────drop────────┘  voluntary drop (not in safe zones), death, disconnect, teleport cheat
 
-	BACKPACKS (v0.2)
-	  A player can carry as many capsules as their EQUIPPED backpack has slots (1 to 10, see
-	  EquipmentConfig). Carried capsules have no world part: they are shown as ONE glowing bundle
-	  above the carrier's head (colour of the rarest capsule, "x3" label). When dropped, each capsule
-	  gets its own world part again (spread out so they can be picked up one by one).
+	CAPSULE CARRIER (v4, final design)
+	  A player can carry as many capsules as their EQUIPPED CAPSULE CARRIER has slots (1 to 10,
+	  EquipmentConfig.Carriers). The backpack is the mutant team now and holds no capsules.
+	  Carried capsules have no world part: they are shown as ONE glowing bundle above the carrier's
+	  head (colour of the rarest capsule, "x3" label).
 
-	WHAT DROPS WHEN
-	  - Voluntary DROP button: the most recently picked-up capsule (one per press).
-	  - Death: decided by PvPConfig.DeathCapsuleLoss (PROVISIONAL, default "OneRandom"). Capsules that
-	    are not dropped stay in the backpack (backpacks are permanent). A death with no recent damage
-	    (reset button / self-kill) drops everything, so resetting is never a cheap trip home.
-	  - Disconnect, character removed without dying, teleport cheat: ALL carried capsules.
-	  Carried capsules are never saved, so logging out is never a risk-free extraction.
+	PERSISTENCE OF IN-FLIGHT CAPSULES
+	  Every carried capsule is mirrored in saved data (data.Carrier.InFlight) in the same step as the
+	  ledger change. Disconnect or server crash: the capsules stay in InFlight and are put back in the
+	  carrier on the next join (Ledger.restoreCarried). Nothing is lost on a technical failure and
+	  nothing can exist twice (deposit removes from InFlight and adds to StoredCapsules together).
+
+	WHAT DROPS WHEN (open world is PvE only: nobody can steal carried capsules)
+	  - Voluntary DROP button: the latest capsule. Reserved for you for VoluntaryDropReserveSeconds,
+	    then anyone may pick it up.
+	  - Death, character removed without dying, teleport cheat: ALL carried capsules drop where you
+	    were as an OWNER-ONLY RECOVERY CACHE (GameConfig.RecoveryCacheSeconds = 90 s). Only you can
+	    pick them up; when the time runs out the cache despawns. Gear, coins, levels, mutants and
+	    stored capsules are never lost.
 
 	WORLD v0.3
 	  - Rarity comes from Shared/Config/LootTables: a table per SOURCE (world capsule, enemy drop,
@@ -35,8 +41,8 @@
 	SECURITY CHECKS ON EVERY ACTION
 	  - Player data loaded, character alive.
 	  - Distance from the server's view of the character (pickup / deposit pad).
-	  - Exit protection blocks pickup (PvPService).
-	  - Backpack capacity is read on the server from saved data (never from the client).
+	  - Carrier capacity is read on the server from saved data (never from the client).
+	  - Owner-only caches and reserved drops are checked on the server (reservations).
 	  - Deposit only on YOUR OWN lab's pad, while standing inside your lab.
 	  - Ledger state checks + no yielding between "check" and "assign" = no duplication. Two players
 	    triggering the same capsule: the first ledger:tryPickup wins, the second gets "NotInWorld".
@@ -55,10 +61,8 @@ local WorldConfig = require(Shared.Config.WorldConfig)
 local CaveConfig = require(Shared.Config.CaveConfig)
 local LootTables = require(Shared.Config.LootTables)
 local WorldLogic = require(Shared.Logic.WorldLogic)
-local PvPConfig = require(Shared.Config.PvPConfig)
 local LabConfig = require(Shared.Config.LabConfig)
 local CapsuleLedger = require(Shared.Logic.CapsuleLedger)
-local CapsuleLossPolicy = require(Shared.Logic.CapsuleLossPolicy)
 local LabLogic = require(Shared.Logic.LabLogic)
 local WeightedRandom = require(Shared.Logic.WeightedRandom)
 local ZoneMath = require(Shared.Logic.ZoneMath)
@@ -69,7 +73,7 @@ local RemoteService = require(script.Parent.RemoteService)
 local MapService = require(script.Parent.MapService)
 local ZoneService = require(script.Parent.ZoneService)
 local BaseService = require(script.Parent.BaseService)
-local PvPService = require(script.Parent.PvPService)
+local CombatStateService = require(script.Parent.CombatStateService)
 local EquipmentService = require(script.Parent.EquipmentService)
 local ModelFactory = require(script.Parent.Parent.World.ModelFactory)
 
@@ -90,8 +94,10 @@ local lastCarrierPosition: { [Player]: Vector3 } = {}
 local checkGraceUntil: { [Player]: number } = {}
 local rng = Random.new()
 local capsuleFolder: Folder
--- Guarded capsules: id -> { Until = server time, Eligible = { [userId] = true } }
-local reservations: { [string]: { Until: number, Eligible: { [number]: boolean } } } = {}
+-- Guarded capsules / drops / recovery caches: id -> { Until, Eligible = { [userId] = true }, OwnerOnly }
+-- OwnerOnly = recovery cache: nobody else can EVER take it; it despawns when Until passes.
+type Reservation = { Until: number, Eligible: { [number]: boolean }, OwnerOnly: boolean }
+local reservations: { [string]: Reservation } = {}
 local raycastParams = RaycastParams.new()
 
 local function now(): number
@@ -240,7 +246,8 @@ function CapsuleService:SpawnDrop(position: Vector3, tier: number, luck: number,
 	record.Dropped = true
 	record.DroppedAt = now()
 	if options and options.Reservation then
-		reservations[id] = options.Reservation
+		local guarded = options.Reservation
+		reservations[id] = { Until = guarded.Until, Eligible = guarded.Eligible, OwnerOnly = false }
 	end
 	local ground = groundBelow(position)
 	createVisual(id, rarity, tier, ground + Vector3.new(0, capsuleHeight(rarity), 0))
@@ -303,12 +310,12 @@ local function updateBundle(player: Player)
 end
 
 --[[
-	Call after EVERY change to what a player carries. Updates PvP vulnerability, walk speed, the
-	bundle and the HUD attributes. reason is passed to PvPService:SetCarriedCount.
+	Call after EVERY change to what a player carries. Updates walk speed, the bundle and the HUD
+	attributes. reason is only for reading the code ("pickup", "death", "restore"...).
 ]]
-local function refreshCarry(player: Player, reason: string)
+local function refreshCarry(player: Player, _reason: string)
 	local carried = ledger:getCarried(player.UserId)
-	PvPService:SetCarriedCount(player, #carried, reason)
+	CombatStateService:SetCarriedCount(player, #carried)
 	EquipmentService:ApplyMovement(player)
 	updateBundle(player)
 	-- Rarest first, e.g. "Epic,Rare,Common" (the client turns this into coloured dots).
@@ -352,21 +359,17 @@ tryPickup = function(player: Player, id: string)
 		RemoteService:Reject(player, "Pickup", "too far")
 		return
 	end
-	local canCollect, protectedFor = PvPService:CanCollectCapsule(player)
-	if not canCollect then
-		RemoteService:Notify(
-			player,
-			string.format("Exit protection: you can collect capsules in %d s.", math.ceil(protectedFor)),
-			"Warning"
-		)
+	local reservation = reservations[id]
+	if reservation and reservation.OwnerOnly and not reservation.Eligible[player.UserId] then
+		RemoteService:Notify(player, "That is another hunter's recovery cache.", "Warning")
 		return
 	end
-	local reservation = reservations[id]
 	if reservation and not WorldLogic.canPickupGuarded(reservation, player.UserId, now()) then
 		local left = math.ceil(reservation.Until - now())
-		RemoteService:Notify(player, string.format("Reserved for the guardian's fighters (%d s).", left), "Warning")
+		RemoteService:Notify(player, string.format("Reserved for another hunter (%d s).", left), "Warning")
 		return
 	end
+	local data = PlayerDataService:GetData(player)
 	local capacity = EquipmentService:GetCapacity(player)
 	-- Authoritative state change (no yields between the checks above and this line)
 	local ok, reason = ledger:tryPickup(id, player.UserId, now(), capacity)
@@ -374,7 +377,7 @@ tryPickup = function(player: Player, id: string)
 		if reason == "BackpackFull" then
 			RemoteService:Notify(
 				player,
-				string.format("Backpack full (%d/%d). Deposit capsules in your lab first.", capacity, capacity),
+				string.format("Carrier full (%d/%d). Deposit capsules in your lab first.", capacity, capacity),
 				"Warning"
 			)
 		else
@@ -382,8 +385,13 @@ tryPickup = function(player: Player, id: string)
 		end
 		return
 	end
+	-- Mirror in saved data in the same step (restored after a disconnect or crash).
+	if data then
+		data.Carrier.InFlight[id] = { Id = id, Rarity = record.Rarity, Tier = record.Tier, PickedAt = os.time() }
+		PlayerDataService:MarkDirty(player)
+	end
 	destroyCapsuleVisual(id) -- carried capsules are shown as the bundle instead
-	reservations[id] = nil -- once picked up it is an ordinary capsule (if dropped, anyone may take it)
+	reservations[id] = nil -- once picked up it is an ordinary capsule again
 	-- Picking something up means the spawn move is over: end the anti-teleport grace now, so the
 	-- grace can never be used to teleport a freshly picked-up capsule home.
 	checkGraceUntil[player] = nil
@@ -394,7 +402,7 @@ tryPickup = function(player: Player, id: string)
 	RemoteService:Notify(
 		player,
 		string.format(
-			"Picked up a %s capsule (%d/%d). Bring it to your lab. Carriers can be attacked.",
+			"Picked up a %s capsule (%d/%d). Bring it to your lab's deposit pad.",
 			rarityName(record.Rarity),
 			ledger:countCarried(player.UserId),
 			capacity
@@ -404,8 +412,16 @@ tryPickup = function(player: Player, id: string)
 end
 
 -- Gives dropped capsules world parts again, spread in a circle around `from`.
-local function placeDropped(records: { CapsuleLedger.CapsuleRecord }, from: Vector3?)
+-- reservation: who may pick them up (owner cache / reserved drop), or nil for anyone.
+local function placeDropped(records: { CapsuleLedger.CapsuleRecord }, from: Vector3?, reservation: Reservation?)
 	for i, record in records do
+		if reservation then
+			reservations[record.Id] = {
+				Until = reservation.Until,
+				Eligible = reservation.Eligible,
+				OwnerOnly = reservation.OwnerOnly,
+			}
+		end
 		if not from then
 			ledger:remove(record.Id)
 		else
@@ -421,7 +437,15 @@ local function placeDropped(records: { CapsuleLedger.CapsuleRecord }, from: Vect
 				record.Tier,
 				landing + Vector3.new(0, capsuleHeight(record.Rarity), 0)
 			)
+			local part = parts[record.Id]
+			if part and reservation and reservation.OwnerOnly then
+				for userId in reservation.Eligible do
+					part:SetAttribute("CacheOwner", userId) -- the client shows "your recovery cache"
+				end
+				part:SetAttribute("CacheUntil", reservation.Until)
+			end
 			if ZoneService:GetZoneAt(landing).Safe then
+				reservations[record.Id] = nil
 				relocate(record) -- never leave capsules lying in safe zones
 			end
 		end
@@ -429,17 +453,19 @@ local function placeDropped(records: { CapsuleLedger.CapsuleRecord }, from: Vect
 end
 
 --[[
-	Drops carried capsules. reason: "voluntary" | "death" | "disconnect" | "respawn" | "cheat"
-	  voluntary -> the latest capsule only (with a short re-pickup cooldown)
-	  death     -> chosen by PvPConfig.DeathCapsuleLoss (the rest stay carried)
-	  others    -> everything
+	Drops carried capsules. reason: "voluntary" | "death" | "respawn" | "cheat"
+	  voluntary -> the latest capsule only, reserved for the owner for a while
+	  others    -> everything, as an OWNER-ONLY recovery cache (GameConfig.RecoveryCacheSeconds)
 	`atPosition` overrides where they land (used by the anti-teleport check).
+	`data` = the player's data (passed by the leaving handler, where GetData already returns nil).
+	(Disconnect does NOT drop: see stashOnLeave.)
 ]]
 local function dropCarried(player: Player, reason: string, atPosition: Vector3?)
 	local userId = player.UserId
 	if not ledger:isCarrying(userId) then
 		return
 	end
+	local data = PlayerDataService:GetData(player)
 	-- Work out where to drop BEFORE the state change: prefer the server's view of the character.
 	local from: Vector3? = atPosition
 	if not from then
@@ -453,51 +479,87 @@ local function dropCarried(player: Player, reason: string, atPosition: Vector3?)
 
 	local t = now()
 	local dropped: { CapsuleLedger.CapsuleRecord }
+	local reservation: Reservation
 	if reason == "voluntary" then
 		local one = ledger:drop(userId, t, GameConfig.VoluntaryDropPickupCooldown)
 		dropped = if one then { one } else {}
-	elseif reason == "death" then
-		local ids = {}
-		for _, record in ledger:getCarried(userId) do
-			table.insert(ids, record.Id)
-		end
-		-- Normal policy, or the stricter one if nothing damaged the player recently (reset exploit).
-		local policy =
-			CapsuleLossPolicy.forDeath(PvPConfig.DeathCapsuleLoss :: any, PvPService:SecondsSinceDamage(player))
-		local chosen = CapsuleLossPolicy.select(ids, policy, function(): number
-			return rng:NextNumber()
-		end)
-		dropped = ledger:dropMany(userId, chosen, t, nil)
+		reservation = {
+			Until = t + GameConfig.VoluntaryDropReserveSeconds,
+			Eligible = { [userId] = true },
+			OwnerOnly = false,
+		}
 	else
 		dropped = ledger:dropAll(userId, t, nil)
+		reservation = { Until = t + GameConfig.RecoveryCacheSeconds, Eligible = { [userId] = true }, OwnerOnly = true }
 	end
-
-	placeDropped(dropped, from)
-	-- PvP: "drop" and "cheat" tag the player for 60 s when the LAST capsule is gone (PvPService).
-	local pvpReason = if reason == "voluntary" then "drop" else reason
-	if reason == "disconnect" then
-		PvPService:SetCarriedCount(player, 0, pvpReason)
-		destroyBundle(player)
-		lastCarrierPosition[player] = nil
-	else
-		refreshCarry(player, pvpReason)
-	end
-
-	if reason == "death" and #dropped > 0 then
-		local data = PlayerDataService:GetData(player)
-		if data then
-			data.Stats.CapsulesLost = (data.Stats.CapsulesLost or 0) + #dropped
+	-- Same step: the dropped capsules are no longer in flight.
+	if data then
+		for _, record in dropped do
+			data.Carrier.InFlight[record.Id] = nil
 		end
-		local kept = ledger:countCarried(userId)
+		PlayerDataService:MarkDirty(player)
+	end
+
+	placeDropped(dropped, from, reservation)
+	refreshCarry(player, reason)
+	if reservation.OwnerOnly and #dropped > 0 then
+		player:SetAttribute("RecoveryCacheUntil", reservation.Until) -- HUD countdown
+	end
+
+	if reason ~= "voluntary" and #dropped > 0 then
 		RemoteService:Notify(
 			player,
-			if kept > 0
-				then string.format("You dropped %d capsule(s) when you died. %d kept in your backpack.", #dropped, kept)
-				else string.format("You dropped %d capsule(s) when you died!", #dropped),
-			"Error"
+			string.format(
+				"%d capsule(s) wait where you %s. Only you can collect them (%d s).",
+				#dropped,
+				if reason == "death" then "fell" else "were",
+				GameConfig.RecoveryCacheSeconds
+			),
+			if reason == "death" then "Error" else "Warning"
 		)
-	elseif reason == "cheat" then
+	end
+	if reason == "cheat" then
 		RemoteService:Notify(player, "Capsules dropped: you moved too fast.", "Error")
+	end
+end
+
+-- Leaving: carried capsules stay in the saved InFlight list (restored on the next join) and leave
+-- this server's ledger. `data` comes from the PlayerLeaving signal (GetData is nil by then).
+local function stashOnLeave(player: Player, data: any?)
+	local released = ledger:releaseCarried(player.UserId)
+	if data and type(data.Carrier) == "table" then
+		-- InFlight already mirrors the ledger; make sure every released capsule is in it.
+		for _, record in released do
+			data.Carrier.InFlight[record.Id] =
+				{ Id = record.Id, Rarity = record.Rarity, Tier = record.Tier, PickedAt = os.time() }
+		end
+	end
+	CombatStateService:SetCarriedCount(player, 0)
+	destroyBundle(player)
+	lastCarrierPosition[player] = nil
+end
+
+-- Joining: put saved in-flight capsules back into the carrier.
+local function restoreInFlight(player: Player, data: any)
+	local entries = {}
+	for id, entry in data.Carrier.InFlight do
+		if
+			type(entry) == "table"
+			and entry.Id == id
+			and RarityConfig.Rarities[entry.Rarity]
+			and BiomeConfig.Tiers[entry.Tier]
+		then
+			table.insert(entries, entry)
+		else
+			data.Carrier.InFlight[id] = nil -- broken entry
+		end
+	end
+	if #entries > 0 then
+		local restored = ledger:restoreCarried(player.UserId, entries, now())
+		if restored > 0 then
+			refreshCarry(player, "restore")
+			RemoteService:Notify(player, string.format("Your carrier still holds %d capsule(s).", restored), "Info")
+		end
 	end
 end
 
@@ -558,6 +620,7 @@ local function tryDeposit(player: Player, labIndex: number)
 			RemoteService:Reject(player, "Deposit", reason)
 			break
 		end
+		data.Carrier.InFlight[record.Id] = nil -- same step as the ledger change: never in two places
 		data.StoredCapsules[record.Id] = {
 			Id = record.Id,
 			Rarity = record.Rarity,
@@ -584,7 +647,7 @@ local function tryDeposit(player: Player, labIndex: number)
 	if left > 0 then
 		RemoteService:Notify(
 			player,
-			string.format("Storage full: %d capsule(s) still in your backpack.", left),
+			string.format("Storage full: %d capsule(s) still in your carrier.", left),
 			"Warning"
 		)
 	end
@@ -649,8 +712,17 @@ local function despawnOldDrops()
 		end
 	end
 	for id, reservation in reservations do
-		if t >= reservation.Until or not ledger:get(id) then
-			reservations[id] = nil -- expired: the capsule is an ordinary dropped capsule now
+		if not ledger:get(id) then
+			reservations[id] = nil
+		elseif t >= reservation.Until then
+			reservations[id] = nil
+			if reservation.OwnerOnly then
+				-- recovery cache expired: it despawns (it never becomes free loot for others)
+				if ledger:remove(id) then
+					destroyCapsuleVisual(id)
+				end
+			end
+			-- otherwise: an ordinary dropped capsule now (normal despawn timer)
 		end
 	end
 end
@@ -694,17 +766,26 @@ function CapsuleService:Start()
 		end))
 		cleaner:Add(player.CharacterRemoving:Connect(function(character)
 			destroyBundle(player)
+			if not player:IsDescendantOf(Players) then
+				-- The player is leaving: stashOnLeave keeps the capsules in saved data instead.
+				-- (NOT verified in Studio which of CharacterRemoving / PlayerRemoving fires first.)
+				return
+			end
 			if diedCharacters[player] == character then
-				-- Normal respawn after a death: the death policy already ran, kept capsules stay.
+				-- Normal respawn after a death: the recovery cache was already made.
 				diedCharacters[player] = nil
 				return
 			end
 			dropCarried(player, "respawn")
 		end))
 		playerCleaners[player] = cleaner
+		local data = PlayerDataService:GetData(player)
+		if data then
+			restoreInFlight(player, data)
+		end
 	end)
-	local function onLeaving(player: Player)
-		dropCarried(player, "disconnect")
+	local function onLeaving(player: Player, data: any?)
+		stashOnLeave(player, data)
 		for _, map in { playerCleaners, characterCleaners } do
 			local cleaner = map[player]
 			if cleaner then
@@ -718,9 +799,11 @@ function CapsuleService:Start()
 		diedCharacters[player] = nil
 	end
 	PlayerDataService.PlayerLeaving:Connect(onLeaving)
-	Players.PlayerRemoving:Connect(onLeaving) -- safety net (no-op if already dropped)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		onLeaving(player, nil) -- safety net (no-op if already stashed)
+	end)
 
-	-- A new backpack changes capacity: keep the HUD attribute current.
+	-- A new carrier changes capacity: keep the HUD attribute current.
 	EquipmentService.LoadoutChanged:Connect(function(player: Player)
 		player:SetAttribute("CarryCapacity", EquipmentService:GetCapacity(player))
 	end)

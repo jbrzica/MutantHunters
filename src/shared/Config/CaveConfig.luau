@@ -405,6 +405,12 @@ CaveConfig.ObjectPlacements = {
 CaveConfig.SurfaceLandmarks = {
 	{ LandmarkId = "LM_RadioTower", Position = { -200, 36, 230 }, Radius = 9 }, -- top of the old radio tower
 	{ LandmarkId = "LM_Waterfall", Position = { -395, 0, -100 }, Radius = 26 }, -- pool at the foot of the falls
+	-- Tiers 2-4 (Field Reports quests)
+	{ LandmarkId = "LM_T2_Smokestack", Position = { 700, 40, -150 }, Radius = 24 },
+	{ LandmarkId = "LM_T2_AcidBasin", Position = { 652, 40, -362 }, Radius = 30 },
+	{ LandmarkId = "LM_T3_Spire", Position = { -690, 64, -160 }, Radius = 24 },
+	{ LandmarkId = "LM_T3_Canyon", Position = { -580, 50, -200 }, Radius = 14 }, -- on the canyon floor
+	{ LandmarkId = "LM_T4_Crystal", Position = { 0, 100, -1050 }, Radius = 30 },
 } :: { any }
 
 -- Landmarks for "discover" objectives (an invisible sphere; Radius in studs).
@@ -493,6 +499,52 @@ CaveConfig.SurfaceCourses = {
 			{ -406, 19, -84 },
 			{ -409, 24, -93 },
 			{ -412, 29, -101 },
+		},
+	},
+	-- One climb per tier for the Field Reports quests (a spiral around a landmark).
+	{
+		CourseId = "PK_T2_Smokestack",
+		Platform = { 6, 6 },
+		Checkpoints = {
+			{ 711, 44, -150 },
+			{ 707, 48.5, -142 },
+			{ 698, 53, -139 },
+			{ 690, 57.5, -144 },
+			{ 690, 62, -154 },
+			{ 696, 66.5, -160 },
+			{ 706, 71, -160 },
+			{ 711, 75.5, -152 },
+			{ 708, 80, -143 },
+		},
+	},
+	{
+		CourseId = "PK_T3_CrystalSpire",
+		Platform = { 6, 6 },
+		Checkpoints = {
+			{ -679, 68, -160 },
+			{ -683, 72.5, -152 },
+			{ -692, 77, -149 },
+			{ -700, 81.5, -154 },
+			{ -700, 86, -164 },
+			{ -694, 90.5, -170 },
+			{ -684, 95, -170 },
+			{ -679, 99.5, -162 },
+			{ -682, 104, -153 },
+		},
+	},
+	{
+		CourseId = "PK_T4_FrostLedges",
+		Platform = { 6, 6 },
+		Checkpoints = {
+			{ -49, 104.0, -990 },
+			{ -53, 108.5, -982 },
+			{ -62, 113.0, -979 },
+			{ -70, 117.5, -984 },
+			{ -70, 122.0, -994 },
+			{ -64, 126.5, -1000 },
+			{ -54, 131.0, -1000 },
+			{ -49, 135.5, -992 },
+			{ -52, 140.0, -983 },
 		},
 	},
 } :: { any }

@@ -8,7 +8,7 @@
 	    effectiveHealth = maxHealth / (1 - armorDamageReduction) * defenseBuff
 	    dps             = best weapon damage per second * damageBuff
 	    rating          = sqrt(effectiveHealth * dps)
-	Doubling either health or damage multiplies rating by ~1.41. PvP compares ratings (see PvPRules).
+	Doubling either health or damage multiplies rating by ~1.41. Used for balance reports and arena matchmaking hints.
 
 	v0.2: active enchantment bonuses (EnchantLogic.getActiveBonuses) are included:
 	    MaxHealth / Armor bonuses go straight into effective health,
@@ -33,10 +33,12 @@ function CombatMath.maxHealth(level: number, armorId: string?, combatConfig: any
 		+ math.max(0, bonusHealth or 0)
 end
 
--- Total damage reduction from armor plus enchantment bonus, capped at 0.9.
+-- Total damage reduction from armor plus bonuses (enchantment, Shell Tonic), capped at
+-- combatConfig.MaxDamageReduction (0.8) so nobody is ever close to invulnerable.
 function CombatMath.totalReduction(armorId: string?, combatConfig: any, bonusReduction: number?): number
 	local armor = CombatMath.getArmor(armorId, combatConfig)
-	return math.clamp(armor.DamageReduction + math.max(0, bonusReduction or 0), 0, 0.9)
+	local cap = combatConfig.MaxDamageReduction or 0.8
+	return math.clamp(armor.DamageReduction + math.max(0, bonusReduction or 0), 0, cap)
 end
 
 function CombatMath.weaponDamage(weaponId: string, level: number, combatConfig: any): number
@@ -63,12 +65,18 @@ function CombatMath.damageAfterArmor(
 	combatConfig: any,
 	bonusReduction: number?
 ): number
-	return math.max(0, damage * (1 - CombatMath.totalReduction(armorId, combatConfig, bonusReduction)))
+	if damage <= 0 then
+		return 0
+	end
+	-- Whole numbers only (easy to read in the UI), and a landed hit always does at least MinDamage.
+	local after = damage * (1 - CombatMath.totalReduction(armorId, combatConfig, bonusReduction))
+	return math.max(combatConfig.MinDamage or 1, math.floor(after + 0.5))
 end
 
--- Walk speed from base speed, a move-speed bonus (0.06 = +6%) and the carrying slowdown.
+-- Walk speed from base speed, a move-speed bonus (0.06 = +6%, negative for heavy armor, never
+-- below -20%) and the carrying slowdown.
 function CombatMath.walkSpeed(baseSpeed: number, moveBonus: number?, carrying: boolean, carryMultiplier: number): number
-	local speed = baseSpeed * (1 + math.max(0, moveBonus or 0))
+	local speed = baseSpeed * (1 + math.max(-0.2, moveBonus or 0))
 	if carrying then
 		speed *= carryMultiplier
 	end
@@ -91,7 +99,7 @@ function CombatMath.combatRating(input: RatingInput): number
 end
 
 --[[
-	Rating straight from saved data (level + equipment + active enchantments). Used by PvPService.
+	Rating straight from saved data (level + equipment + active enchantments). Used by balance tools and the HUD.
 	`bonuses` = EnchantLogic.getActiveBonuses(...) (optional), `ratingWeights` =
 	EnchantLogic.getRatingWeights(EnchantmentConfig) (optional).
 ]]

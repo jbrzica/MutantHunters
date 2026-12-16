@@ -54,8 +54,6 @@ EnchantmentConfig.OverflowCoins = { 150, 600, 2500 }
 -- Caps so stacking future sources can never break the game.
 EnchantmentConfig.MaxBonusArmor = 0.15 -- extra damage reduction from enchantments (total armor is still capped at 0.9)
 EnchantmentConfig.MaxBonusMoveSpeed = 0.15
--- Health regeneration enchantments pause while you are PvP combat-tagged (stops "unkillable" regen fights).
-EnchantmentConfig.RegenPausedInPvPCombat = true
 
 EnchantmentConfig.Types = {
 	Regeneration = {
@@ -193,6 +191,31 @@ EnchantmentConfig.Drops = {
 	MiniBoss_SporeMatriarch = { Chance = 0.3, LevelWeights = { 65, 30, 5 } },
 	MiniBoss_ContainmentSentinel = { Chance = 0.35, LevelWeights = { 62, 32, 6 } },
 	CaveBoss_ExiledWarden = { Chance = 0.5, LevelWeights = { 55, 37, 8 } },
+	-- Tiers 2-4 (Stage E): better level odds the higher the tier
+	PipeCrawler = { Chance = 0.025, LevelWeights = { 70, 26, 4 } },
+	SlagHound = { Chance = 0.03, LevelWeights = { 70, 26, 4 } },
+	AcidSpitter = { Chance = 0.03, LevelWeights = { 70, 26, 4 } },
+	VentBrute = { Chance = 0.06, LevelWeights = { 60, 33, 7 } },
+	FurnaceSentry = { Chance = 0.14, LevelWeights = { 55, 37, 8 } },
+	ShardSkitter = { Chance = 0.03, LevelWeights = { 60, 33, 7 } },
+	GeodeRam = { Chance = 0.035, LevelWeights = { 60, 33, 7 } },
+	PrismSniper = { Chance = 0.035, LevelWeights = { 60, 33, 7 } },
+	LatticeKnight = { Chance = 0.07, LevelWeights = { 50, 40, 10 } },
+	CrystalWarden = { Chance = 0.16, LevelWeights = { 45, 42, 13 } },
+	SummitHusk = { Chance = 0.035, LevelWeights = { 50, 40, 10 } },
+	FrostRaptor = { Chance = 0.04, LevelWeights = { 50, 40, 10 } },
+	StormCaster = { Chance = 0.04, LevelWeights = { 50, 40, 10 } },
+	ZeroProwler = { Chance = 0.08, LevelWeights = { 40, 45, 15 } },
+	ApexSentinel = { Chance = 0.18, LevelWeights = { 35, 47, 18 } },
+	Tier2Boss = { Chance = 0.65, LevelWeights = { 45, 42, 13 } },
+	Tier3Boss = { Chance = 0.7, LevelWeights = { 35, 47, 18 } },
+	Tier4Boss = { Chance = 0.75, LevelWeights = { 25, 50, 25 } },
+	MiniBoss_SlagMatron = { Chance = 0.35, LevelWeights = { 58, 34, 8 } },
+	MiniBoss_CorrosionEngine = { Chance = 0.35, LevelWeights = { 58, 34, 8 } },
+	MiniBoss_FacetStalker = { Chance = 0.4, LevelWeights = { 48, 40, 12 } },
+	MiniBoss_ResonantColossus = { Chance = 0.4, LevelWeights = { 48, 40, 12 } },
+	MiniBoss_RimeclawAlpha = { Chance = 0.45, LevelWeights = { 38, 46, 16 } },
+	MiniBoss_DesignatePrototype = { Chance = 0.45, LevelWeights = { 38, 46, 16 } },
 } :: { [string]: DropTable }
 
 --[[

@@ -23,6 +23,9 @@ GameConfig.CarryWalkSpeedMultiplier = 0.85 -- carrying any capsules slows you do
 GameConfig.DropSpreadStuds = 3 -- several capsules dropped at once are spread in a circle this wide
 GameConfig.VoluntaryDropPickupCooldown = 2 -- seconds before you can pick up a capsule you just dropped
 GameConfig.DroppedCapsuleDespawnSeconds = 180 -- dropped capsules disappear after this long
+-- v4 recovery cache: on death your carried capsules drop where you fell, reserved for YOU only.
+GameConfig.RecoveryCacheSeconds = 90 -- then the cache despawns (no griefing: nobody else can take it)
+GameConfig.VoluntaryDropReserveSeconds = 90 -- a capsule you drop on purpose is yours this long, then anyone may take it
 GameConfig.CarrierMaxSpeedTolerance = 1.6 -- anti-teleport: carriers may move at most WalkSpeed * this
 GameConfig.CarrierSpeedSlackStuds = 12 -- extra studs allowed per check (for lag spikes / knockback)
 GameConfig.CapsulePromptHoldSeconds = 0.4
@@ -51,6 +54,15 @@ GameConfig.RateLimits = {
 	RequestSync = { Capacity = 2, PerSecond = 0.5 },
 	QuestAction = { Capacity = 4, PerSecond = 1 },
 	OpenEgg = { Capacity = 3, PerSecond = 1 },
+	ArenaQueue = { Capacity = 3, PerSecond = 0.5 },
+	ArenaAction = { Capacity = 4, PerSecond = 2 },
+	ArenaOpen = { Capacity = 3, PerSecond = 1 },
+	SaveSettings = { Capacity = 3, PerSecond = 0.5 },
+	TutorialAction = { Capacity = 2, PerSecond = 0.5 },
+	BuyProduct = { Capacity = 2, PerSecond = 0.5 },
+	BuyPass = { Capacity = 2, PerSecond = 0.5 },
+	DevMockPurchase = { Capacity = 2, PerSecond = 0.5 },
+	DevCommand = { Capacity = 4, PerSecond = 1 },
 } :: { [string]: { Capacity: number, PerSecond: number } }
 
 -- Debug / testing helpers. NEVER enable these in a published game.

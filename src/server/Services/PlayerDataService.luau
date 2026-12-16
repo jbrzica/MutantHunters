@@ -40,13 +40,20 @@ local QuestLogic = require(Shared.Logic.QuestLogic)
 local EggLogic = require(Shared.Logic.EggLogic)
 local QuestConfig = require(Shared.Config.QuestConfig)
 local EggConfig = require(Shared.Config.EggConfig)
-
+local MutantConfig = require(Shared.Config.MutantConfig)
+local SpeciesConfig = require(Shared.Config.SpeciesConfig)
+local CarrierLogic = require(Shared.Logic.CarrierLogic)
+local TeamLogic = require(Shared.Logic.TeamLogic)
+local GearLogic = require(Shared.Logic.GearLogic)
+local RarityConfig = require(Shared.Config.RarityConfig)
+local BiomeConfig = require(Shared.Config.BiomeConfig)
 local DataFolder = script.Parent.Parent:WaitForChild("Data")
 local DataSchema = require(DataFolder.DataSchema)
 local ProfileStore = require(DataFolder.ProfileStore)
 local MockStore = require(DataFolder.MockStore)
 local DataStoreAdapter = require(DataFolder.DataStoreAdapter)
 local SnapshotBuilder = require(DataFolder.SnapshotBuilder)
+local LoadPipeline = require(DataFolder.LoadPipeline)
 
 local RemoteService = require(script.Parent.RemoteService)
 
@@ -80,6 +87,33 @@ local STARTER = {
 	StarterWeapons = CombatConfig.StarterWeapons,
 	StarterConsumables = CombatConfig.StarterConsumables,
 	StarterBackpack = EquipmentConfig.StarterBackpack,
+	StarterCarrier = EquipmentConfig.StarterCarrier,
+}
+
+-- Everything the load pipeline needs (it is pure and requires nothing itself).
+local PIPELINE_DEPS = {
+	DataSchema = DataSchema,
+	BackpackLogic = BackpackLogic,
+	CarrierLogic = CarrierLogic,
+	EnchantLogic = EnchantLogic,
+	ProgressionMath = ProgressionMath,
+	ResearchLogic = ResearchLogic,
+	MutantLogic = MutantLogic,
+	QuestLogic = QuestLogic,
+	EggLogic = EggLogic,
+	TeamLogic = TeamLogic,
+	GearLogic = GearLogic,
+	RarityConfig = RarityConfig,
+	BiomeConfig = BiomeConfig,
+	CombatConfig = CombatConfig,
+	EquipmentConfig = EquipmentConfig,
+	EnchantmentConfig = EnchantmentConfig,
+	ProgressionConfig = ProgressionConfig,
+	EconomyConfig = EconomyConfig,
+	QuestConfig = QuestConfig,
+	EggConfig = EggConfig,
+	MutantConfig = MutantConfig,
+	SpeciesConfig = SpeciesConfig,
 }
 
 local function makeId(): string
@@ -91,32 +125,18 @@ local function createDefault(): any
 end
 
 -- Runs on every load: upgrade old saves, fill missing fields, fix impossible states.
--- tests/DataSchema.spec.luau runs the same steps in the same order: keep them in sync.
+-- The steps live in Data/LoadPipeline.luau (tests/DataSchema.spec.luau runs the same function).
 local function prepare(data: any): any
-	DataSchema.migrate(data)
-	DataSchema.reconcile(data, createDefault())
-	DataSchema.sanitize(data)
-	-- v0.2: unknown backpacks/enchantments removed, starter backpack guaranteed, level capped at 40
-	local backpackFixes = BackpackLogic.repair(data, EquipmentConfig)
-	local enchantFixes = EnchantLogic.repair(data, EnchantmentConfig, EquipmentConfig)
-	data.Level, data.Xp = ProgressionMath.clampProgress(data.Level, data.Xp, ProgressionConfig)
-	local researchFixes = ResearchLogic.repair(data)
-	local slotFixes = MutantLogic.repairSlots(data.Mutants, EconomyConfig.LabMutantSlots)
-	-- v0.3: quest/story/egg containers fixed, unknown quests and eggs dropped, chapter 1 unlocked
-	local questFixes = QuestLogic.repair(data, QuestConfig)
-	local eggFixes = EggLogic.repair(data, EggConfig)
-	if researchFixes + slotFixes + backpackFixes + enchantFixes + questFixes + eggFixes > 0 then
-		warn(
-			string.format(
-				"[PlayerDataService] repaired %d research, %d slot, %d backpack, %d enchantment, %d quest, %d egg problems",
-				researchFixes,
-				slotFixes,
-				backpackFixes,
-				enchantFixes,
-				questFixes,
-				eggFixes
-			)
-		)
+	local _, fixes = LoadPipeline.run(data, PIPELINE_DEPS, createDefault)
+	local parts = {}
+	for step, count in fixes do
+		if count > 0 then
+			table.insert(parts, string.format("%s=%d", step, count))
+		end
+	end
+	if #parts > 0 then
+		table.sort(parts)
+		warn("[PlayerDataService] repaired: " .. table.concat(parts, ", "))
 	end
 	return data
 end
@@ -336,6 +356,27 @@ function PlayerDataService:MarkDirty(player: Player)
 	if profiles[player] then
 		dirty[player] = true
 	end
+end
+
+--[[
+	Saves this player's data now and returns whether the save succeeded. YIELDS (DataStore call).
+	Used by receipt processing: a purchase is only reported as granted once it is saved.
+]]
+function PlayerDataService:SaveNow(player: Player): boolean
+	local profile = profiles[player]
+	if not profile or not profile.Ready or profile.Releasing then
+		return false
+	end
+	local ok, reason = store:save(profile.Key, profile.Data, false)
+	if not ok then
+		warn(string.format("[PlayerDataService] save for %s failed: %s", player.Name, reason))
+	end
+	return ok
+end
+
+-- True when data is held in memory only (Studio mock store, or DataStores unavailable).
+function PlayerDataService:IsUsingMockStore(): boolean
+	return usingMock
 end
 
 function PlayerDataService:MakeId(): string

@@ -12,6 +12,15 @@ local EggLogic = require("../src/shared/Logic/EggLogic")
 local EconomyConfig = require("../src/shared/Config/EconomyConfig")
 local QuestConfig = require("../src/shared/Config/QuestConfig")
 local EggConfig = require("../src/shared/Config/EggConfig")
+local MutantConfig = require("../src/shared/Config/MutantConfig")
+local SpeciesConfig = require("../src/shared/Config/SpeciesConfig")
+local CarrierLogic = require("../src/shared/Logic/CarrierLogic")
+local TeamLogic = require("../src/shared/Logic/TeamLogic")
+local GearLogic = require("../src/shared/Logic/GearLogic")
+local RarityConfig = require("../src/shared/Config/RarityConfig")
+local BiomeConfig = require("../src/shared/Config/BiomeConfig")
+local CombatConfig = require("../src/shared/Config/CombatConfig")
+local LoadPipeline = require("../src/server/Data/LoadPipeline")
 
 local STARTER = {
 	StartingCoins = 100,
@@ -19,20 +28,39 @@ local STARTER = {
 	StarterWeapons = { "ToxicMachete", "SporeBlaster" },
 	StarterConsumables = { Medkit = 2 },
 	StarterBackpack = "T1_Pouch",
+	StarterCarrier = "C1_Clip",
 }
 
--- Same steps, same order as PlayerDataService.prepare (keep them in sync).
+local DEPS = {
+	DataSchema = DataSchema,
+	BackpackLogic = BackpackLogic,
+	CarrierLogic = CarrierLogic,
+	EnchantLogic = EnchantLogic,
+	ProgressionMath = ProgressionMath,
+	ResearchLogic = ResearchLogic,
+	MutantLogic = MutantLogic,
+	QuestLogic = QuestLogic,
+	EggLogic = EggLogic,
+	TeamLogic = TeamLogic,
+	GearLogic = GearLogic,
+	RarityConfig = RarityConfig,
+	BiomeConfig = BiomeConfig,
+	CombatConfig = CombatConfig,
+	EquipmentConfig = EquipmentConfig,
+	EnchantmentConfig = EnchantmentConfig,
+	ProgressionConfig = ProgressionConfig,
+	EconomyConfig = EconomyConfig,
+	QuestConfig = QuestConfig,
+	EggConfig = EggConfig,
+	MutantConfig = MutantConfig,
+	SpeciesConfig = SpeciesConfig,
+}
+
+-- The REAL load pipeline (Data/LoadPipeline.luau), exactly as PlayerDataService runs it.
 local function prepare(t: any, data: any): any
-	DataSchema.migrate(data)
-	DataSchema.reconcile(data, DataSchema.createDefault(STARTER, t.idMaker("default"), 0))
-	DataSchema.sanitize(data)
-	BackpackLogic.repair(data, EquipmentConfig)
-	EnchantLogic.repair(data, EnchantmentConfig, EquipmentConfig)
-	data.Level, data.Xp = ProgressionMath.clampProgress(data.Level, data.Xp, ProgressionConfig)
-	ResearchLogic.repair(data)
-	MutantLogic.repairSlots(data.Mutants, EconomyConfig.LabMutantSlots)
-	QuestLogic.repair(data, QuestConfig)
-	EggLogic.repair(data, EggConfig)
+	LoadPipeline.run(data, DEPS, function()
+		return DataSchema.createDefault(STARTER, t.idMaker("default"), 0)
+	end)
 	return data
 end
 
@@ -118,8 +146,9 @@ return function(t)
 			t.expect(from).toBe(0)
 			t.expect(d.SchemaVersion).toBe(DataSchema.CURRENT_VERSION)
 		end)
-		t.it("schema version is 3 and new players get the starter backpack and empty enchantments", function()
-			t.expect(DataSchema.CURRENT_VERSION).toBe(3)
+		t.it("schema version is 4 and new players get the starter backpack, carrier and empty enchantments", function()
+			t.expect(DataSchema.CURRENT_VERSION).toBe(4)
+			t.expect(DataSchema.createDefault(STARTER, t.idMaker("c"), 0).Equipment.EquippedCarrier).toBe("C1_Clip")
 			local d = DataSchema.createDefault(STARTER, t.idMaker("n"), 0)
 			t.expect(d.Equipment.OwnedBackpacks.T1_Pouch).toBe(true)
 			t.expect(d.Equipment.EquippedBackpack).toBe("T1_Pouch")
@@ -129,7 +158,7 @@ return function(t)
 		end)
 		t.it("migrates a v1 save to the current version without losing or resetting anything", function()
 			local d = prepare(t, v1Save())
-			t.expect(d.SchemaVersion).toBe(3)
+			t.expect(d.SchemaVersion).toBe(DataSchema.CURRENT_VERSION)
 			t.expect(d.Coins).toBe(12345)
 			t.expect(d.Level).toBe(7)
 			t.expect(d.Xp).toBe(321)
@@ -193,13 +222,25 @@ return function(t)
 			t.expect(d.Level).toBe(1)
 			t.expect(d.Xp).toBe(0)
 		end)
+		t.it("paid boost end times are repaired, and old v4 saves get the Boosts record", function()
+			local d = DataSchema.createDefault(STARTER, t.idMaker("b"), 0)
+			t.expect(d.Purchases.Boosts.Xp).toBe(0)
+			d.Purchases.Boosts = nil
+			DataSchema.reconcile(d, DataSchema.createDefault(STARTER, t.idMaker("c"), 0))
+			t.expect(d.Purchases.Boosts.Coins).toBe(0)
+			d.Purchases.Boosts.Xp = 0 / 0
+			d.Purchases.Boosts.Coins = -5
+			DataSchema.sanitize(d)
+			t.expect(d.Purchases.Boosts.Xp).toBe(0)
+			t.expect(d.Purchases.Boosts.Coins).toBe(0)
+		end)
 		t.it("migrates a v2 save to v3: adds empty quest/story/egg data, keeps everything else", function()
 			local d = prepare(t, v1Save())
 			d.SchemaVersion = 2
 			d.Quests, d.Story, d.Collection = nil, nil, nil
 			d.Coins = 777
 			prepare(t, d)
-			t.expect(d.SchemaVersion).toBe(3)
+			t.expect(d.SchemaVersion).toBe(DataSchema.CURRENT_VERSION)
 			t.expect(d.Coins).toBe(777)
 			t.expect(next(d.Quests.Active)).toBeNil()
 			t.expect(next(d.Quests.Claimed)).toBeNil()

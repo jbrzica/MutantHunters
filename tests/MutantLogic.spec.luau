@@ -12,15 +12,15 @@ return function(t)
 			local m = MutantLogic.roll({ Rarity = "Rare", Tier = 3 }, 1, rng, configs, "id1", 50)
 			t.expect(m.Rarity).toBe("Rare")
 			t.expect(m.Tier).toBe(3)
-			t.expect(m.BaseIncome).toBe(8 * 5)
+			t.expect(m.BaseIncome).toBeNear(RarityConfig.Rarities.Rare.BaseIncome * 5, 1e-12)
 			t.expect(MutantConfig.Mutations[m.Mutation] ~= nil).toBeTruthy()
 			t.expect(m.Placed).toBeFalsy()
 		end)
 		t.it("income = base income * mutation multiplier", function()
 			local m = { Id = "x", BaseIncome = 25, Mutation = "Void", Placed = true }
-			t.expect(MutantLogic.getIncome(m, MutantConfig)).toBe(250)
+			t.expect(MutantLogic.getIncome(m, MutantConfig)).toBe(62.5)
 			m.Mutation = "Celestial"
-			t.expect(MutantLogic.getIncome(m, MutantConfig)).toBe(500)
+			t.expect(MutantLogic.getIncome(m, MutantConfig)).toBe(75)
 		end)
 		t.it("total income only counts placed mutants", function()
 			local mutants = {
@@ -28,7 +28,7 @@ return function(t)
 				b = { Id = "b", BaseIncome = 3, Mutation = "Golden", Placed = true },
 				c = { Id = "c", BaseIncome = 100, Mutation = "Normal", Placed = false },
 			}
-			t.expect(MutantLogic.getTotalIncome(mutants, MutantConfig)).toBe(7)
+			t.expect(MutantLogic.getTotalIncome(mutants, MutantConfig)).toBe(4.75)
 		end)
 		t.it("mutation distribution is ~80% Normal with luck 1 and shifts rarer with luck", function()
 			local function share(luck)
@@ -93,7 +93,7 @@ return function(t)
 		end)
 		t.it("sell value = income * seconds", function()
 			local m = { Id = "a", BaseIncome = 3, Mutation = "Toxic", Placed = false }
-			t.expect(MutantLogic.getSellValue(m, MutantConfig, 300)).toBe(2700)
+			t.expect(MutantLogic.getSellValue(m, MutantConfig, 300)).toBe(1350)
 		end)
 		t.it("falls back to Tier 1 species for tiers without species yet", function()
 			local list = MutantLogic.getSpeciesList(4, "Epic", MutantConfig)

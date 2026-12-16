@@ -35,6 +35,8 @@ QuestConfig.Chapters = {
 	CH2 = { Name = "The Containment", Order = 2 },
 	CH3 = { Name = "Power and Keys", Order = 3 },
 	CH4 = { Name = "The Sanctum", Order = 4 },
+	-- Open-world field work in Tiers 2-4. Unlocked from the start; each quest needs the tier's level.
+	CH5 = { Name = "Field Reports", Order = 5, StartsUnlocked = true },
 } :: { [string]: any }
 
 QuestConfig.Npcs = {
@@ -83,6 +85,24 @@ QuestConfig.Npcs = {
 		Personality = "An old guard robot, loyal to orders nobody remembers.",
 		Greeting = { "IDENTIFY. ...Visitor. No clearance found. Proceed with caution." },
 	},
+	FieldToxicologist = {
+		Name = "Dr. Odile Vale",
+		Title = "The Field Toxicologist",
+		Personality = "Brisk, practical, wears three respirators at once.",
+		Greeting = { "Breathe through the filter. Not the mouth. Never the mouth." },
+	},
+	CrystalResearcher = {
+		Name = "Dr. Iona Pell",
+		Title = "The Crystal Researcher",
+		Personality = "Dreamy, precise about numbers, hums along with the crystals.",
+		Greeting = { "Listen... they ring when something big moves. Lately they ring a lot." },
+	},
+	ProjectArchivist = {
+		Name = "Archivist Sefa Moreau",
+		Title = "The Project Archivist",
+		Personality = "Calm, formal, has read every file Project ZERO left behind.",
+		Greeting = { "Credentials are irrelevant now. Survival is the only clearance left." },
+	},
 	LastResearcher = {
 		Name = "Professor Halden Rook",
 		Title = "The Last Researcher",
@@ -100,6 +120,11 @@ QuestConfig.Clues = {
 	CL_Engineer = "Maro: 'Kit lives past the collapse. Jump where the stones still float. Kit only answers people who make the crossing.'",
 	CL_Guardian = "Kit's slate: 'THE OLD SENTRY STILL STANDS WATCH. CAVE BELOW THE ROOTS, THE ROOM WITH THE STONE SOLDIER.'",
 	CL_LastResearcher = "Sentry: 'The key opens the Sanctum door, behind the sentinel's hall. One researcher still waits in the candle-lit cell.'",
+	CL_T2_Report = "Vale: 'The furnace creature nests in the deepest slag fields, east past the vents. Its breath is a cone: never stand in front of it.'",
+	CL_T3_Report = "Vale: 'Iona Pell went west along the old ridge to study the crystal canyons. Tell her the furnace is quiet now.'",
+	CL_T3_Resonance = "Iona: 'The Revenant floats where the canyons end, far west. When its shards circle it, break the cores first.'",
+	CL_T4_Report = "Iona: 'Above the canyons a trail climbs to the summit complex. An archivist still keeps the ZERO files up there.'",
+	CL_T4_Zero = "Moreau: 'The Designate waits at the top terrace, inside the complex. It always leaves a gap in its sweeps. Find the gap.'",
 	CL_FutureChapter = "Rook: 'The blast door in the research tunnels and the cold vent in the depths. One day they will open. What's beyond them is worse.'",
 } :: { [string]: string }
 
@@ -391,6 +416,194 @@ QuestConfig.Quests = {
 			Clue = "CL_FutureChapter",
 		},
 	},
+	-- CHAPTER 5: Field Reports (open world, Tiers 2-4) --------------------------------------------
+	QT2_ContainmentReadings = {
+		Giver = "FieldToxicologist",
+		Chapter = "CH5",
+		Name = "Containment Readings",
+		Summary = "Survey the wasteland landmarks, thin out the slag hounds and close a leaking sample valve.",
+		Requires = { Level = 11 },
+		Objectives = {
+			{
+				Type = "Discover",
+				Targets = { "LM_T2_Smokestack", "LM_T2_AcidBasin" },
+				Text = "Visit the smokestack and the acid basin",
+			},
+			{ Type = "Kill", Target = "SlagHound", Count = 6, Text = "Defeat 6 slag hounds (they telegraph a charge)" },
+			{
+				Type = "Find",
+				Target = "T2_Sample_Valve",
+				Count = 1,
+				Text = "Close the sample valve in the far slag fields",
+			},
+		},
+		Dialogue = {
+			Offer = {
+				"The readings out here make no sense. I need eyes on the smokestack and the acid basin.",
+				"Hounds keep chewing my cables. And a sample valve is leaking in the far fields. Close it?",
+			},
+			Progress = "Smokestack, acid basin, six hounds, one valve. The glowing ground hurts: stay off it.",
+			Complete = {
+				"These readings... the leak isn't an accident. Something down here is FEEDING on the slag.",
+				"Here, a bonus from my grant. Don't tell the committee.",
+			},
+		},
+		Rewards = { Xp = 2200, Coins = 2500, Clue = "CL_T2_Report" },
+	},
+	QT2_SmokestackSignal = {
+		Giver = "FieldToxicologist",
+		Chapter = "CH5",
+		Name = "Smokestack Signal",
+		Summary = "Climb the old smokestack and pull the beacon log from its top ring.",
+		Requires = { Level = 12, Quests = { "QT2_ContainmentReadings" } },
+		Ordered = true,
+		Objectives = {
+			{ Type = "Parkour", Target = "PK_T2_Smokestack", Text = "Climb the smokestack platforms" },
+			{ Type = "Find", Target = "T2_Beacon_Log", Count = 1, Text = "Take the beacon log near the top" },
+		},
+		Dialogue = {
+			Offer = { "The beacon on the smokestack recorded everything. The ladder rusted away. Climb?" },
+			Progress = "Platforms spiral up the stack. If you fall, the last ring you touched still counts.",
+			Complete = { "The log shows a huge heat signature in the east. Our furnace has teeth." },
+		},
+		Rewards = { Xp = 1800, Coins = 2000, Enchantment = { Type = "Plating", Level = 2 } },
+	},
+	QT2_FurnaceMaw = {
+		Giver = "FieldToxicologist",
+		Chapter = "CH5",
+		Name = "Quench the Furnace",
+		Summary = "Defeat the Furnace Maw in the deepest slag fields.",
+		Requires = { Level = 15, Quests = { "QT2_ContainmentReadings" } },
+		Objectives = { { Type = "Kill", Target = "Tier2Boss", Count = 1, Text = "Defeat the Furnace Maw" } },
+		Dialogue = {
+			Offer = {
+				"That heat signature is a creature. It breathes in a cone and vents the floor in lanes.",
+				"Watch which lanes stay dark: those are safe. Hit it while it cools down.",
+			},
+			Progress = "Dark lanes are safe. Never stand in front of its mouth.",
+			Complete = { "It's quiet. Iona Pell went west to the crystals: she'll want to hear this." },
+		},
+		Rewards = { Xp = 3500, Coins = 4000, Clue = "CL_T3_Report", Title = "Furnace Breaker" },
+	},
+	QT3_ResonanceSurvey = {
+		Giver = "CrystalResearcher",
+		Chapter = "CH5",
+		Name = "Resonance Survey",
+		Summary = "Visit the crystal spire and the canyon floor, silence the snipers and tune three pylons.",
+		Requires = { Level = 21 },
+		Ordered = true,
+		Objectives = {
+			{
+				Type = "Discover",
+				Targets = { "LM_T3_Spire", "LM_T3_Canyon" },
+				Text = "Visit the crystal spire and the east canyon floor",
+			},
+			{
+				Type = "Kill",
+				Target = "PrismSniper",
+				Count = 6,
+				Text = "Defeat 6 prism snipers (sidestep their aim line)",
+			},
+			{
+				Type = "Activate",
+				Sequence = { "T3_Pylon_1", "T3_Pylon_2", "T3_Pylon_3" },
+				Text = "Tune the pylons: low note, middle note, high note",
+			},
+		},
+		Dialogue = {
+			Offer = {
+				"The crystals sing in three notes. My pylons near the ridge are out of tune.",
+				"First the spire and the canyon floor, then the snipers. They aim a beam: step sideways.",
+				"Then tune the pylons, low, middle, high. The tallest one is the high note.",
+			},
+			Progress = "Low, middle, high. If you hit the wrong note, start over.",
+			Complete = { "Hear that? Harmony. And something angry under it, far west." },
+		},
+		Rewards = { Xp = 4500, Coins = 5000, Clue = "CL_T3_Resonance" },
+	},
+	QT3_SpireClimb = {
+		Giver = "CrystalResearcher",
+		Chapter = "CH5",
+		Name = "Spire Ascent",
+		Summary = "Climb the crystal spire course to its crown.",
+		Requires = { Level = 22, Quests = { "QT3_ResonanceSurvey" } },
+		Objectives = { { Type = "Parkour", Target = "PK_T3_CrystalSpire", Text = "Climb the crystal spire" } },
+		Dialogue = {
+			Offer = { "From the spire's crown you can see the whole canyon. The jumps are... musical." },
+			Progress = "Shards spiral up the spire. Each one you touch remembers you.",
+			Complete = { "You saw the Revenant's lair from up there? Then you know where to go." },
+		},
+		Rewards = { Xp = 3500, Coins = 4000, Eggs = { "EGG_MYSTERY_DEEP" } },
+	},
+	QT3_PrismRevenant = {
+		Giver = "CrystalResearcher",
+		Chapter = "CH5",
+		Name = "Shatter the Revenant",
+		Summary = "Defeat the Prism Revenant where the western canyons end.",
+		Requires = { Level = 25, Quests = { "QT3_ResonanceSurvey" } },
+		Objectives = { { Type = "Kill", Target = "Tier3Boss", Count = 1, Text = "Defeat the Prism Revenant" } },
+		Dialogue = {
+			Offer = {
+				"The Revenant hides behind rotating shields. Break the glowing cores and the shield drops.",
+				"Its beam is a long line, its burst a ring. Hug it, or run far.",
+			},
+			Progress = "Cores first. Then everything you have.",
+			Complete = { "The canyon is quiet. Above us, a trail climbs to the summit. Moreau is up there." },
+		},
+		Rewards = { Xp = 7000, Coins = 8000, Clue = "CL_T4_Report", Title = "Prism Breaker" },
+	},
+	QT4_DerelictLogs = {
+		Giver = "ProjectArchivist",
+		Chapter = "CH5",
+		Name = "Derelict Logs",
+		Summary = "Recover two ZERO logs from the summit complex and drive off the prowlers.",
+		Requires = { Level = 31 },
+		Objectives = {
+			{ Type = "Find", Target = "T4_Log_1", Count = 1, Text = "Recover the east log in the complex" },
+			{ Type = "Find", Target = "T4_Log_2", Count = 1, Text = "Recover the west log in the complex" },
+			{ Type = "Kill", Target = "ZeroProwler", Count = 3, Text = "Defeat 3 ZERO prowlers" },
+		},
+		Dialogue = {
+			Offer = {
+				"Two log terminals still run inside the complex on the top terrace.",
+				"Prowlers guard them. They were built to. Please be quick.",
+			},
+			Progress = "East terminal, west terminal, three prowlers. The storm vents sweep the terraces: watch the frost glow.",
+			Complete = { "These logs name the final subject. The Designate. Everything here was built for it." },
+		},
+		Rewards = { Xp = 9000, Coins = 10000, Clue = "CL_T4_Zero" },
+	},
+	QT4_FrostLedges = {
+		Giver = "ProjectArchivist",
+		Chapter = "CH5",
+		Name = "Frost Ledges",
+		Summary = "Climb the frozen ledges by the great crystal.",
+		Requires = { Level = 32, Quests = { "QT4_DerelictLogs" } },
+		Objectives = { { Type = "Parkour", Target = "PK_T4_FrostLedges", Text = "Climb the frost ledges" } },
+		Dialogue = {
+			Offer = { "The old survey team left a cache on the frost ledges. They never came back for it." },
+			Progress = "Ledges climb beside the great crystal. Fall, and the last ledge you touched still counts.",
+			Complete = { "Still sealed. They really never came back. Take what's in it." },
+		},
+		Rewards = { Xp = 7000, Coins = 8000, Enchantment = { Type = "Plating", Level = 3 } },
+	},
+	QT4_ZeroDesignate = {
+		Giver = "ProjectArchivist",
+		Chapter = "CH5",
+		Name = "Project ZERO",
+		Summary = "Defeat the ZERO Designate at the top of the summit.",
+		Requires = { Level = 35, Quests = { "QT4_DerelictLogs" } },
+		Objectives = { { Type = "Kill", Target = "Tier4Boss", Count = 1, Text = "Defeat the ZERO Designate" } },
+		Dialogue = {
+			Offer = {
+				"The Designate fights in phases. Its sweeps always leave gaps: stand in a gap.",
+				"When it shields itself, destroy the phase targets around the arena.",
+			},
+			Progress = "Gaps in the sweep. Targets break the shield. Bring friends if you have them.",
+			Complete = { "Project ZERO is closed. For the record, hunter: thank you." },
+		},
+		Rewards = { Xp = 14000, Coins = 15000, Title = "Project ZERO Breaker" },
+	},
 } :: { [string]: any }
 
 -- The order quests are shown in an NPC's dialogue (first available wins).
@@ -403,6 +616,9 @@ QuestConfig.NpcQuestOrder = {
 	SilentEngineer = { "Q6_RestorePower" },
 	ForgottenGuardian = { "Q7_KeyOfTheDeep" },
 	LastResearcher = { "Q8_ExiledTruth" },
+	FieldToxicologist = { "QT2_ContainmentReadings", "QT2_SmokestackSignal", "QT2_FurnaceMaw" },
+	CrystalResearcher = { "QT3_ResonanceSurvey", "QT3_SpireClimb", "QT3_PrismRevenant" },
+	ProjectArchivist = { "QT4_DerelictLogs", "QT4_FrostLedges", "QT4_ZeroDesignate" },
 } :: { [string]: { string } }
 
 -- Quest objects: what the prompt says. ("Find" objects only react while a quest needs them.)
@@ -425,6 +641,13 @@ QuestConfig.Objects = {
 	Spore_Cluster = { Action = "Use", Label = "Bright Nest" },
 	Nest_Blanket = { Action = "Take", Label = "Old Blanket" },
 	Sanctum_Cradle = { Action = "Open", Label = "Exiled Cradle" },
+	T2_Sample_Valve = { Action = "Close", Label = "Leaking Sample Valve" },
+	T2_Beacon_Log = { Action = "Download", Label = "Beacon Log" },
+	T3_Pylon_1 = { Action = "Tune", Label = "Low Pylon" },
+	T3_Pylon_2 = { Action = "Tune", Label = "Middle Pylon" },
+	T3_Pylon_3 = { Action = "Tune", Label = "High Pylon" },
+	T4_Log_1 = { Action = "Download", Label = "East Log Terminal" },
+	T4_Log_2 = { Action = "Download", Label = "West Log Terminal" },
 } :: { [string]: { Action: string, Label: string } }
 
 --[[

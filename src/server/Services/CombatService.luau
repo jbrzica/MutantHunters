@@ -7,15 +7,18 @@
 	  Client sends:  Attack(weaponId, aimDirection)     <- only "which weapon" and "where I'm aiming"
 	  Server checks: data loaded, alive, weapon owned AND equipped, cooldown, not in a safe zone
 	  Server finds the target itself (melee: area in front + line of sight; ranged: raycast from the
-	  server's copy of the character), calculates damage from config, applies armor, and for players
-	  asks PvPService whether the hit is allowed.
+	  server's copy of the character), calculates damage from config and applies it to ENEMIES ONLY.
+
+	The open world is PvE only: a hit that finds another player's character does nothing (no
+	friendly fire, no player damage). Player-vs-player only exists in the ranked arena, which is a
+	turn-based mutant battle and does not use this service.
 
 	Damage never comes from the client. Players never lose equipment, mutants or progression on
 	death (only carried capsules, handled by CapsuleService).
 
 	ENCHANTMENTS (v0.2, from the EQUIPPED backpack only, see Util/Loadout):
 	  Vitality = +max health, Plating = extra damage reduction, Hunter = +damage vs enemies (never
-	  vs players), Regeneration = health per second anywhere, paused while PvP combat-tagged,
+	  vs players), Regeneration = health per second anywhere,
 	  Swiftness = walk speed (applied by EquipmentService:ApplyMovement).
 
 	Signals: EnemyDamaged(enemyModel, attacker: Player, amount)
@@ -28,17 +31,17 @@ local CollectionService = game:GetService("CollectionService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CombatConfig = require(Shared.Config.CombatConfig)
 local CombatMath = require(Shared.Logic.CombatMath)
-local EnchantmentConfig = require(Shared.Config.EnchantmentConfig)
 local Signal = require(Shared.Util.Signal)
 local Validate = require(Shared.Util.Validate)
 local Cleaner = require(Shared.Util.Cleaner)
 
 local Loadout = require(script.Parent.Parent.Util.Loadout)
+local Boosts = require(script.Parent.Parent.Util.Boosts)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local RemoteService = require(script.Parent.RemoteService)
 local ZoneService = require(script.Parent.ZoneService)
 local ProgressionService = require(script.Parent.ProgressionService)
-local PvPService = require(script.Parent.PvPService)
+local CombatStateService = require(script.Parent.CombatStateService)
 local EquipmentService = require(script.Parent.EquipmentService)
 local ModelFactory = require(script.Parent.Parent.World.ModelFactory)
 
@@ -50,8 +53,6 @@ local lastAttack: { [Player]: { [string]: number } } = {}
 -- Shared gate across ALL weapons: after any attack, no weapon may fire until the cooldown of the
 -- weapon just used has passed. Stops alternating weapons to beat per-weapon cooldowns.
 local lastAnyAttack: { [Player]: { Time: number, Cooldown: number } } = {}
-local lastDamagedBy: { [Player]: { Attacker: Player, Time: number } } = {}
-local lastNotice: { [Player]: number } = {}
 local characterCleaners: { [Player]: Cleaner.Cleaner } = {}
 
 local function getAlive(player: Player): (Model?, Humanoid?, BasePart?)
@@ -67,15 +68,36 @@ local function getAlive(player: Player): (Model?, Humanoid?, BasePart?)
 	return character, humanoid, root
 end
 
-local function notifyThrottled(player: Player, message: string)
-	local t = os.clock()
-	if (lastNotice[player] or 0) + 1.5 < t then
-		lastNotice[player] = t
-		RemoteService:Notify(player, message, "Warning")
+-- Recalculates max health from level + armor + Vitality enchantment. fullHeal = true sets health to max.
+--[[
+	Puts the two equipped weapons (melee + ranged slot) in the player's Backpack, replacing any weapon
+	tools already there or held. Called on spawn and after an equip change (InventoryService, only in
+	safe zones and never in combat).
+]]
+function CombatService:GiveWeaponTools(player: Player)
+	local data = PlayerDataService:GetData(player)
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not data or not backpack then
+		return
+	end
+	local containers: { Instance } = { backpack }
+	if player.Character then
+		table.insert(containers, player.Character)
+	end
+	for _, container in containers do
+		for _, child in container:GetChildren() do
+			if child:IsA("Tool") and child:GetAttribute("WeaponId") then
+				child:Destroy()
+			end
+		end
+	end
+	for _, weaponId in { data.Equipment.EquippedMelee, data.Equipment.EquippedRanged } do
+		if CombatConfig.Weapons[weaponId] and data.Equipment.WeaponLevels[weaponId] then
+			ModelFactory.createWeaponTool(weaponId).Parent = backpack
+		end
 	end
 end
 
--- Recalculates max health from level + armor + Vitality enchantment. fullHeal = true sets health to max.
 function CombatService:RefreshMaxHealth(player: Player, fullHeal: boolean)
 	local data = PlayerDataService:GetData(player)
 	local _, humanoid = getAlive(player)
@@ -89,10 +111,11 @@ function CombatService:RefreshMaxHealth(player: Player, fullHeal: boolean)
 end
 
 --[[
-	Damages a player (armor applied). attacker = nil for enemies/environment.
-	Players in safe zones take no damage. Returns the damage actually dealt.
+	Damages a player (armor applied) from an ENEMY or the environment. There is no player attacker:
+	players never damage each other in the open world. Players in safe zones (hub + all labs) take
+	no damage at all. Returns the damage actually dealt.
 ]]
-function CombatService:DamagePlayer(victim: Player, amount: number, attacker: Player?): number
+function CombatService:DamagePlayer(victim: Player, amount: number): number
 	local data = PlayerDataService:GetData(victim)
 	local _, humanoid = getAlive(victim)
 	if not data or not humanoid or not Validate.finiteNumber(amount) or amount <= 0 then
@@ -101,13 +124,47 @@ function CombatService:DamagePlayer(victim: Player, amount: number, attacker: Pl
 	if ZoneService:IsInSafeZone(victim) then
 		return 0
 	end
-	local bonusReduction = Loadout.bonuses(data).Armor -- Plating enchantment
+	-- Plating enchantment + Shell Tonic boost (both capped inside CombatMath.totalReduction)
+	local bonusReduction = Loadout.bonuses(data).Armor + Boosts.get(victim, "Defense")
+	-- Deployed tank mutants absorb part of the hit (CompanionService sets this server-side attribute).
+	local guard = victim:GetAttribute("CompanionGuard")
+	if type(guard) == "number" and guard > 0 then
+		amount *= 1 - math.clamp(guard, 0, 0.5)
+	end
 	local dealt = CombatMath.damageAfterArmor(amount, data.Equipment.EquippedArmor, CombatConfig, bonusReduction)
 	humanoid.Health = math.max(0, humanoid.Health - dealt)
-	PvPService:NoteDamageTaken(victim)
-	if attacker then
-		lastDamagedBy[victim] = { Attacker = attacker, Time = os.clock() }
+	CombatStateService:NoteDamageTaken(victim)
+	CombatStateService:TagCombat(victim)
+	return dealt
+end
+
+--[[
+	Damages an ENEMY (never a player) on behalf of `attacker` and credits them (EnemyDamaged).
+	Used by weapon hits and by the mutant team (CompanionService). Returns the damage dealt.
+]]
+function CombatService:DamageEnemy(model: Model, attacker: Player, amount: number): number
+	if not Validate.finiteNumber(amount) or amount <= 0 then
+		return 0
 	end
+	if not CollectionService:HasTag(model, ModelFactory.Tags.Enemy) or Players:GetPlayerFromCharacter(model) then
+		return 0
+	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return 0
+	end
+	-- Boss shields / recovery windows: EnemyService sets this server-only attribute (0..2).
+	local taken = model:GetAttribute("DamageTaken")
+	if type(taken) == "number" then
+		amount *= math.clamp(taken, 0, 2)
+		if amount <= 0 then
+			return 0
+		end
+	end
+	local dealt = math.min(humanoid.Health, amount)
+	humanoid.Health = math.max(0, humanoid.Health - amount)
+	CombatStateService:TagCombat(attacker)
+	CombatService.EnemyDamaged:Fire(model, attacker, dealt)
 	return dealt
 end
 
@@ -226,6 +283,10 @@ local function onAttack(player: Player, weaponId: any, aimInput: any)
 		RemoteService:Reject(player, "Attack", "weapon not owned")
 		return
 	end
+	if weaponId ~= data.Equipment.EquippedMelee and weaponId ~= data.Equipment.EquippedRanged then
+		RemoteService:Reject(player, "Attack", "weapon not in a slot")
+		return
+	end
 	local character, _humanoid, root = getAlive(player)
 	if not character or not root then
 		return
@@ -270,20 +331,17 @@ local function onAttack(player: Player, weaponId: any, aimInput: any)
 	if not model or not targetHumanoid or targetHumanoid.Health <= 0 then
 		return
 	end
-	local victim = Players:GetPlayerFromCharacter(model)
-	if victim then
-		local allowed, _reason, message = PvPService:CanAttack(player, victim)
-		if not allowed then
-			notifyThrottled(player, message)
-			return
+	if Players:GetPlayerFromCharacter(model) then
+		return -- PvE only: other hunters are never damaged
+	end
+	if CollectionService:HasTag(model, ModelFactory.Tags.Enemy) then
+		-- Hunter enchantment + Adrenal Shot boost
+		local pveDamage = damage * (1 + Loadout.bonuses(data).PvEDamage + Boosts.get(player, "Damage"))
+		local boost = player:GetAttribute("CompanionBoost") -- deployed support mutants (server attribute)
+		if type(boost) == "number" and boost > 0 then
+			pveDamage *= 1 + math.clamp(boost, 0, 0.5)
 		end
-		CombatService:DamagePlayer(victim, damage, player)
-		PvPService:OnValidHit(player, victim)
-	elseif CollectionService:HasTag(model, ModelFactory.Tags.Enemy) then
-		local enemyHumanoid = targetHumanoid :: Humanoid
-		local pveDamage = damage * (1 + Loadout.bonuses(data).PvEDamage) -- Hunter enchantment
-		enemyHumanoid.Health = math.max(0, enemyHumanoid.Health - pveDamage)
-		CombatService.EnemyDamaged:Fire(model, player, pveDamage)
+		CombatService:DamageEnemy(model, player, pveDamage)
 	end
 end
 
@@ -296,22 +354,7 @@ local function onDied(player: Player)
 	if data then
 		data.Stats.Deaths = (data.Stats.Deaths or 0) + 1
 	end
-	local credit = lastDamagedBy[player]
-	lastDamagedBy[player] = nil
-	if
-		credit
-		and os.clock() - credit.Time <= CombatConfig.DamageCreditSeconds
-		and credit.Attacker.Parent == Players
-	then
-		local killer = credit.Attacker
-		PvPService:RecordKill(killer, player)
-		local killerData = PlayerDataService:GetData(killer)
-		if killerData then
-			killerData.Stats.PlayerKills = (killerData.Stats.PlayerKills or 0) + 1
-		end
-		RemoteService:Notify(killer, "You defeated " .. player.DisplayName .. "!", "Success")
-		RemoteService:Notify(player, killer.DisplayName .. " defeated you. You have respawn protection.", "Error")
-	end
+	RemoteService:Notify(player, "You were defeated. Your gear, mutants and coins are safe.", "Error")
 	task.delay(CombatConfig.RespawnSeconds, function()
 		if player.Parent == Players and PlayerDataService:GetData(player) then
 			player:LoadCharacterAsync()
@@ -336,11 +379,7 @@ local function setupCharacter(player: Player, character: Model)
 	local data = PlayerDataService:GetData(player)
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	if data and backpack then
-		for _, weaponId in CombatConfig.StarterWeapons do
-			if data.Equipment.WeaponLevels[weaponId] then
-				ModelFactory.createWeaponTool(weaponId).Parent = backpack
-			end
-		end
+		CombatService:GiveWeaponTools(player)
 	end
 	cleaner:Add(humanoid.Died:Connect(function()
 		onDied(player)
@@ -367,8 +406,6 @@ function CombatService:Start()
 		end
 		lastAttack[player] = nil
 		lastAnyAttack[player] = nil
-		lastDamagedBy[player] = nil
-		lastNotice[player] = nil
 	end
 	PlayerDataService.PlayerLeaving:Connect(cleanup)
 	Players.PlayerRemoving:Connect(cleanup)
@@ -385,7 +422,7 @@ function CombatService:Start()
 
 	-- Regeneration, once per second:
 	--   safe-zone regen: only in safe zones and only when out of combat (unchanged from v0.1)
-	--   Regeneration enchantment: anywhere, but paused while PvP combat-tagged
+	--   Regeneration enchantment: anywhere
 	task.spawn(function()
 		while true do
 			task.wait(1)
@@ -394,14 +431,11 @@ function CombatService:Start()
 				local data = PlayerDataService:GetData(player)
 				if humanoid and data and humanoid.Health < humanoid.MaxHealth then
 					local heal = 0
-					if ZoneService:IsInSafeZone(player) and not PvPService:IsInCombat(player) then
+					if ZoneService:IsInSafeZone(player) and not CombatStateService:IsInCombat(player) then
 						heal += CombatConfig.SafeZoneRegenPerSecond
 					end
 					local enchantRegen = Loadout.bonuses(data).HealthRegen
-					if
-						enchantRegen > 0
-						and not (EnchantmentConfig.RegenPausedInPvPCombat and PvPService:IsCombatTagged(player))
-					then
+					if enchantRegen > 0 then
 						heal += enchantRegen
 					end
 					if heal > 0 then

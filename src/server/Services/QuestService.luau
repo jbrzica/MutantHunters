@@ -28,6 +28,7 @@ local QuestConfig = require(Shared.Config.QuestConfig)
 local CaveConfig = require(Shared.Config.CaveConfig)
 local EggConfig = require(Shared.Config.EggConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
+local SpeciesConfig = require(Shared.Config.SpeciesConfig)
 local BiomeConfig = require(Shared.Config.BiomeConfig)
 local MutantConfig = require(Shared.Config.MutantConfig)
 local EconomyConfig = require(Shared.Config.EconomyConfig)
@@ -45,7 +46,7 @@ local MapService = require(script.Parent.MapService)
 local ZoneService = require(script.Parent.ZoneService)
 local EconomyService = require(script.Parent.EconomyService)
 local ProgressionService = require(script.Parent.ProgressionService)
-local PvPService = require(script.Parent.PvPService)
+local CombatStateService = require(script.Parent.CombatStateService)
 local EquipmentService = require(script.Parent.EquipmentService)
 local CapsuleService = require(script.Parent.CapsuleService)
 local EnemyService = require(script.Parent.EnemyService)
@@ -434,7 +435,7 @@ local function onShortcut(player: Player, shortcutId: string, destination: Vecto
 		RemoteService:Notify(player, "Too heavy: you can't use shortcuts while carrying capsules.", "Warning")
 		return
 	end
-	if PvPService:IsInCombat(player) then
+	if CombatStateService:IsInCombat(player) then
 		RemoteService:Notify(player, "You can't use shortcuts during combat.", "Warning")
 		return
 	end
@@ -546,7 +547,7 @@ local function onOpenEgg(player: Player, eggId: any)
 	local mutant, reason = EggLogic.open(
 		data,
 		eggId,
-		{ Egg = EggConfig, Rarity = RarityConfig, Biome = BiomeConfig },
+		{ Egg = EggConfig, Rarity = RarityConfig, Biome = BiomeConfig, Species = SpeciesConfig },
 		function(): number
 			return rng:NextNumber()
 		end,

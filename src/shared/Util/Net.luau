@@ -24,20 +24,40 @@ Net.ToServer = {
 	"ToggleLabDoor", -- ()
 	"PlaceMutant", -- (mutantId: string, place: boolean)
 	"SellMutant", -- (mutantId: string)
+	"FavoriteMutant", -- (mutantId: string, favorite: boolean)
+	"TrainMutant", -- (mutantId: string)
+	"EvolveMutant", -- (mutantId: string)
 	"UpgradeScientist", -- (scientistId: string)
 	"HireScientist", -- ()
 	"BuyItem", -- (itemId: string)
 	"EquipArmor", -- (armorId: string)
+	"EquipWeapon", -- (weaponId: string) puts an owned weapon in its slot (Melee / Ranged)
+	"SellGear", -- (kind: "Weapon" | "Armor", itemId: string) sells unequipped, non-starter gear
 	"UpgradeWeapon", -- (weaponId: string)
 	"UseConsumable", -- (itemId: string)
 	"Attack", -- (weaponId: string, aimDirection: Vector3)
 	"BuyBackpack", -- (backpackId: string)
+	"BuyCarrier", -- (carrierId: string)
+	"EquipCarrier", -- (carrierId: string)
+	"SetTeam", -- (mutantIds: { string }) backpack combat team
 	"EquipBackpack", -- (backpackId: string)
 	"ApplyEnchantment", -- (enchantmentId: string, backpackId: string)
 	"RemoveEnchantment", -- (enchantmentId: string)
 	"RequestSync", -- ()
 	"QuestAction", -- (action: "Accept" | "Claim" | "Abandon", questId: string)
 	"OpenEgg", -- (eggId: string)
+	"ArenaQueue", -- (mode: "Ranked" | "Practice", team: { speciesId x3 })
+	"ArenaCancel", -- ()
+	"ArenaAction", -- (battleId: string, turn: number, kind: "Move" | "Switch" | "Pass", arg: string | number?)
+	"ArenaForfeit", -- (battleId: string)
+	"ArenaClaimTitles", -- ()
+	"ArenaOpen", -- () asks for the current arena state (summary, queue state, live battle view)
+	"SaveSettings", -- (settings: { [string]: boolean | number }) SettingsLogic.Schema keys only
+	"TutorialAction", -- (action: "Skip" | "Restart")
+	"BuyProduct", -- (productKey: string) shows the Roblox purchase prompt if the product is configured
+	"BuyPass", -- (passKey: string) shows the Roblox game pass prompt if the pass is configured
+	"DevMockPurchase", -- (productKey: string) STUDIO + mock data store only: labeled test purchase
+	"DevCommand", -- (command: string, arg: string?) STUDIO + mock data store only (DevService)
 }
 
 Net.ToClient = {
@@ -45,6 +65,8 @@ Net.ToClient = {
 	"Notify", -- (message: string, kind: "Info" | "Success" | "Warning" | "Error")
 	"HitEffect", -- (from: Vector3, to: Vector3, weaponKind: string, hit: boolean)
 	"Dialogue", -- (view: { NpcId, Name, Title, Lines, QuestId?, QuestName?, Summary?, Status? })
+	"ArenaQueueStatus", -- (status: { State: "Idle" | "Searching" | "Matched", Mode?, Since?, Message? })
+	"ArenaUpdate", -- (view: BattleLogic.view + Deadline, Mode, OpponentName, OpponentRank, RpDelta?)
 }
 
 local FOLDER_NAME = "Remotes"
