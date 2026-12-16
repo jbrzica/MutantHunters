@@ -88,6 +88,10 @@ CombatConfig.AttackTolerance = 0.85 -- server accepts attacks after 85% of the c
 CombatConfig.MeleeAngleDot = 0.25 -- target must be roughly in front (dot product of facing vs target)
 CombatConfig.DamageCreditSeconds = 30 -- how long a hit counts toward kill credit
 
+-- PvE combat state (CombatStateService). The open world has NO player-vs-player damage.
+CombatConfig.CombatTagSeconds = 8 -- in combat this long after the last hit given/taken (loadout lock, team deploy)
+CombatConfig.BossCombatTagSeconds = 20 -- boss fights keep you in combat longer
+
 CombatConfig.Weapons = {
 	ToxicMachete = {
 		DisplayName = "Toxic Machete",

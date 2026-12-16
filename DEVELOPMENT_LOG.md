@@ -2,6 +2,24 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-16: Final design, Stage A: PvE-only world, data v4, capsule carrier, mutant team
+
+Branch `feature/full-game-foundation` (from v0.3 `b3f1454`). Implements the final master prompt, which replaces older design decisions. Not merged, no PR.
+
+### Changed
+* **Open-world PvP removed.** `PvPService`, `PvPRules`, `PvPConfig`, `CapsuleLossPolicy` and their tests are deleted. `CombatStateService` keeps only PvE combat state (combat tag 8 s, boss 20 s, `CombatStarted`/`CombatEnded` signals for future companion deploy/recall, `CombatStatus` HUD text). Player hits are ignored by `CombatService`. The only PvP will be the ranked mutant arena (Stage F).
+* **Capsule Carrier** (`CarrierLogic`, `EquipmentConfig.Carriers`): capsules are carried by the carrier (starts at 1 slot, 10 carriers up to 10 slots, same tier ranges as backpacks). The **backpack is now the mutant team** (`TeamLogic`, `data.Team`, `SetTeam` remote; lab-placed mutants cannot be in the team).
+* **Death never loses capsules to other players**: all carried capsules drop as an owner-only recovery cache for 90 s, then despawn. A voluntary drop is reserved for its owner for 90 s, then public.
+* **In-flight persistence**: every carried capsule is mirrored in `data.Carrier.InFlight` in the same step as the ledger change; disconnect keeps them (`Ledger.releaseCarried`), the next join restores them (`Ledger.restoreCarried`, ids are never created twice).
+* **Rarity table** 55/27/12/4.5/1.2/0.27/0.03 and final colours; Tier 2 value multiplier 2.5; backpack prices to the final economy ranges.
+* **Data v4** (`DataSchema` migration 3→4, `LoadPipeline`): carriers granted from owned backpacks (old capsule capacity is kept), species ids for old mutants, index remap, mutant level/xp/stage/favorite, materials, tutorial, settings, arena and purchase records. `tests/DataSchema.spec` runs the real `LoadPipeline`.
+* **Mutant growth** (`MutantGrowth`): levels 1-20, evolution at Lv8/Lv16 with catalysts and coins, income/power multipliers.
+
+### Verified (outside Roblox only)
+* `luau tests/run.luau`: **246 passed, 0 failed** (PvP tests removed, v4 and ledger tests added).
+* `luau-lsp analyze` (Roblox definitions): 0 errors. `stylua`: clean. `rojo build`: OK. `lune run tools/map_smoke_test.luau .`: 0 failures. `lune run tools/creature_dump.luau`: 0 problems.
+* **NOT RUN, requires Roblox Studio**: recovery cache pickup/despawn, disconnect/rejoin restore, the order of `CharacterRemoving` vs `PlayerRemoving` on leave (guarded with `IsDescendantOf(Players)`), HUD text.
+
 ## 2026-12-15: v0.3 world progression update (16 players, world graph, regions, cave storyline)
 
 Branch `feature/world-progression-v03`, created from the v0.2 branch `claude/friendly-cray-85b282` at commit **`9c0a86b`**. It is a **stacked** branch: its PR targets the v0.2 branch and must be merged only **after** v0.2 (PR #1). Neither PR was merged by the agent; `main` is untouched.

@@ -2,16 +2,23 @@
 --[[
 	EquipmentService
 	================
-	Backpacks and enchantments (v0.2).
+	Backpacks, capsule carriers, the mutant team and enchantments.
 
-	BACKPACKS
-	  - Permanent items. Every player owns the starter backpack (1 slot). Backpacks only add
-	    capsule capacity (no other stats). Max capacity is 10.
+	BACKPACKS (final design: the ACTIVE MUTANT LOADOUT)
+	  - Permanent items. Every player owns the starter backpack (1 slot). Capacity = how many owned
+	    mutants can be in the PvE combat team (TeamLogic). Max 10. A smaller backpack moves the
+	    extra team members back to storage (never deletes them).
 	  - Bought with coins at the Equipment Shop in the hub. Level + boss requirements come from
 	    EquipmentConfig and are checked by BackpackLogic.meetsRequirements, which every future
 	    acquisition path (rewards, Robux) must use too, so nothing can skip progression gates.
-	  - Equipping: only in a safe zone, never while combat-tagged, and never to a backpack with
-	    fewer slots than the capsules you are carrying right now.
+	  - Equipping: only in a safe zone and never while in combat.
+
+	CAPSULE CARRIERS (v4)
+	  - Separate permanent items (CarrierLogic). Capacity = capsules carried at once. Same purchase
+	    gates as backpacks. Never switch to a carrier smaller than what you carry now.
+
+	TEAM ("SetTeam" remote): the client sends a list of mutant ids; TeamLogic validates ownership,
+	duplicates, capacity, lab assignment, safe zone and combat state, then applies it at once.
 
 	ENCHANTMENTS
 	  - Separate items in data.Enchantments. Each backpack has 1 enchantment slot (separate from its
@@ -36,6 +43,8 @@ local EnchantmentConfig = require(Shared.Config.EnchantmentConfig)
 local CombatConfig = require(Shared.Config.CombatConfig)
 local GameConfig = require(Shared.Config.GameConfig)
 local BackpackLogic = require(Shared.Logic.BackpackLogic)
+local CarrierLogic = require(Shared.Logic.CarrierLogic)
+local TeamLogic = require(Shared.Logic.TeamLogic)
 local EnchantLogic = require(Shared.Logic.EnchantLogic)
 local CombatMath = require(Shared.Logic.CombatMath)
 local Signal = require(Shared.Util.Signal)
@@ -48,7 +57,7 @@ local RemoteService = require(script.Parent.RemoteService)
 local MapService = require(script.Parent.MapService)
 local ZoneService = require(script.Parent.ZoneService)
 local EconomyService = require(script.Parent.EconomyService)
-local PvPService = require(script.Parent.PvPService)
+local CombatStateService = require(script.Parent.CombatStateService)
 
 local EquipmentService = {}
 
@@ -64,7 +73,7 @@ local BUY_MESSAGES = {
 	Boss = "Defeat the tier boss first.",
 	Coins = "Not enough coins.",
 }
-local EQUIP_MESSAGES = {
+local EQUIP_MESSAGES: { [string]: string } = {
 	Unknown = "That backpack doesn't exist.",
 	NotOwned = "You don't own this backpack.",
 	AlreadyEquipped = "Already equipped.",
@@ -105,10 +114,17 @@ end
 
 local function gearContext(player: Player): { InCombat: boolean, InSafeZone: boolean, CarriedCount: number }
 	return {
-		InCombat = PvPService:IsInCombat(player),
+		InCombat = CombatStateService:IsInCombat(player),
 		InSafeZone = ZoneService:IsInSafeZone(player),
-		CarriedCount = PvPService:GetCarriedCount(player),
+		CarriedCount = CombatStateService:GetCarriedCount(player),
 	}
+end
+
+-- Backpacks no longer hold capsules, so carried capsules never block a backpack change.
+local function backpackContext(player: Player): { InCombat: boolean, InSafeZone: boolean, CarriedCount: number }
+	local context = gearContext(player)
+	context.CarriedCount = 0
+	return context
 end
 
 -- Sets WalkSpeed from base speed, the Swiftness enchantment and the carry slowdown.
@@ -122,20 +138,36 @@ function EquipmentService:ApplyMovement(player: Player)
 	humanoid.WalkSpeed = CombatMath.walkSpeed(
 		CombatConfig.BaseWalkSpeed,
 		Loadout.bonuses(data).MoveSpeed,
-		PvPService:GetCarriedCount(player) > 0,
+		CombatStateService:GetCarriedCount(player) > 0,
 		GameConfig.CarryWalkSpeedMultiplier
 	)
 end
 
+-- Capsule capacity (equipped carrier).
 function EquipmentService:GetCapacity(player: Player): number
 	local data = PlayerDataService:GetData(player)
 	return if data then Loadout.capacity(data) else GameConfig.FallbackCarryCapacity
 end
 
+-- Mutant team slots (equipped backpack).
+function EquipmentService:GetTeamCapacity(player: Player): number
+	local data = PlayerDataService:GetData(player)
+	return if data then Loadout.teamCapacity(data) else 1
+end
+
+function EquipmentService:GetTeam(player: Player): { string }
+	local data = PlayerDataService:GetData(player)
+	return if data then table.clone(data.Team) else {}
+end
+
 local function loadoutChanged(player: Player)
 	local data = PlayerDataService:GetData(player)
 	if data then
+		-- a smaller backpack: the extra team members go back to storage (never deleted)
+		TeamLogic.repair(data, Loadout.teamCapacity(data))
 		player:SetAttribute("CarryCapacity", Loadout.capacity(data))
+		player:SetAttribute("TeamCapacity", Loadout.teamCapacity(data))
+		player:SetAttribute("TeamSize", #data.Team)
 	end
 	EquipmentService:ApplyMovement(player)
 	PlayerDataService:MarkDirty(player)
@@ -184,7 +216,7 @@ local function equipBackpack(player: Player, backpackId: any)
 	if not data or not Validate.key(backpackId, EquipmentConfig.Backpacks) then
 		return
 	end
-	local ok, reason = BackpackLogic.canEquip(data, backpackId, gearContext(player), EquipmentConfig)
+	local ok, reason = BackpackLogic.canEquip(data, backpackId, backpackContext(player), EquipmentConfig)
 	if not ok then
 		RemoteService:Notify(player, EQUIP_MESSAGES[reason] or reason, "Warning")
 		return
@@ -193,6 +225,94 @@ local function equipBackpack(player: Player, backpackId: any)
 	loadoutChanged(player)
 	local info = EquipmentConfig.Backpacks[backpackId]
 	RemoteService:Notify(player, string.format("Equipped %s (%d slots).", info.DisplayName, info.Capacity), "Success")
+end
+
+---------------------------------------------------------------------------------------------------
+-- Capsule carriers
+---------------------------------------------------------------------------------------------------
+
+local function buyCarrier(player: Player, carrierId: any)
+	local data = PlayerDataService:GetData(player)
+	if not data or not Validate.key(carrierId, EquipmentConfig.Carriers) then
+		return
+	end
+	if not isNearShop(player) then
+		RemoteService:Notify(player, "Visit the Equipment Shop in the hub to buy carriers.", "Warning")
+		return
+	end
+	local info = EquipmentConfig.Carriers[carrierId]
+	local ok, reason = CarrierLogic.canBuy(data, carrierId, EquipmentConfig)
+	if not ok then
+		local message = BUY_MESSAGES[reason] or reason
+		if reason == "Level" then
+			message = string.format(message, info.Requirements.MinLevel)
+		end
+		RemoteService:Notify(player, message, if reason == "Coins" then "Error" else "Warning")
+		return
+	end
+	-- No yields from the checks above to the ownership change below.
+	if not EconomyService:TrySpend(player, info.Cost, "BuyCarrier") then
+		RemoteService:Notify(player, BUY_MESSAGES.Coins, "Error")
+		return
+	end
+	data.Equipment.OwnedCarriers[carrierId] = true
+	PlayerDataService:MarkDirty(player)
+	RemoteService:Notify(
+		player,
+		string.format("Bought %s (%d capsule slots)! Equip it in the Gear menu.", info.DisplayName, info.Capacity),
+		"Success"
+	)
+end
+
+local function equipCarrier(player: Player, carrierId: any)
+	local data = PlayerDataService:GetData(player)
+	if not data or not Validate.key(carrierId, EquipmentConfig.Carriers) then
+		return
+	end
+	local ok, reason = CarrierLogic.canEquip(data, carrierId, gearContext(player), EquipmentConfig)
+	if not ok then
+		local message = if reason == "TooSmall"
+			then "Deposit your capsules first: that carrier has fewer slots."
+			else (EQUIP_MESSAGES[reason] or reason)
+		RemoteService:Notify(player, message, "Warning")
+		return
+	end
+	data.Equipment.EquippedCarrier = carrierId
+	loadoutChanged(player)
+	local info = EquipmentConfig.Carriers[carrierId]
+	RemoteService:Notify(player, string.format("Equipped %s (%d slots).", info.DisplayName, info.Capacity), "Success")
+end
+
+---------------------------------------------------------------------------------------------------
+-- Mutant team (backpack loadout)
+---------------------------------------------------------------------------------------------------
+
+local TEAM_MESSAGES = {
+	BadList = "That team list is not valid.",
+	TooMany = "Your backpack has no free slot for that. Get a bigger backpack.",
+	Duplicate = "A mutant can only be in the team once.",
+	NotOwned = "You don't own that mutant.",
+	InLab = "That mutant works in your lab. Unassign it first.",
+	InCombat = "You can't change your team during combat.",
+	NotSafeZone = "Change your team in your lab or the hub.",
+}
+
+local function setTeam(player: Player, ids: any)
+	local data = PlayerDataService:GetData(player)
+	if not data then
+		return
+	end
+	local ok, reason = TeamLogic.setTeam(data, ids, Loadout.teamCapacity(data), gearContext(player))
+	if not ok then
+		RemoteService:Notify(player, TEAM_MESSAGES[reason] or reason, "Warning")
+		return
+	end
+	loadoutChanged(player)
+	RemoteService:Notify(
+		player,
+		string.format("Team saved (%d/%d).", #data.Team, Loadout.teamCapacity(data)),
+		"Success"
+	)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -293,11 +413,16 @@ end
 function EquipmentService:Start()
 	RemoteService:OnEvent("BuyBackpack", buyBackpack)
 	RemoteService:OnEvent("EquipBackpack", equipBackpack)
+	RemoteService:OnEvent("BuyCarrier", buyCarrier)
+	RemoteService:OnEvent("EquipCarrier", equipCarrier)
+	RemoteService:OnEvent("SetTeam", setTeam)
 	RemoteService:OnEvent("ApplyEnchantment", applyEnchantment)
 	RemoteService:OnEvent("RemoveEnchantment", removeEnchantment)
 
 	PlayerDataService.PlayerReady:Connect(function(player: Player, data: any)
 		player:SetAttribute("CarryCapacity", Loadout.capacity(data))
+		player:SetAttribute("TeamCapacity", Loadout.teamCapacity(data))
+		player:SetAttribute("TeamSize", #data.Team)
 	end)
 
 	if EnchantmentConfig.RobuxPurchasesEnabled then

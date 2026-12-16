@@ -45,7 +45,7 @@ local MapService = require(script.Parent.MapService)
 local ZoneService = require(script.Parent.ZoneService)
 local EconomyService = require(script.Parent.EconomyService)
 local ProgressionService = require(script.Parent.ProgressionService)
-local PvPService = require(script.Parent.PvPService)
+local CombatStateService = require(script.Parent.CombatStateService)
 local EquipmentService = require(script.Parent.EquipmentService)
 local CapsuleService = require(script.Parent.CapsuleService)
 local EnemyService = require(script.Parent.EnemyService)
@@ -434,7 +434,7 @@ local function onShortcut(player: Player, shortcutId: string, destination: Vecto
 		RemoteService:Notify(player, "Too heavy: you can't use shortcuts while carrying capsules.", "Warning")
 		return
 	end
-	if PvPService:IsInCombat(player) then
+	if CombatStateService:IsInCombat(player) then
 		RemoteService:Notify(player, "You can't use shortcuts during combat.", "Warning")
 		return
 	end

@@ -23,6 +23,9 @@ GameConfig.CarryWalkSpeedMultiplier = 0.85 -- carrying any capsules slows you do
 GameConfig.DropSpreadStuds = 3 -- several capsules dropped at once are spread in a circle this wide
 GameConfig.VoluntaryDropPickupCooldown = 2 -- seconds before you can pick up a capsule you just dropped
 GameConfig.DroppedCapsuleDespawnSeconds = 180 -- dropped capsules disappear after this long
+-- v4 recovery cache: on death your carried capsules drop where you fell, reserved for YOU only.
+GameConfig.RecoveryCacheSeconds = 90 -- then the cache despawns (no griefing: nobody else can take it)
+GameConfig.VoluntaryDropReserveSeconds = 90 -- a capsule you drop on purpose is yours this long, then anyone may take it
 GameConfig.CarrierMaxSpeedTolerance = 1.6 -- anti-teleport: carriers may move at most WalkSpeed * this
 GameConfig.CarrierSpeedSlackStuds = 12 -- extra studs allowed per check (for lag spikes / knockback)
 GameConfig.CapsulePromptHoldSeconds = 0.4

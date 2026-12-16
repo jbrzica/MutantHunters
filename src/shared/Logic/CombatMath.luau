@@ -8,7 +8,7 @@
 	    effectiveHealth = maxHealth / (1 - armorDamageReduction) * defenseBuff
 	    dps             = best weapon damage per second * damageBuff
 	    rating          = sqrt(effectiveHealth * dps)
-	Doubling either health or damage multiplies rating by ~1.41. PvP compares ratings (see PvPRules).
+	Doubling either health or damage multiplies rating by ~1.41. Used for balance reports and arena matchmaking hints.
 
 	v0.2: active enchantment bonuses (EnchantLogic.getActiveBonuses) are included:
 	    MaxHealth / Armor bonuses go straight into effective health,
@@ -91,7 +91,7 @@ function CombatMath.combatRating(input: RatingInput): number
 end
 
 --[[
-	Rating straight from saved data (level + equipment + active enchantments). Used by PvPService.
+	Rating straight from saved data (level + equipment + active enchantments). Used by balance tools and the HUD.
 	`bonuses` = EnchantLogic.getActiveBonuses(...) (optional), `ratingWeights` =
 	EnchantLogic.getRatingWeights(EnchantmentConfig) (optional).
 ]]

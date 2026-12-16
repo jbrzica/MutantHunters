@@ -12,7 +12,7 @@
 	  - Rewards: XP, coins, loot items, and a chance to drop a capsule (which anyone can pick up).
 	  - Boss: telegraphed area "slam" (red circle, then damage). Every player who dealt at least
 	    ParticipationFraction of its health gets rewards and the "boss defeated" progression flag.
-	    Damaging the boss makes you PvP-vulnerable for a short time (boss fights are contested).
+	    Damaging the boss keeps you in combat a little longer (CombatStateService boss tag).
 	  - NPC physics is owned by the server (SetNetworkOwner(nil)), so clients can't move them.
 
 	WORLD v0.3
@@ -49,7 +49,7 @@ local MapService = require(script.Parent.MapService)
 local ZoneService = require(script.Parent.ZoneService)
 local EconomyService = require(script.Parent.EconomyService)
 local ProgressionService = require(script.Parent.ProgressionService)
-local PvPService = require(script.Parent.PvPService)
+local CombatStateService = require(script.Parent.CombatStateService)
 local EquipmentService = require(script.Parent.EquipmentService)
 local CapsuleService = require(script.Parent.CapsuleService)
 local CombatService = require(script.Parent.CombatService)
@@ -302,7 +302,7 @@ local function bossSlam(state: EnemyState)
 			if root and isValidTarget(state, player) then
 				local offset = root.Position - ground
 				if Vector3.new(offset.X, 0, offset.Z).Magnitude <= info.SlamRadius then
-					CombatService:DamagePlayer(player, info.SlamDamage * damageMultiplier(state), nil)
+					CombatService:DamagePlayer(player, info.SlamDamage * damageMultiplier(state))
 				end
 			end
 		end
@@ -376,7 +376,7 @@ local function updateEnemy(state: EnemyState, now: number)
 			state.Humanoid:MoveTo(position) -- stop and attack
 			if now >= state.NextAttack then
 				state.NextAttack = now + info.AttackCooldown
-				CombatService:DamagePlayer(target, info.Damage * damageMultiplier(state), nil)
+				CombatService:DamagePlayer(target, info.Damage * damageMultiplier(state))
 			end
 		else
 			state.Humanoid:MoveTo(targetRoot.Position)
@@ -431,7 +431,7 @@ function EnemyService:Start()
 		end
 		state.Damage[attacker] = (state.Damage[attacker] or 0) + amount
 		if state.IsBoss then
-			PvPService:TagBossCombat(attacker)
+			CombatStateService:TagBossCombat(attacker)
 		end
 		if not state.Target and isValidTarget(state, attacker) then
 			state.Target = attacker

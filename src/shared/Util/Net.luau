@@ -32,6 +32,9 @@ Net.ToServer = {
 	"UseConsumable", -- (itemId: string)
 	"Attack", -- (weaponId: string, aimDirection: Vector3)
 	"BuyBackpack", -- (backpackId: string)
+	"BuyCarrier", -- (carrierId: string)
+	"EquipCarrier", -- (carrierId: string)
+	"SetTeam", -- (mutantIds: { string }) backpack combat team
 	"EquipBackpack", -- (backpackId: string)
 	"ApplyEnchantment", -- (enchantmentId: string, backpackId: string)
 	"RemoveEnchantment", -- (enchantmentId: string)

@@ -110,7 +110,37 @@ MutantConfig.Mutations = {
 MutantConfig.LuckExponentPerStep = 0.5
 
 --[[
-	Species per tier, per rarity. A capsule of rarity R from tier T becomes one random species
+	GROWTH (v4): mutant levels 1..MaxLevel and three visible evolution stages.
+	  * XP comes from PvE fights while the mutant is in the deployed team, and from lab training
+	    (coins). XpToNext(level) = floor(XpBase * level ^ XpExponent).
+	  * Evolution: Stage 1 -> 2 needs level 8 + 3 Adaptation Gel, Stage 2 -> 3 needs level 16 +
+	    3 Apex Cores, plus coins (x the tier value multiplier). All materials drop from PvE content;
+	    nothing needs Robux and no duplicate fusion exists.
+	  * Income and companion power grow a little per level/stage (bounded: Lv20 stage 3 = x2.9 income).
+]]
+MutantConfig.Growth = {
+	MaxLevel = 20,
+	XpBase = 40,
+	XpExponent = 1.5,
+	IncomePerLevel = 0.04, -- +4% lab income per level above 1
+	StageIncome = { 1, 1.3, 1.65 },
+	PowerPerLevel = 0.05, -- +5% companion damage/health per level above 1
+	StagePower = { 1, 1.2, 1.45 },
+	Evolution = {
+		[2] = { Level = 8, Material = "AdaptationGel", Amount = 3, Coins = 600 },
+		[3] = { Level = 16, Material = "ApexCore", Amount = 3, Coins = 3000 },
+	},
+	-- Training in the lab: TrainXp XP for TrainCoins * tier value multiplier * (1 + level / 5) coins.
+	TrainXp = 60,
+	TrainCoins = 80,
+	-- Combat XP per enemy kill for each deployed team member (x enemy tier).
+	KillXp = 12,
+	BossKillXp = 150,
+}
+
+--[[
+	Species per tier, per rarity (LEGACY v0.1-v0.3 names, kept only so old saves and the old egg
+	pools still resolve; new mutants use SpeciesConfig ids). A capsule of rarity R from tier T becomes one random species
 	from Species[T][R]. If a tier has no entry, Species[1] is used as a fallback so future tiers
 	work before their species are designed.
 ]]

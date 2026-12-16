@@ -11,13 +11,10 @@ local specs = {
 	require("./WeightedRandom.spec"),
 	require("./CapsuleLedger.spec"),
 	require("./Backpack.spec"),
-	require("./CapsuleLossPolicy.spec"),
 	require("./ResearchLogic.spec"),
 	require("./MutantLogic.spec"),
 	require("./EconomyMath.spec"),
 	require("./CombatMath.spec"),
-	require("./PvPRules.spec"),
-	require("./PvPv02.spec"),
 	require("./Enchant.spec"),
 	require("./EquipmentProgression.spec"),
 	require("./ProgressionTiers.spec"),
@@ -29,6 +26,7 @@ local specs = {
 	require("./LootRoller.spec"),
 	require("./DataSchema.spec"),
 	require("./ProfileStore.spec"),
+	require("./V4.spec"),
 }
 
 for _, spec in specs do

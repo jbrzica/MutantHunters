@@ -198,5 +198,41 @@ return function(t)
 				end
 			end
 		end)
+
+		t.it("v4: disconnect releases carried capsules without dropping them", function()
+			local ledger = CapsuleLedger.new(1)
+			ledger:create("a", "Rare", 1, 0, nil)
+			ledger:create("b", "Epic", 2, 0, nil)
+			ledger:tryPickup("a", 7, 0, 5)
+			ledger:tryPickup("b", 7, 0, 5)
+			local released = ledger:releaseCarried(7)
+			t.expect(#released).toBe(2)
+			t.expect(ledger:get("a")).toBeNil() -- gone from this server, not on the ground
+			t.expect(ledger:countWorld(nil)).toBe(0)
+			t.expect(ledger:isCarrying(7)).toBeFalsy()
+			t.expect(#ledger:releaseCarried(7)).toBe(0) -- second call is a no-op
+		end)
+
+		t.it("v4: join restores in-flight capsules exactly once", function()
+			local ledger = CapsuleLedger.new(1)
+			local entries = { { Id = "a", Rarity = "Rare", Tier = 1 }, { Id = "b", Rarity = "Epic", Tier = 2 } }
+			t.expect(ledger:restoreCarried(7, entries, 0)).toBe(2)
+			t.expect(ledger:countCarried(7)).toBe(2)
+			t.expect(ledger:get("a").State).toBe("CARRIED")
+			-- the same entries again (double join event) create nothing
+			t.expect(ledger:restoreCarried(7, entries, 0)).toBe(0)
+			t.expect(ledger:countCarried(7)).toBe(2)
+			-- a restored capsule deposits normally, and a consumed id can never come back
+			local ok = ledger:tryDeposit("a", 7)
+			t.expect(ok).toBeTruthy()
+			t.expect(ledger:restoreCarried(9, { { Id = "a", Rarity = "Rare", Tier = 1 } }, 0)).toBe(0)
+		end)
+
+		t.it("v4: restore skips ids that already exist on this server", function()
+			local ledger = CapsuleLedger.new(1)
+			ledger:create("a", "Rare", 1, 0, nil) -- someone else's world capsule with the same id
+			t.expect(ledger:restoreCarried(7, { { Id = "a", Rarity = "Rare", Tier = 1 } }, 0)).toBe(0)
+			t.expect(ledger:get("a").State).toBe("WORLD")
+		end)
 	end)
 end

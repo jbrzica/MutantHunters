@@ -4,7 +4,12 @@
 	========================
 	Creating mutants from capsules, lab slot placement, income and sell values.
 
-	`configs` is a table: { Rarity = RarityConfig, Biome = BiomeConfig, Mutant = MutantConfig }
+	`configs` is a table: { Rarity = RarityConfig, Biome = BiomeConfig, Mutant = MutantConfig,
+	                        Species = SpeciesConfig }
+
+	v4 identity (kept SEPARATE on purpose): SpeciesId, Rarity, Tier, Origin ("Standard"/"Exiled"),
+	Stage (1..3), Level (1..20), Mutation, unique Id. "Placed" = assigned to a lab income station.
+	A mutant is in exactly one place: Storage, Lab (Placed) or Team (data.Team, see TeamLogic).
 ]]
 
 export type Mutant = {
@@ -17,9 +22,17 @@ export type Mutant = {
 	Placed: boolean,
 	Slot: number?,
 	CreatedAt: number,
+	-- v4
+	SpeciesId: string?,
+	Level: number?,
+	Xp: number?,
+	Stage: number?,
+	Favorite: boolean?,
+	Origin: string?,
+	Production: number?, -- species production trait copied at creation (bounded 0.8..1.4)
 }
 
-export type Configs = { Rarity: any, Biome: any, Mutant: any }
+export type Configs = { Rarity: any, Biome: any, Mutant: any, Species: any? }
 
 local MutantLogic = {}
 
@@ -75,9 +88,11 @@ function MutantLogic.roll(
 	id: string,
 	now: number
 ): Mutant
-	local speciesList = MutantLogic.getSpeciesList(capsule.Tier, capsule.Rarity, configs.Mutant)
-	local speciesIndex = math.floor(math.clamp(rng(), 0, 0.9999999999) * math.max(1, #speciesList)) + 1
-	local species = speciesList[speciesIndex]
+	local speciesConfig = configs.Species
+	local pool = if speciesConfig then (speciesConfig.TierPools[capsule.Tier] or speciesConfig.TierPools[1]) else {}
+	local speciesIndex = math.floor(math.clamp(rng(), 0, 0.9999999999) * math.max(1, #pool)) + 1
+	local speciesId = pool[speciesIndex]
+	local species = if speciesId and speciesConfig then speciesConfig.Species[speciesId] else nil
 	local mutation =
 		pickWeighted(configs.Mutant.MutationOrder, MutantLogic.getMutationWeights(luck, configs.Mutant), rng())
 	local rarityInfo = configs.Rarity.Rarities[capsule.Rarity] or configs.Rarity.Rarities.Common
@@ -92,14 +107,110 @@ function MutantLogic.roll(
 		Placed = false,
 		Slot = nil,
 		CreatedAt = now,
+		SpeciesId = speciesId,
+		Level = 1,
+		Xp = 0,
+		Stage = 1,
+		Favorite = false,
+		Origin = if species then species.Origin else "Standard",
+		Production = if species then species.Production else 1,
 	}
 end
 
+-- Species id for an old (v0.1-v0.3) species name; unknown names get a species of the same tier.
+function MutantLogic.speciesIdFor(name: string?, tier: number?, speciesConfig: any): string
+	if type(name) == "string" and speciesConfig.LegacyNames[name] then
+		return speciesConfig.LegacyNames[name]
+	end
+	if type(name) == "string" then
+		for id, info in speciesConfig.Species do
+			if info.Name == name then
+				return id
+			end
+		end
+	end
+	local pool = speciesConfig.TierPools[math.clamp(math.floor(tonumber(tier) or 1), 1, 4)]
+	return pool[1]
+end
+
+-- v4 upgrade: Collection.Index was keyed by species NAME; it becomes keyed by species ID.
+function MutantLogic.remapIndex(data: any, speciesConfig: any)
+	local old = data.Collection and data.Collection.Index
+	if type(old) ~= "table" then
+		return
+	end
+	local new: { [string]: number } = {}
+	for key, count in old do
+		if type(key) == "string" and type(count) == "number" and count > 0 then
+			local id = if speciesConfig.Species[key] then key else MutantLogic.speciesIdFor(key, 1, speciesConfig)
+			new[id] = (new[id] or 0) + math.floor(count)
+		end
+	end
+	data.Collection.Index = new
+end
+
+--[[
+	Fills / repairs the v4 fields of one mutant (migration + every load). Never deletes anything.
+	Out-of-range numbers are clamped. Returns the number of fixes.
+]]
+function MutantLogic.repairV4(mutant: any, speciesConfig: any, growth: any): number
+	local fixes = 0
+	if type(mutant.SpeciesId) ~= "string" or not speciesConfig.Species[mutant.SpeciesId] then
+		mutant.LegacyName = mutant.LegacyName or mutant.Species
+		mutant.SpeciesId = MutantLogic.speciesIdFor(mutant.Species, mutant.Tier, speciesConfig)
+		fixes += 1
+	end
+	local species = speciesConfig.Species[mutant.SpeciesId]
+	if mutant.Species ~= species.Name then
+		mutant.Species = species.Name -- the display name always follows the species id
+		fixes += 1
+	end
+	local function int(field: string, default: number, min: number, max: number)
+		local v = mutant[field]
+		if type(v) ~= "number" or v ~= v then
+			mutant[field] = default
+			fixes += 1
+		else
+			local c = math.clamp(math.floor(v), min, max)
+			if c ~= v then
+				mutant[field] = c
+				fixes += 1
+			end
+		end
+	end
+	int("Level", 1, 1, growth.MaxLevel)
+	int("Xp", 0, 0, 1e9)
+	int("Stage", 1, 1, 3)
+	if type(mutant.Favorite) ~= "boolean" then
+		mutant.Favorite = false
+		fixes += 1
+	end
+	if mutant.Origin ~= "Standard" and mutant.Origin ~= "Exiled" then
+		mutant.Origin = species.Origin
+		fixes += 1
+	end
+	if type(mutant.Production) ~= "number" or mutant.Production ~= mutant.Production then
+		mutant.Production = species.Production
+		fixes += 1
+	end
+	mutant.Production = math.clamp(mutant.Production, 0.8, 1.4)
+	return fixes
+end
+
 -- Coins per second this mutant earns while placed.
+-- Includes mutation, the species production trait and level/stage growth (all bounded).
 function MutantLogic.getIncome(mutant: Mutant, mutantConfig: any): number
 	local mutation = mutantConfig.Mutations[mutant.Mutation]
 	local multiplier = if mutation then mutation.IncomeMultiplier else 1
-	return mutant.BaseIncome * multiplier
+	local production = math.clamp(tonumber(mutant.Production) or 1, 0.8, 1.4)
+	local growth = mutantConfig.Growth
+	local growthMultiplier = 1
+	if growth then
+		local level = math.clamp(tonumber(mutant.Level) or 1, 1, growth.MaxLevel)
+		local stage = math.clamp(tonumber(mutant.Stage) or 1, 1, 3)
+		growthMultiplier = (1 + growth.IncomePerLevel * (level - 1)) * growth.StageIncome[stage]
+	end
+	return mutant.BaseIncome * multiplier * production * growthMultiplier
 end
 
 -- Total coins per second from all PLACED mutants.

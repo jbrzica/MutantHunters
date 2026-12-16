@@ -78,6 +78,8 @@ export type Ledger = {
 	remove: (self: Ledger, id: string) -> boolean,
 	countWorld: (self: Ledger, tier: number?) -> number,
 	isSpawnPointOccupied: (self: Ledger, spawnPointIndex: number) -> boolean,
+	releaseCarried: (self: Ledger, userId: number) -> { CapsuleRecord },
+	restoreCarried: (self: Ledger, userId: number, entries: { any }, now: number) -> number,
 }
 
 local CapsuleLedger = {}
@@ -319,6 +321,57 @@ function Ledger.tryDeposit(self: Ledger, id: string, userId: number): (boolean, 
 	self.records[id] = nil
 	self.consumedIds[id] = true
 	return true, "Ok", record
+end
+
+--[[
+	Disconnect (v4): the player's carried capsules leave THIS server's ledger without being dropped.
+	They stay in the player's saved Carrier.InFlight and restoreCarried puts them back on the next
+	join, so a crash or disconnect never deletes or duplicates a capsule.
+]]
+function Ledger.releaseCarried(self: Ledger, userId: number): { CapsuleRecord }
+	local list = self.carriedBy[userId]
+	if not list then
+		return {}
+	end
+	local released: { CapsuleRecord } = {}
+	for _, id in list do
+		local record = self.records[id]
+		if record then
+			self.records[id] = nil
+			table.insert(released, record)
+		end
+	end
+	self.carriedBy[userId] = nil
+	return released
+end
+
+--[[
+	Join (v4): saved in-flight capsules go straight to CARRIED for this player. entries =
+	{ { Id, Rarity, Tier } }. Ids this ledger already knows (or consumed) are skipped, so nothing can
+	exist twice. Capacity is not checked: the player had the slots when they picked them up.
+	Returns how many were restored.
+]]
+function Ledger.restoreCarried(self: Ledger, userId: number, entries: { any }, now: number): number
+	local restored = 0
+	for _, entry in entries do
+		local id = entry.Id
+		if type(id) == "string" and id ~= "" and not self.records[id] and not self.consumedIds[id] then
+			local record = self:create(id, entry.Rarity, entry.Tier, now, nil)
+			if record then
+				record.State = "CARRIED"
+				record.CarrierId = userId
+				record.LastCarrierId = userId
+				local list = self.carriedBy[userId]
+				if not list then
+					list = {}
+					self.carriedBy[userId] = list
+				end
+				table.insert(list, id)
+				restored += 1
+			end
+		end
+	end
+	return restored
 end
 
 -- Removes a WORLD capsule (despawn / relocate). Carried capsules cannot be removed this way.

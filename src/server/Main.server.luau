@@ -24,7 +24,7 @@ local ORDER = {
 	"BaseService", -- laboratory ownership, doors, access control
 	"MutantService", -- mutant displays, placement, passive income, selling
 	"ResearchService", -- scientists researching stored capsules
-	"PvPService", -- PvP eligibility, protection timers, combat tags
+	"CombatStateService", -- PvE combat tags (deploy/recall, gear lock), carried count. No open-world PvP.
 	"EquipmentService", -- backpacks (capacity) and enchantments
 	"CapsuleService", -- world capsules: spawn, pickup, carry, drop, deposit
 	"CombatService", -- health, weapons, damage, respawn

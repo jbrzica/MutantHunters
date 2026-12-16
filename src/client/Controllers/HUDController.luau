@@ -4,15 +4,14 @@
 	=============
 	Always-visible UI:
 	  * top-left:   coins, income per second, rating, backpack x/y, level + tier + XP bar, health bar
-	  * top-centre: current zone, PvP status (protected / vulnerable / safe) and timers
-	                (respawn protection, protection from your last killer, combat tag)
+	  * top-centre: current zone, combat status (SAFE ZONE / EXPLORING / IN COMBAT / BOSS FIGHT)
+	                and the recovery-cache timer after a death (the open world is PvE only)
 	  * bottom-centre: backpack banner "Backpack 2/4" with the carried rarities and a DROP button
 	  * right side: big touch-friendly buttons (Gear, Mutants, Lab, Door, Medkit, Serum)
 	  * notifications from the server
 
-	Values come from player attributes the server sets (Coins, Level, Zone, PvPStatus,
-	ProtectedUntil, CombatTagUntil, KillerProtectedUntil, KillerName, CarriedCount, CarryCapacity,
-	CarriedRarities) and from the snapshot in ClientState. Nothing here can change
+	Values come from player attributes the server sets (Coins, Level, Zone, CombatStatus,
+	RecoveryCacheUntil, CarriedCount, CarryCapacity, CarriedRarities) and from the snapshot in ClientState. Nothing here can change
 	game state except by firing a remote that the server validates.
 ]]
 
@@ -414,32 +413,20 @@ local function refreshStatus()
 	if type(parkour) == "string" then
 		zoneLabel.Text ..= "  |  Parkour " .. parkour
 	end
-	local status = player:GetAttribute("PvPStatus")
+	local status = player:GetAttribute("CombatStatus")
 	local text = if type(status) == "string" then status else ""
-	local protectedUntil = player:GetAttribute("ProtectedUntil")
-	if type(protectedUntil) == "number" then
-		local left = protectedUntil - workspace:GetServerTimeNow()
-		if left > 0 then
-			text ..= " (" .. Format.time(left) .. ")"
-		end
-	end
 	pvpLabel.Text = text
-	pvpLabel.TextColor3 = if player:GetAttribute("Vulnerable") == true
+	pvpLabel.TextColor3 = if text == "IN COMBAT" or text == "BOSS FIGHT"
 		then C.Red
-		elseif player:GetAttribute("InSafeZone") == true then C.Green
+		elseif text == "SAFE ZONE" then C.Green
 		else C.Muted
 
 	-- Timers (all run at the same time; show every one that is active)
 	local serverNow = workspace:GetServerTimeNow()
 	local timers = {}
-	local tagLeft = attributeNumber("CombatTagUntil", 0) - serverNow
-	if tagLeft > 0 then
-		table.insert(timers, "Combat tag " .. Format.time(tagLeft))
-	end
-	local killerLeft = attributeNumber("KillerProtectedUntil", 0) - serverNow
-	local killerName = player:GetAttribute("KillerName")
-	if killerLeft > 0 and type(killerName) == "string" and killerName ~= "" then
-		table.insert(timers, "Safe from " .. killerName .. " " .. Format.time(killerLeft))
+	local cacheLeft = attributeNumber("RecoveryCacheUntil", 0) - serverNow
+	if cacheLeft > 0 then
+		table.insert(timers, "Recover your capsules: " .. Format.time(cacheLeft))
 	end
 	timerLabel.Text = table.concat(timers, "  |  ")
 end

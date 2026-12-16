@@ -26,7 +26,6 @@ local Signal = require(Shared.Util.Signal)
 local Validate = require(Shared.Util.Validate)
 local ProgressionConfig = require(Shared.Config.ProgressionConfig)
 local BiomeConfig = require(Shared.Config.BiomeConfig)
-local PvPConfig = require(Shared.Config.PvPConfig)
 local CombatConfig = require(Shared.Config.CombatConfig)
 local ProgressionMath = require(Shared.Logic.ProgressionMath)
 local WorldLogic = require(Shared.Logic.WorldLogic)
@@ -130,13 +129,6 @@ function ProgressionService:AddXp(player: Player, amount: number, source: string
 			),
 			"Success"
 		)
-		if oldLevel < PvPConfig.MinLevel and newLevel >= PvPConfig.MinLevel then
-			RemoteService:Notify(
-				player,
-				"PvP unlocked: you can now fight (and be attacked by) other capsule hunters.",
-				"Warning"
-			)
-		end
 		ProgressionService.LevelChanged:Fire(player, newLevel, oldLevel)
 		checkTierUnlocks(player, data)
 	end

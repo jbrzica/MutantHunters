@@ -54,8 +54,6 @@ EnchantmentConfig.OverflowCoins = { 150, 600, 2500 }
 -- Caps so stacking future sources can never break the game.
 EnchantmentConfig.MaxBonusArmor = 0.15 -- extra damage reduction from enchantments (total armor is still capped at 0.9)
 EnchantmentConfig.MaxBonusMoveSpeed = 0.15
--- Health regeneration enchantments pause while you are PvP combat-tagged (stops "unkillable" regen fights).
-EnchantmentConfig.RegenPausedInPvPCombat = true
 
 EnchantmentConfig.Types = {
 	Regeneration = {

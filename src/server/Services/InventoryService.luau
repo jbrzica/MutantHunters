@@ -31,7 +31,7 @@ local RemoteService = require(script.Parent.RemoteService)
 local MapService = require(script.Parent.MapService)
 local ZoneService = require(script.Parent.ZoneService)
 local EconomyService = require(script.Parent.EconomyService)
-local PvPService = require(script.Parent.PvPService)
+local CombatStateService = require(script.Parent.CombatStateService)
 local CombatService = require(script.Parent.CombatService)
 
 local InventoryService = {}
@@ -127,7 +127,7 @@ local function equipArmor(player: Player, armorId: any)
 		RemoteService:Reject(player, "EquipArmor", "not owned")
 		return
 	end
-	if not ZoneService:IsInSafeZone(player) or PvPService:IsInCombat(player) then
+	if not ZoneService:IsInSafeZone(player) or CombatStateService:IsInCombat(player) then
 		RemoteService:Notify(player, "Loadout locked: change armor in a safe zone when out of combat.", "Warning")
 		return
 	end
