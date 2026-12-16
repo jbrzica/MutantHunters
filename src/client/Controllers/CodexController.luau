@@ -1,0 +1,359 @@
+--!strict
+--[[
+	CodexController
+	===============
+	The field codex (I key or the CODEX button), two tabs:
+
+	  INDEX  every species in SpeciesConfig.IndexOrder. Discovered ones show their name, role, how
+	         many you own and a 3D preview from the real procedural model, with stage 1 / 2 / 3
+	         buttons to preview the evolutions. Undiscovered ones are a dark silhouette marked "???".
+	         Exiled (secret) species are not even shown as a silhouette until discovered.
+	  MAP    the four zones in order with level range, the gate requirement and whether you
+	         meet it, plus where you are now. Hidden cave routes are never listed.
+
+	All data comes from the snapshot (Index, Tiers, Level) and player attributes (Zone, Tier).
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CreatureFactory = require(Shared.Art.CreatureFactory)
+local WorldConfig = require(Shared.Config.WorldConfig)
+local CombatConfig = require(Shared.Config.CombatConfig)
+local BiomeConfig = require(Shared.Config.BiomeConfig)
+
+local Client = script.Parent.Parent
+local ClientState = require(Client.ClientState)
+local UIKit = require(Client.UIKit)
+
+local player = Players.LocalPlayer
+local C = UIKit.Colors
+
+local CodexController = {}
+
+local panel: Frame
+local indexPage: Frame
+local mapPage: Frame
+local grid: ScrollingFrame
+local viewport: ViewportFrame
+local detail: TextLabel
+local stageButtons: { TextButton } = {}
+local mapList: Frame
+local tab = "Index"
+local selected: string? = nil
+local previewStage = 1
+local previewKey = ""
+
+local function entryFor(speciesId: string): any?
+	local snapshot = ClientState.Snapshot
+	if not snapshot or not snapshot.Index then
+		return nil
+	end
+	for _, entry in snapshot.Index do
+		if entry.SpeciesId == speciesId then
+			return entry
+		end
+	end
+	return nil
+end
+
+-- Builds the preview model. Undiscovered species become a flat dark silhouette.
+local function showPreview(speciesId: string, discovered: boolean)
+	local key = speciesId .. "|" .. tostring(discovered) .. "|" .. previewStage
+	if key == previewKey then
+		return
+	end
+	previewKey = key
+	for _, child in viewport:GetChildren() do
+		if child:IsA("Model") then
+			child:Destroy()
+		end
+	end
+	local model = CreatureFactory.build(speciesId, { Stage = if discovered then previewStage else 1 })
+	if not discovered then
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.Color = Color3.fromRGB(12, 14, 16)
+				part.Material = Enum.Material.SmoothPlastic
+				part.Transparency = if part.Transparency >= 1 then 1 else 0
+			elseif part:IsA("Decal") or part:IsA("ParticleEmitter") or part:IsA("Light") then
+				part:Destroy()
+			end
+		end
+	end
+	model:PivotTo(CFrame.Angles(0, math.rad(-140), 0))
+	model.Parent = viewport
+	local height = tonumber(model:GetAttribute("Height")) or 3
+	local camera = viewport.CurrentCamera
+	if camera then
+		local focus = Vector3.new(0, height * 0.45, 0)
+		camera.CFrame = CFrame.lookAt(focus + Vector3.new(0, height * 0.3 + 0.5, 5 + height * 1.6), focus)
+	end
+end
+
+local function refreshDetail()
+	local entry = if selected then entryFor(selected) else nil
+	if not entry then
+		detail.Text = "Select an entry."
+		return
+	end
+	if entry.Discovered then
+		detail.Text = string.format(
+			"%s\n%s  |  home zone T%d  |  owned %d",
+			entry.Name or entry.SpeciesId,
+			entry.Role or "?",
+			entry.HomeTier,
+			entry.Count
+		)
+	else
+		detail.Text = "???\nNot discovered yet. Open capsules from tier " .. entry.HomeTier .. " to find it."
+	end
+	for i, button in stageButtons do
+		button.Visible = entry.Discovered
+		button.BackgroundColor3 = if i == previewStage then C.Accent else C.Gray
+	end
+	showPreview(entry.SpeciesId, entry.Discovered)
+end
+
+local function redrawIndex()
+	UIKit.clearList(grid)
+	local snapshot = ClientState.Snapshot
+	if not snapshot or not snapshot.Index then
+		return
+	end
+	local found, total = 0, 0
+	for order, entry in snapshot.Index do
+		local secret = entry.Origin == "Exiled" and not entry.Discovered
+		total += if secret then 0 else 1
+		found += if entry.Discovered then 1 else 0
+		if not secret then
+			local button = UIKit.button({
+				Size = UDim2.fromScale(0.31, 0.1),
+				LayoutOrder = order,
+				Text = if entry.Discovered then (entry.Name or entry.SpeciesId) else "???",
+				BackgroundColor3 = if entry.SpeciesId == selected
+					then C.Accent
+					elseif entry.Discovered then C.PanelLight
+					else C.Panel,
+				TextColor3 = if entry.Discovered then C.Text else C.Muted,
+				MaxTextSize = 14,
+				Parent = grid,
+			}, function()
+				selected = entry.SpeciesId
+				previewStage = 1
+				redrawIndex()
+			end)
+			UIKit.stroke(button)
+		end
+	end
+	grid:SetAttribute("Progress", string.format("%d / %d discovered", found, total))
+	if not selected and snapshot.Index[1] then
+		selected = snapshot.Index[1].SpeciesId
+	end
+	refreshDetail()
+end
+
+local function bossName(bossKey: string?): string
+	if not bossKey then
+		return "none"
+	end
+	local info = CombatConfig.Bosses[bossKey]
+	return if info then info.DisplayName else bossKey
+end
+
+local function redrawMap()
+	UIKit.clearList(mapList)
+	local snapshot = ClientState.Snapshot
+	if not snapshot then
+		return
+	end
+	local here = player:GetAttribute("Zone")
+	local hereTier = tonumber(string.match(if type(here) == "string" then here else "", "^Tier(%d)"))
+	for order, tier in snapshot.Tiers do
+		local open = tier.LevelMet and tier.BossMet and tier.Implemented
+		local levels = WorldConfig.RecommendedLevels[tier.Tier]
+		local low = levels and levels.A
+		local high = levels and levels.C
+		local levelText = if low and high
+			then string.format("Lv %d-%d", low[1], high[2])
+			else "Lv " .. tier.MinLevel .. "+"
+		local need = {}
+		if not tier.LevelMet then
+			table.insert(need, "level " .. tier.MinLevel)
+		end
+		if not tier.BossMet then
+			table.insert(need, "defeat " .. bossName(tier.RequiredBossKey))
+		end
+		local card = UIKit.frame({
+			Size = UDim2.fromScale(1, 0.22),
+			LayoutOrder = order,
+			BackgroundColor3 = if tier.Tier == hereTier then C.PanelLight else C.Panel,
+			Stroke = if open then C.Accent else C.Edge,
+			Parent = mapList,
+		})
+		UIKit.corner(card, 6)
+		UIKit.padding(card, 5)
+		UIKit.label({
+			Size = UDim2.fromScale(1, 0.5),
+			Text = string.format(
+				"T%d  %s   %s%s",
+				tier.Tier,
+				tier.Name,
+				levelText,
+				if tier.Tier == hereTier then "   (you are here)" else ""
+			),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = card,
+		})
+		UIKit.label({
+			Size = UDim2.fromScale(1, 0.46),
+			Position = UDim2.fromScale(0, 0.52),
+			Text = if open
+				then "OPEN - zone boss: " .. bossName(
+					BiomeConfig.Tiers[tier.Tier] and BiomeConfig.Tiers[tier.Tier].BossKey
+				)
+				else "LOCKED - needs " .. table.concat(need, " and "),
+			TextColor3 = if open then C.Green else C.Amber,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = card,
+		})
+	end
+end
+
+local function redraw()
+	indexPage.Visible = tab == "Index"
+	mapPage.Visible = tab == "Map"
+	if tab == "Index" then
+		redrawIndex()
+	else
+		redrawMap()
+	end
+end
+
+local function build(screen: ScreenGui)
+	local body: Frame
+	panel, body = UIKit.window("Codex", "FIELD CODEX", screen)
+	panel.Size = UDim2.fromScale(0.62, 0.7)
+	for i, name in { "Index", "Map" } do
+		UIKit.button({
+			Size = UDim2.fromScale(0.2, 0.08),
+			Position = UDim2.fromScale((i - 1) * 0.22, 0),
+			Text = string.upper(name),
+			BackgroundColor3 = C.Gray,
+			Parent = body,
+		}, function()
+			tab = name
+			redraw()
+		end)
+	end
+
+	indexPage = UIKit.frame({
+		Size = UDim2.fromScale(1, 0.9),
+		Position = UDim2.fromScale(0, 0.1),
+		BackgroundTransparency = 1,
+		Parent = body,
+	})
+	grid = Instance.new("ScrollingFrame")
+	grid.Size = UDim2.fromScale(0.52, 1)
+	grid.BackgroundTransparency = 1
+	grid.BorderSizePixel = 0
+	grid.ScrollBarThickness = 6
+	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	grid.CanvasSize = UDim2.new()
+	grid.Parent = indexPage
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.new(0.31, 0, 0, 34)
+	layout.CellPadding = UDim2.new(0.02, 0, 0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = grid
+
+	viewport = Instance.new("ViewportFrame")
+	viewport.Size = UDim2.fromScale(0.46, 0.6)
+	viewport.Position = UDim2.fromScale(0.54, 0)
+	viewport.BackgroundColor3 = C.PanelLight
+	viewport.BorderSizePixel = 0
+	viewport.Ambient = Color3.fromRGB(150, 150, 160)
+	viewport.LightColor = Color3.fromRGB(255, 245, 230)
+	viewport.LightDirection = Vector3.new(-1, -1, -1)
+	viewport.Parent = indexPage
+	UIKit.corner(viewport, 8)
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 40
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
+
+	for i = 1, 3 do
+		stageButtons[i] = UIKit.button({
+			Size = UDim2.fromScale(0.145, 0.07),
+			Position = UDim2.fromScale(0.54 + (i - 1) * 0.155, 0.62),
+			Text = "Stage " .. i,
+			BackgroundColor3 = C.Gray,
+			MaxTextSize = 14,
+			Parent = indexPage,
+		}, function()
+			previewStage = i
+			refreshDetail()
+		end)
+	end
+	detail = UIKit.label({
+		Size = UDim2.fromScale(0.46, 0.28),
+		Position = UDim2.fromScale(0.54, 0.71),
+		Text = "",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		MaxTextSize = 16,
+		Parent = indexPage,
+	})
+
+	mapPage = UIKit.frame({
+		Size = UDim2.fromScale(1, 0.9),
+		Position = UDim2.fromScale(0, 0.1),
+		BackgroundTransparency = 1,
+		Visible = false,
+		Parent = body,
+	})
+	mapList = UIKit.frame({ Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = mapPage })
+	local mapLayout = Instance.new("UIListLayout")
+	mapLayout.Padding = UDim.new(0.02, 0)
+	mapLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	mapLayout.Parent = mapList
+
+	-- open button, above the SETTINGS / STORE bar (bottom-left)
+	local open = UIKit.button({
+		Name = "CodexButton",
+		AnchorPoint = Vector2.new(0, 1),
+		Size = UDim2.fromScale(0.095, 0.045),
+		Position = UDim2.fromScale(0.01, 0.93),
+		Text = "CODEX",
+		BackgroundColor3 = C.Gray,
+		Parent = screen,
+	}, function()
+		ClientState.PanelRequested:Fire("Codex")
+	end)
+	local size = Instance.new("UISizeConstraint")
+	size.MinSize = Vector2.new(86, 30)
+	size.MaxSize = Vector2.new(140, 40)
+	size.Parent = open
+end
+
+function CodexController.Start()
+	build(UIKit.getScreen())
+	ClientState.PanelRequested:Connect(function(name: string)
+		if name == "Codex" then
+			panel.Visible = not panel.Visible
+			if panel.Visible then
+				redraw()
+			end
+		else
+			panel.Visible = false
+		end
+	end)
+	ClientState.Changed:Connect(function()
+		if panel.Visible then
+			redraw()
+		end
+	end)
+end
+
+return CodexController

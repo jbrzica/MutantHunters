@@ -208,7 +208,7 @@ local function buildSettings(screen: ScreenGui)
 		Size = UDim2.fromScale(1, 0.34),
 		Position = row(body, 6),
 		Text = "Hunt in the field, carry capsules to your lab, research them into mutants and team up.\n"
-			.. "Keys: G drop capsule, Q/R weapons, M mutants, N gear, B lab, J journal, K arena, L door, O settings.\n"
+			.. "Keys: G drop capsule, Q medkit, R serum, M mutants, N lab, B shop, P gear, I codex, J journal, K arena, L door, O settings.\n"
 			.. "The open world is co-op only. The only PvP is the ranked arena.",
 		TextColor3 = C.Muted,
 		TextXAlignment = Enum.TextXAlignment.Left,

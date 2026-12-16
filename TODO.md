@@ -15,6 +15,9 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [ ] Armor speed and Defense, boosts (Adrenal Shot / Shell Tonic) out in the field only.
 - [ ] Kill times vs BALANCING.md (normal 4-10 s, elite 15-35 s, T1 boss 60-150 s) and adjust `CombatConfig`.
 - [ ] Lab income per minute display and offline income on rejoin.
+- [ ] Stage H codex: I opens it; Index previews turn and switch stages; undiscovered species show "???"; Map cards show the right locked reason and "you are here".
+- [ ] Stage H atmosphere: colours change when walking hub -> T1 -> T4 and back; Reduced motion makes it instant; an authored map with its own Atmosphere is left alone.
+- [ ] Output says `Server started with 22 services` (the older 16-service lines below are for v0.2/v0.3).
 
 ## P0: v0.3 Studio session (nothing from v0.3 has run in Studio)
 - [ ] Press Play on an empty place (MapMode Auto → Generated): no start-up errors, `[MapBuilder]` reports no problems, Output says `Server started with 16 services`.
@@ -43,6 +46,13 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [ ] Check mobile layout in the device emulator (right-side buttons vs jump button, panels on small screens).
 
 ## P1
+- [ ] Arena leaderboard screen (the server already reads and caches the top 300).
+- [ ] Game pass perk visuals (Agent badge, lab decor); now they only set a `Perk_<name>` attribute.
+- [ ] Achievements and non-arena leaderboards.
+- [ ] Game logo, icon and thumbnails (made or licensed by the owners).
+- [ ] Sounds and music (owners' own or Roblox-licensed assets; the volume settings are ready).
+- [ ] In-world tutorial arrows/beacons (the tutorial is a card only).
+- [ ] Create real product/pass IDs in the Creator Dashboard and enter them in `MonetizationConfig` (docs/STUDIO_SETUP.md).
 - [ ] **Shorten the two long extraction routes** (west trail ≈ 890 studs ≈ 56 s and east ravine ≈ 915 studs ≈ 57 s at walk speed 16; target 35–45 s, WORLD_DESIGN.md). Move the Inner/Deep loot points or add a second hub exit path on each side, then re-time in Studio.
 - [ ] Title display UI (titles are saved in `Story.Titles` but not shown anywhere yet).
 - [ ] Decide egg security for good (`EggConfig.SecuredOnReceipt`, provisional true). `false` (carried eggs) is not implemented.

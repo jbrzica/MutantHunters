@@ -172,4 +172,73 @@ BiomeConfig.Content = {
 	},
 } :: { [number]: TierContent }
 
+--[[
+	Zone atmosphere (client only, AtmosphereController): a local Atmosphere and ColorCorrection that
+	fade when you change zone. Index 0 = hub and safe areas. Colours are RGB 0-255.
+	Density/Haze follow Roblox's Atmosphere properties; Tint/Saturation/Contrast follow
+	ColorCorrectionEffect. Keep values subtle: readability first.
+]]
+export type AtmosphereInfo = {
+	Density: number,
+	Haze: number,
+	Glare: number,
+	Color: { number },
+	Decay: { number },
+	Tint: { number },
+	Saturation: number,
+	Contrast: number,
+}
+BiomeConfig.Atmosphere = {
+	[0] = {
+		Density = 0.25,
+		Haze = 0.5,
+		Glare = 0,
+		Color = { 199, 210, 214 },
+		Decay = { 106, 112, 125 },
+		Tint = { 255, 255, 255 },
+		Saturation = 0.05,
+		Contrast = 0.02,
+	},
+	[1] = {
+		Density = 0.33,
+		Haze = 1.2,
+		Glare = 0,
+		Color = { 170, 205, 160 },
+		Decay = { 80, 110, 80 },
+		Tint = { 240, 255, 236 },
+		Saturation = 0.1,
+		Contrast = 0.04,
+	},
+	[2] = {
+		Density = 0.4,
+		Haze = 2,
+		Glare = 0.2,
+		Color = { 205, 190, 120 },
+		Decay = { 120, 95, 60 },
+		Tint = { 255, 246, 220 },
+		Saturation = -0.05,
+		Contrast = 0.06,
+	},
+	[3] = {
+		Density = 0.3,
+		Haze = 0.8,
+		Glare = 0.6,
+		Color = { 170, 200, 235 },
+		Decay = { 110, 120, 170 },
+		Tint = { 236, 244, 255 },
+		Saturation = 0.08,
+		Contrast = 0.05,
+	},
+	[4] = {
+		Density = 0.36,
+		Haze = 1.6,
+		Glare = 0.3,
+		Color = { 200, 210, 230 },
+		Decay = { 90, 95, 120 },
+		Tint = { 240, 244, 255 },
+		Saturation = -0.1,
+		Contrast = 0.08,
+	},
+} :: { [number]: AtmosphereInfo }
+
 return BiomeConfig

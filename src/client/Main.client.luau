@@ -26,6 +26,8 @@ local ORDER = {
 	"BossBarController",
 	"EventController",
 	"MetaController",
+	"CodexController",
+	"AtmosphereController",
 }
 
 for _, name in ORDER do

@@ -89,6 +89,13 @@ local BINDINGS: { { Name: string, Key: Enum.KeyCode, Run: () -> () } } = {
 		end,
 	},
 	{
+		Name = "MH_Codex",
+		Key = Enum.KeyCode.I,
+		Run = function()
+			ClientState.PanelRequested:Fire("Codex")
+		end,
+	},
+	{
 		Name = "MH_Settings",
 		Key = Enum.KeyCode.O,
 		Run = function()

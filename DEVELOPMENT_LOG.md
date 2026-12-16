@@ -2,6 +2,27 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-16: Final design, Stage H: codex, zone atmosphere, final docs and morning handoff
+Last stage of the FINAL MASTER PROMPT run. Start with docs/MORNING_HANDOFF.md.
+
+### Built
+* `CodexController` (I key, CODEX button): **Index** tab shows every discovered species as a 3D
+  preview of the real `CreatureFactory` model with Stage 1/2/3 buttons; undiscovered species are a
+  black silhouette with "???", undiscovered Exiled species are hidden. **Map** tab shows one card per
+  tier (level range, open/locked reason, boss name, "you are here").
+* `BiomeConfig.Atmosphere` + `AtmosphereController`: a local Atmosphere and colour grading per zone,
+  tweened over 2 s (instant with Reduced motion). It does nothing if the place already has its own
+  Atmosphere, so an authored map keeps its look.
+* Help text in Settings lists every key binding.
+* Docs: GAME_DESIGN.md rewritten for the final design; new docs/IMPLEMENTATION_STATUS.md,
+  docs/ASSET_CATALOG.md, docs/TEST_REPORT.md, docs/STUDIO_SETUP.md, docs/MORNING_HANDOFF.md; README
+  updated (PvE, keys, configs, test count, build path).
+
+### Verified (outside Roblox only)
+* `luau tests/run.luau`: 356 passed, 0 failed. luau-lsp: 0 errors. `stylua --check`: clean.
+  `rojo build`: OK. Lune map / animator / weapon smoke tests: 0 failures. No `rbxassetid` in `src`.
+* The codex and atmosphere were type-checked only. **NOT RUN — requires Roblox Studio.**
+
 ## 2026-12-16: Final design, Stage G: server events, disabled monetization, tutorial, settings, UI theme
 
 Branch `feature/full-game-foundation`. Not merged, no PR.

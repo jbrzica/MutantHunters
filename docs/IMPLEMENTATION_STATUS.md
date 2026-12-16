@@ -1,87 +1,75 @@
 # Implementation status: Full game foundation (FINAL MASTER PROMPT)
 
-This file is the **source of truth for progress**. Update it at every milestone. Legend:
-* ✅ done and verified as stated
-* 🟡 implemented, verification partial (see note)
-* ⬜ not started
-* ❌ blocked
+Source of truth for progress. Legend:
+* ✅ built and verified **outside Roblox** (unit tests / type check / build / headless Lune smoke test)
+* 🟡 built; only partly verifiable here (it needs Studio, live services or a person to look at it)
+* ⬜ not built
+* ❌ blocked by something outside the repo (dashboard ids, live services)
 
-Branch: `feature/full-game-foundation`, created from `feature/world-progression-v03` @ `b3f1454`. That branch is stacked on v0.2, `claude/friendly-cray-85b282` @ `9c0a86b`. Nothing is merged; `main` is untouched.
+**No feature on this branch has run in Roblox Studio.** Roblox Studio is not available in the
+environment where this was built. Every 🟡 and every ✅ still needs the Studio checklist in
+docs/TEST_REPORT.md. A successful Rojo build is not proof of working gameplay.
 
-## 0. Audit (2026-12-16)
+Branch `feature/full-game-foundation`, stacked on `feature/world-progression-v03` (b3f1454), which is
+stacked on v0.2 `claude/friendly-cray-85b282` (9c0a86b). Nothing is merged; `main` is untouched.
 
-**Tooling available:** luau 0.7xx CLI, rojo 7.7.0, stylua, luau-lsp + official Roblox definitions, Lune 0.11.2 (headless Roblox instance library), python3 + numpy + PIL (used for an offline creature preview renderer), ImageMagick.
+## Tooling used
+luau CLI, rojo 7.7.0, stylua, luau-lsp with the official Roblox definitions, Lune 0.11 (headless
+Roblox instance library), python3 + PIL (offline creature renderer). **Not available:** Roblox
+Studio, live DataStore / MemoryStore / Teleport / MarketplaceService, Creator Dashboard, selene (no
+network for its definitions).
 
-**Not available:** Roblox Studio, Blender, any asset upload, MemoryStore/DataStore/Teleport live services, selene definitions (no network).
+## Checklist
+| Area | Feature | Status | Evidence / note |
+|---|---|---|---|
+| Rules | Open-world PvP removed (PvE only; arena is the only PvP) | ✅ | PvP code paths deleted; `CombatService` only damages players from enemies/hazards |
+| Rules | Single stat formulas (HP 100+12(L-1), Defense mitigation, min 1 dmg) | ✅ | `CombatMath`, Gear.spec |
+| Rules | Rarity 55/27/12/4.5/1.2/0.27/0.03, tier value x1/2.5/5/10 | ✅ | tests check totals |
+| Data | Save schema v4 (carrier, team, mutant growth, materials, tutorial, settings, arena, purchases + Boosts) | ✅ | DataSchema.spec migrations v1→v4, idempotent, repair |
+| Data | Session locking, autosave, `SaveNow` for receipts | 🟡 | logic tested with MockStore; real DataStores NOT RUN |
+| Creatures | 28 original species, 3 stages, procedural models | ✅ | `creature_dump`, `animator_smoke` (84 rigs), gallery renders in `docs/gallery/` |
+| Creatures | Procedural animation (idle/move/attack/hit/recall/reveal) | 🟡 | headless smoke only; motion quality needs eyes in Studio |
+| Creatures | In-game developer gallery | ⬜ | the Codex index (3D preview, stage 1-3) covers most of it |
+| Carrier | Capsule Carrier 1-10, owner-only 90 s recovery cache, in-flight persistence | 🟡 | ledger + CarrierLogic tests; pickup/despawn NOT RUN |
+| Backpack | Mutant team 1-10 slots, validation, capacity downgrade | ✅ | TeamLogic tests |
+| Companions | Server scheduler, roles, diminishing returns, client LOD | 🟡 | Companion.spec; deploy/recall NOT RUN |
+| Mutants | Levels 1-20, evolution Lv8/Lv16 with catalysts | ✅ | MutantGrowth tests |
+| Lab | Research, scientists, income, 90 min offline cap | 🟡 | tests; UI NOT RUN |
+| Lab | Lab upgrade levels 1-4 | 🟡 | config + LabLogic exist, **disabled** (`LabConfig.UpgradesEnabled = false`) |
+| Gear | 30 weapons, 15 armors, consumables, materials, upgrades, protected selling | ✅ | Gear.spec, overlap check 0 violations |
+| Economy | Economy simulation tool, XP curve, BALANCING.md | ✅ | `tools/economy_sim.luau`: 4.0 / 9.7 / 20.1 / 44.9 h vs 4 / 10 / 21 / 46 h |
+| World | Tier 1 regions, cave storyline, quests, parkour, eggs (v0.3) | 🟡 | World/Quest specs, map smoke; NOT RUN in Studio |
+| World | Tiers 2-4 playable (regions, enemies, elites, guardians, 2 minibosses, boss, capsule sites, parkour, NPC quests) | 🟡 | Boss/World specs, map smoke (per-tier spawn counts); terrain walkability NOT RUN |
+| World | Gates from every direction (zone ejection) | ✅ | World.spec route chain; physical gates NOT RUN |
+| World | Hazards with warning phase | 🟡 | WorldLogic tests; damage in play NOT RUN |
+| World | Zone atmosphere (local Atmosphere + colour grading per zone) | 🟡 | type-checked; looks NOT RUN |
+| World | Authored (hand-built) map | ⬜ | generated greybox only; MAP_BUILDING_GUIDE.md explains how to author |
+| Enemies | Melee / Charger / Ranged / Node behaviours, silhouettes per Look | 🟡 | config tests; AI and visuals NOT RUN |
+| Bosses | Brambleback Warden, Furnace Maw, Prism Revenant, ZERO Designate with telegraphed mechanics, phases, shields, adds | 🟡 | BossLogic tests (shapes, lanes, gaps, phases, shields); fights NOT RUN |
+| Co-op | Capped boss HP scaling, contribution-based individual loot | 🟡 | BossLogic co-op tests; live NOT RUN |
+| Arena | BattleLogic, RankLogic, seasons, titles, idempotent results | ✅ | Arena.spec, `arena_sim` (4000 bot matches: species 39.5-63.2%, roles 44.4-53.1%) |
+| Arena | Practice bot, same-server ranked, leaderboard write | 🟡 | NOT RUN (needs Studio, 2 players, DataStore access) |
+| Arena | Cross-server queue (MemoryStore + Teleport) | ❌ | designed, **disabled** (`ArenaConfig.CrossServerEnabled = false`), docs/ARENA.md |
+| Arena | Leaderboard view in the UI | ⬜ | server reads and caches the top 300; no client screen yet |
+| Events | 5 server events, once-per-event rewards, cleanup | 🟡 | Event.spec; run them with the Studio DEV panel |
+| Monetization | Products/passes, idempotent receipts, save-before-grant, boosts | 🟡 | Meta.spec (mock receipts, duplicates, caps); **disabled**: no ids |
+| Monetization | Real product / pass ids | ❌ | owners must create them in the Creator Dashboard (STUDIO_SETUP.md) |
+| Monetization | Pass perk visuals (agent badge, lab decor) | ⬜ | perks only set an attribute |
+| Tutorial | Persistent, skippable, 6 objectives | 🟡 | Meta.spec; UI NOT RUN |
+| UI | Theme (slate / teal / amber), window kit, disabled states | 🟡 | applies to every screen via UIKit colours; looks NOT RUN |
+| UI | HUD, inventory/shop, mutants/team, lab, journal, arena, boss bar, event banner, settings, store, codex (index + map) | 🟡 | type-checked; phone layouts NOT RUN |
+| UI | Sound and music | ⬜ | no audio assets (no fake ids); the volume settings drive SoundGroups for future sounds |
+| Dev | Studio-only dev panel (events, mock purchases, coins, XP) | 🟡 | gated by Studio **and** mock data store |
+| Endgame | Achievements, non-arena leaderboards, timed challenges | ⬜ | not built |
+| Docs | GAME_DESIGN, BALANCING, ASSET_CATALOG, TEST_REPORT, STUDIO_SETUP, MORNING_HANDOFF | ✅ | this commit |
 
-**Working before this branch** (unit-tested, not Studio-tested):
-* Capsule ledger with pickup/carry/drop/deposit and anti-duplication
-* Research with scientists; mutants with income
-* Data persistence with session locks and migrations v1→v3
-* Combat: melee/ranged, enemies, the Tier 1 boss
-* Tier gates (level + boss)
-* Enchantments
-* 16 labs; world graph with Tier 1 regions; generated/authored map modes
-* Cave with 8 NPCs and 11 quests, parkour, eggs, journal UI
-
-**Conflicts with the final prompt** (the final prompt wins):
-| Old | New | Plan |
+## Verification log
+| Date | What ran | Result |
 |---|---|---|
-| Open-world PvP (PvPService, combat tags, rating checks, death capsule loss to killers) | PvE only; PvP only in the ranked turn-based arena | Remove the player-target code path in CombatService; PvPService replaced by SafetyService rules (no player damage anywhere); PvP config kept only for migration |
-| Backpack = capsule capacity | Backpack = mutant team slots (1–10); new **Capsule Carrier** = capsule capacity | Data v4: keep `OwnedBackpacks` (same capacity table), add `OwnedCarriers` granted to match old backpacks (no capacity lost) |
-| Death drops capsules to the world for anyone | Owner-only recovery cache for 90 s | CapsuleLossPolicy → recovery cache in CapsuleService |
-| Species = 9 placeholder names, sphere models | 24 + 4 original species with 3 evolution stages, real procedural models | SpeciesConfig + CreatureFactory (shared, client and server); data v4 maps old species to new ids |
-| Only Tier 1 built | 4 playable tiers | Build T2–T4 regions, enemies, minibosses, bosses |
-| Rarity Mythic 0.25 / Exotic 0.05 | 0.27 / 0.03 | RarityConfig |
-
-## 1. Checklist (one release, stages in dependency order)
-
-### Stage A: Core rules, data, safety
-- ⬜ Data v4 migration (carrier, loadout, mutant level/stage/xp/assignment/favorite/origin, materials, tutorial, settings, arena, purchases, lab level, research results)
-- ⬜ Remove open-world PvP (no player damage in the world, the hub is fully safe)
-- ⬜ Single stat module (HP = 100 + 12·(L−1), mitigation = dmg·100/(100+def), min damage)
-- ⬜ Rarity table, tier economy multipliers 1 / 2.5 / 5 / 10
-
-### Stage B: Creatures (art centrepiece)
-- ⬜ SpeciesConfig: 28 species (24 + 4 Exiled), roles, affinities, palettes, PvE stats, battle stats, moves
-- ⬜ CreatureFactory: procedural original models, 3 visible stages, rigged segments
-- ⬜ Procedural animator (idle / move / attack / hit / recall / reveal)
-- ⬜ Offline preview renderer + gallery images (`docs/gallery/`)
-- ⬜ In-game developer gallery (Studio only)
-
-### Stage C: Loadout, companions, carrier, research, lab, evolution
-- ⬜ Capsule Carrier (capacity, owner-only death cache, deposit)
-- ⬜ Backpack loadout (equip/unequip, validation, capacity downgrade)
-- ⬜ CompanionService (server combat scheduler, roles, bounded) + client presentation and LOD
-- ⬜ Mutant levels 1–20, evolution Lv8/Lv16 with catalysts
-- ⬜ Lab levels 1–4 with visuals, research jobs, collect, income with an offline cap
-
-### Stage D: Gear, economy, progression
-- ⬜ Weapons 3–4 per tier (6 archetypes), armor 3 per tier, consumables, materials
-- ⬜ Upgrades with credits and materials, selling with protection
-- ⬜ XP curve and balancing simulation tool
-
-### Stage E: World
-- ⬜ Tiers 2–4 playable: regions, enemies (3+ archetypes each), elite, 2 minibosses, main boss with mechanics
-- ⬜ Boss mechanics: Brambleback Warden, Furnace Maw, Prism Revenant, ZERO Designate
-- ⬜ Co-op contribution and individual rewards
-- ⬜ Parkour per tier, capsule sites, gates from every direction
-- ⬜ Lighting and atmosphere per zone
-
-### Stage F: Arena
-- ⬜ BattleLogic (simultaneous turns, energy, guard, switch, affinities, 25-turn cap)
-- ⬜ RankLogic (RP divisions, hidden MMR, Dominion/Apex caps, seasons)
-- ⬜ ArenaService: local queue, practice bot, MemoryStore cross-server queue (config-gated)
-- ⬜ Arena UI
-
-### Stage G: Events, monetization, tutorial, UI
-- ⬜ 5 server events
-- ⬜ MonetizationService (disabled until IDs are configured, receipt idempotency, mock in Studio)
-- ⬜ Tutorial (persistent, skippable)
-- ⬜ UI theme and screens: HUD, inventory, loadout, index, lab, vendors, journal, map, arena, settings
-
-### Stage H: Docs and handoff
-- ⬜ docs/GAME_DESIGN.md, BALANCING.md, ASSET_CATALOG.md, TEST_REPORT.md, STUDIO_SETUP.md
-
-## 2. Verification log
-(append: date, what ran, result)
+| 2026-12-16 | `luau tests/run.luau` | 356 passed, 0 failed |
+| 2026-12-16 | `luau-lsp analyze` (Roblox definitions, sourcemap) | 0 errors |
+| 2026-12-16 | `stylua --check src tests tools` | clean |
+| 2026-12-16 | `rojo build default.project.json -o build/MutantHunters.rbxlx` | OK |
+| 2026-12-16 | Lune `map_smoke_test` / `animator_smoke` / `weapon_smoke` | 0 / 0 / 0 failures |
+| 2026-12-16 | `economy_sim`, `arena_sim`, `balance_report` | ran; numbers in BALANCING.md and docs/ARENA.md |
+| — | Roblox Studio play test | **NOT RUN — requires Roblox Studio** |
