@@ -1,0 +1,114 @@
+# World Design (v0.3)
+
+How the Mutant Hunters world fits together: topology, connections, height, the hub and its 16 labs, the cave, the reserved areas, extraction and where the world will grow.
+
+Directions used in every doc and config: **-Z = north** ("up" on the developer sketch), **+X = east**. Y = 0 is the surface ground in Tier 1. Exact numbers live in `src/shared/Config/MapLayout.luau`, `WorldConfig.luau` and `CaveConfig.luau`. Run `luau tools/world_report.luau` for a readable dump of them.
+
+## Server capacity
+
+* **16 players, 16 labs.** One constant: `MapLayout.MaxPlayers = 16`. Every lab loop, lab zone, spawn budget and test reads it.
+* Code does **not** change the real Roblox limit. Also set it by hand: **Creator Dashboard → your experience → Places → (the place) → Settings → Max Players = 16**. Do this on every place that uses this code.
+* Spawn budgets (`WorldConfig.CapsuleRegions`, `EnemyGroups`, `MaxWorldCapsules = 100`) are sized for a full 16-player server.
+
+## Topology
+
+```
+                 [Reserved: CentralUpper]          [Reserved: UpperRight]
+                        TIER 4  (furthest north, y 60-600, floating islands)
+                          ^                ^
+              T3_T4_Path  |                |  T2_T4_Alt (FUTURE, locked; same gate rules)
+                          |                |
+[Reserved: OuterLeft]   TIER 3 <--ridge--> TIER 2   [Reserved: OuterRight]
+   (west, x<-420)         ^  T2_T3_Ridge     ^   (east, x>420)
+                          |                  | T1_T2_Gate
+                          +---- TIER 1 ------+
+                               (ring around the hub: C deep north, B middle, A around the hub)
+                                    HUB (16 labs, safe)
+                          CAVE NETWORK under Tier 1 (4 layers)
+```
+
+| Area | Where | Bounds (min, max) | Built in v0.3 |
+|---|---|---|---|
+| Hub | lower centre | (-150, -20, -150) to (150, 250, 150) | yes |
+| Tier 1 Contaminated Forest | all around the hub | x -420..420, z -620..300 | yes |
+| Tier 2 | east | x 420..920 | landmarks + closed gate only |
+| Tier 3 | west | x -920..-420 | landmarks + closed gate only |
+| Tier 4 | furthest north and highest (y 60-600) | z -1250..-850 | floating islands + giant crystal, visible from T1 |
+| Cave network | under Tier 1, y -18 to -215 | 4 layers | yes |
+
+### World graph (`WorldConfig.Connections`)
+
+| Id | Kind | From → To | Status |
+|---|---|---|---|
+| Hub_T1_North / East / South / West | Open | Hub → T1 | 4 separate exits, one per hub side |
+| T1_T2_Gate | Gate | T1 → T2 | closed: Tier 2 not implemented |
+| T2_T3_Ridge | Gate | T2 → T3 (Northern Ridge) | closed |
+| T3_T4_Path | Gate | T3 → T4 | closed |
+| T2_T4_Alt | AltGate | T2 → T4 | FUTURE, locked |
+| Cave_T1_Main | Cave | T1 → Cave | open (entrance at (240, 0, -270), region A) |
+| Cave_T1_Sinkhole | Cave | T1 → Cave | open, hidden (behind the waterfall area, (-240, 0, -140)) |
+| Cave_T2_Sealed | Cave | Cave → T2 | FUTURE (blast door in layer 2) |
+| Cave_T3_Concealed | Cave | Cave → T3 | FUTURE (rusted vent in layer 3) |
+
+**Every route checks the destination.** `WorldLogic.canUseConnection` and the zone check both use `tierAccess`: the destination tier's minimum level AND the previous tier's final boss. The alternative T2→T4 route grants nothing the main path wouldn't. Even a route nobody thought of (a glitch, a wall climb) ends in the same server zone check: `ProgressionService` pushes the player a few studs back out of a locked tier zone (not to the hub, so it is not a free trip home).
+
+### Elevation
+
+* Hub and T1 Outer/Inner: y = 0.
+* T1 Deep plateau (region C): y = 16, reached by three ramps (west trail, central bridge, east ravine). The Rot King arena is on the plateau.
+* T4: y 60+ (floating islands and a giant crystal), visible from Tier 1 as the long-term goal.
+* Cave: layer 1 floor y -50, layer 2 -95, layer 3 -140 (collapse pit -165), layer 4 -190.
+
+## The hub
+
+* 300 × 300 studs, walls 12 studs high, **one exit in the middle of every side** (28 studs wide).
+* A **baffle wall** 55 studs inside each exit blocks straight lines of sight from outside deep into the hub (no ranged sniping into the plaza). The lane between the labs and the baffle stays open.
+* A neon **safe line** and signs on each exit ("SAFE HUB - No PvP inside" outside, "TIER 1 ... DANGER" inside).
+* No PvP and no NPC damage in the hub (enemies never target players in safe zones and never enter them).
+* **16 labs** on the perimeter, 4 per side, doors facing the plaza. Labs 1-4 north, 5-8 east, 9-12 south, 13-16 west. Plot size 40, building 36.
+* **Stations are grouped.** Gear on the west of the plaza (Weapons & Armor, Backpacks, Enchantments), economy on the east (Scientists, Sell Station, Leaderboards). The Quest Center (north-west) and Mutant Index (south-east) are reserved plots with a sign.
+* Visitors can't steal: labs keep the v0.2 rules (owner-only deposit pad, door control, only the owner's capsules are stored).
+
+## Tier 1 regions
+
+| Region | Name | Where | Recommended levels | Ground |
+|---|---|---|---|---|
+| A | Outer Forest | the ring right around the hub | 1-3 | grass |
+| B | Inner Forest | north band + west/east strips | 4-7 | leafy grass, giant mushrooms |
+| C | Deep Forest | the northern plateau, z -620..-460 | 8-10 | mud, crystals |
+
+Region A surrounds the hub on **all** sides, including behind it (south). Difficulty grows going north and outward. Zones are checked C, then B, then A, so the deeper box wins where they touch. Scaling is in ZONE_BALANCE.md.
+
+Landmarks on the surface: the **Radio Tower** (south-west, quest parkour), the **Waterfall** (west, near the hidden sinkhole), the **Central Bridge** over the river, the **Spore Matriarch** clearing (region B, west), the **Rot King arena** (region C, centre north) and two **guardian plinths** (B east, C west).
+
+## Reserved areas
+
+Four areas from the developer sketch (red marks), `WorldConfig.ReservedAreas`:
+
+| Id | Box |
+|---|---|
+| Reserved_OuterLeft | (-1080, -18, -500) to (-940, 400, -100) |
+| Reserved_CentralUpper | (-160, -18, -830) to (160, 400, -740) |
+| Reserved_OuterRight | (940, -18, -300) to (1080, 400, 100) |
+| Reserved_UpperRight | (700, -18, -1150) to (1000, 600, -850) |
+
+They contain flat ground and an invisible `MH_Reserved` marker **only**. A test fails if any spawn, NPC, object, course, shortcut or arena is placed inside one, or if one overlaps a tier or the cave. Zones inside them are not safe.
+
+## Extraction
+
+Three marked routes from the deep plateau back to the hub (`WorldConfig.ExtractionRoutes`):
+
+| Route | Kind | Path |
+|---|---|---|
+| T1_West_Trail | Long (safer: cover rocks, gentle ramp) | plateau west → Matriarch clearing → west hub exit |
+| T1_Central_Bridge | Short (exposed bridge, passes the Rot King plateau edge) | plateau → central bridge → north hub exit |
+| T1_East_Ravine | Long | plateau east → guardian ravine → east hub exit |
+
+Targets from the brief: long 35-45 s, short 20-30 s. **Not measured in Studio yet.** Path length along the waypoints at walk speed 16: central bridge ≈ 330 studs ≈ 21 s (inside the target), west trail ≈ 890 studs ≈ 56 s and east ravine ≈ 915 studs ≈ 57 s (both **too long**: shorten them or move their start points before balancing; listed in TODO.md). The cave adds two more ways in and out (main entrance, hidden sinkhole), and the Service Lift shortcut once unlocked (never while carrying, see CAVE_DESIGN.md).
+
+## Expansion plan
+
+* Tiers 2-4 have `Built = false`: bounds, regions, gates and recommended levels already exist in WorldConfig, so building one means adding terrain/markers and setting `BiomeConfig.Tiers[n].Implemented = true`.
+* The cave already has a sealed T2 exit (layer 2 blast door) and a concealed T3 exit (layer 3 vent) for future chapters.
+* Reserved areas stay empty until the owners decide what goes there.
+* World events (Experimental Capsule Crash) have a loot table (`LootTables.Event`) but no service yet.

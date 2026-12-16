@@ -21,7 +21,9 @@ local BiomeConfig = require(Shared.Config.BiomeConfig)
 local ScientistConfig = require(Shared.Config.ScientistConfig)
 local MutantConfig = require(Shared.Config.MutantConfig)
 local EconomyConfig = require(Shared.Config.EconomyConfig)
+local LabConfig = require(Shared.Config.LabConfig)
 local ResearchLogic = require(Shared.Logic.ResearchLogic)
+local LabLogic = require(Shared.Logic.LabLogic)
 local MutantLogic = require(Shared.Logic.MutantLogic)
 local EconomyMath = require(Shared.Logic.EconomyMath)
 local WeightedRandom = require(Shared.Logic.WeightedRandom)
@@ -74,7 +76,8 @@ local function updateLabLabels(player: Player, data: any, now: number)
 	if not refs then
 		return
 	end
-	refs.StorageLabel.Text = string.format("Storage %d/%d", count(data.StoredCapsules), EconomyConfig.MaxStoredCapsules)
+	refs.StorageLabel.Text =
+		string.format("Storage %d/%d", count(data.StoredCapsules), LabLogic.getLimits(data, LabConfig).CapsuleStorage)
 	local busy = ResearchLogic.getBusyScientists(data)
 	local scientists = sortedScientists(data)
 	for i, label in refs.BenchLabels do

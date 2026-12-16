@@ -3,14 +3,16 @@
 	HUDController
 	=============
 	Always-visible UI:
-	  * top-left:   coins, income per second, level + XP bar, health bar
-	  * top-centre: current zone and PvP status (protected / vulnerable / safe)
-	  * bottom-centre: "carrying capsule" banner with a DROP button
-	  * right side: big touch-friendly buttons (Mutants, Lab, Door, Medkit, Serum)
+	  * top-left:   coins, income per second, rating, backpack x/y, level + tier + XP bar, health bar
+	  * top-centre: current zone, PvP status (protected / vulnerable / safe) and timers
+	                (respawn protection, protection from your last killer, combat tag)
+	  * bottom-centre: backpack banner "Backpack 2/4" with the carried rarities and a DROP button
+	  * right side: big touch-friendly buttons (Gear, Mutants, Lab, Door, Medkit, Serum)
 	  * notifications from the server
 
 	Values come from player attributes the server sets (Coins, Level, Zone, PvPStatus,
-	ProtectedUntil, CarryingRarity) and from the snapshot in ClientState. Nothing here can change
+	ProtectedUntil, CombatTagUntil, KillerProtectedUntil, KillerName, CarriedCount, CarryCapacity,
+	CarriedRarities) and from the snapshot in ClientState. Nothing here can change
 	game state except by firing a remote that the server validates.
 ]]
 
@@ -23,6 +25,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared.Util.Format)
 local Net = require(Shared.Util.Net)
 local RarityConfig = require(Shared.Config.RarityConfig)
+local WorldConfig = require(Shared.Config.WorldConfig)
+local CaveConfig = require(Shared.Config.CaveConfig)
 
 local Client = script.Parent.Parent
 local ClientState = require(Client.ClientState)
@@ -41,6 +45,7 @@ local healthFill: Frame
 local healthLabel: TextLabel
 local zoneLabel: TextLabel
 local pvpLabel: TextLabel
+local timerLabel: TextLabel
 local carryFrame: Frame
 local carryLabel: TextLabel
 local notifyList: Frame
@@ -110,23 +115,32 @@ local function buildStatus(screen: ScreenGui)
 	local box = UIKit.frame({
 		Name = "Status",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromScale(0.3, 0.09),
+		Size = UDim2.fromScale(0.32, 0.12),
 		Position = UDim2.fromScale(0.5, 0.01),
 		BackgroundTransparency = 0.35,
 		Parent = screen,
 	})
 	local size = Instance.new("UISizeConstraint")
-	size.MinSize = Vector2.new(200, 46)
-	size.MaxSize = Vector2.new(420, 80)
+	size.MinSize = Vector2.new(210, 60)
+	size.MaxSize = Vector2.new(440, 105)
 	size.Parent = box
 	UIKit.corner(box)
 	UIKit.padding(box, 4)
-	zoneLabel = UIKit.label({ Size = UDim2.fromScale(1, 0.5), Text = "", Parent = box })
+	zoneLabel = UIKit.label({ Size = UDim2.fromScale(1, 0.34), Text = "", Parent = box })
 	pvpLabel = UIKit.label({
-		Size = UDim2.fromScale(1, 0.5),
-		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.fromScale(1, 0.33),
+		Position = UDim2.fromScale(0, 0.34),
 		Text = "",
 		TextColor3 = C.Muted,
+		Parent = box,
+	})
+	-- Combat tag / protection countdowns (empty when nothing is running)
+	timerLabel = UIKit.label({
+		Size = UDim2.fromScale(1, 0.33),
+		Position = UDim2.fromScale(0, 0.67),
+		Text = "",
+		TextColor3 = C.Yellow,
+		MaxTextSize = 18,
 		Parent = box,
 	})
 end
@@ -135,21 +149,22 @@ local function buildCarry(screen: ScreenGui)
 	carryFrame = UIKit.frame({
 		Name = "Carry",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Size = UDim2.fromScale(0.34, 0.08),
+		Size = UDim2.fromScale(0.4, 0.08),
 		Position = UDim2.fromScale(0.5, 0.86),
 		BackgroundTransparency = 0.2,
 		Visible = false,
 		Parent = screen,
 	})
 	local size = Instance.new("UISizeConstraint")
-	size.MinSize = Vector2.new(240, 44)
-	size.MaxSize = Vector2.new(460, 70)
+	size.MinSize = Vector2.new(260, 44)
+	size.MaxSize = Vector2.new(520, 70)
 	size.Parent = carryFrame
 	UIKit.corner(carryFrame)
 	UIKit.padding(carryFrame, 5)
 	carryLabel = UIKit.label({
 		Size = UDim2.fromScale(0.68, 1),
 		TextXAlignment = Enum.TextXAlignment.Left,
+		RichText = true, -- rarity names in their own colours
 		Text = "",
 		Parent = carryFrame,
 	})
@@ -169,21 +184,35 @@ local function buildButtons(screen: ScreenGui)
 	local column = UIKit.frame({
 		Name = "Buttons",
 		AnchorPoint = Vector2.new(1, 0.5),
-		Size = UDim2.fromScale(0.09, 0.46),
+		Size = UDim2.fromScale(0.09, 0.54),
 		Position = UDim2.fromScale(0.99, 0.42),
 		BackgroundTransparency = 1,
 		Parent = screen,
 	})
 	local size = Instance.new("UISizeConstraint")
-	size.MinSize = Vector2.new(64, 230)
-	size.MaxSize = Vector2.new(110, 380)
+	size.MinSize = Vector2.new(64, 270)
+	size.MaxSize = Vector2.new(110, 440)
 	size.Parent = column
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0.02, 0)
+	layout.Padding = UDim.new(0.012, 0)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = column
 
 	local entries: { { any } } = {
+		{
+			"Journal (J)",
+			C.Yellow,
+			function()
+				ClientState.PanelRequested:Fire("Journal")
+			end,
+		},
+		{
+			"Gear (P)",
+			C.Yellow,
+			function()
+				ClientState.PanelRequested:Fire("Gear")
+			end,
+		},
 		{
 			"Mutants (M)",
 			C.Blue,
@@ -222,7 +251,7 @@ local function buildButtons(screen: ScreenGui)
 	}
 	for index, entry in entries do
 		UIKit.button({
-			Size = UDim2.fromScale(1, 0.18),
+			Size = UDim2.fromScale(1, 0.115), -- 8 buttons + padding fit the column
 			LayoutOrder = index,
 			BackgroundColor3 = entry[2],
 			Text = entry[1],
@@ -297,35 +326,94 @@ local function refreshCoins()
 	coinsLabel.Text = "Coins: " .. Format.abbreviate(if type(coins) == "number" then coins else 0)
 end
 
-local function refreshSnapshot(snapshot: any)
-	incomeLabel.Text = string.format("+%s/s   Rating %d", Format.abbreviate(snapshot.IncomePerSecond), snapshot.Rating)
-	levelLabel.Text = string.format(
-		"Level %d   (%s / %s XP)",
-		snapshot.Level,
-		Format.abbreviate(snapshot.Xp),
-		Format.abbreviate(snapshot.XpToNext)
+local function attributeNumber(name: string, default: number): number
+	local value = player:GetAttribute(name)
+	return if type(value) == "number" then value else default
+end
+
+local function refreshIncomeLine()
+	local snapshot = ClientState.Snapshot
+	if not snapshot then
+		return
+	end
+	incomeLabel.Text = string.format(
+		"+%s/s   Rating %d   Bag %d/%d",
+		Format.abbreviate(snapshot.IncomePerSecond),
+		snapshot.Rating,
+		attributeNumber("CarriedCount", 0),
+		attributeNumber("CarryCapacity", snapshot.CarryCapacity or 1)
 	)
+end
+
+local function refreshSnapshot(snapshot: any)
+	refreshIncomeLine()
+	local tier = snapshot.Tier or 1
+	if snapshot.MaxLevel and snapshot.Level >= snapshot.MaxLevel then
+		levelLabel.Text = string.format("Level %d (MAX)  Tier %d", snapshot.Level, tier)
+	else
+		levelLabel.Text = string.format(
+			"Level %d  Tier %d  (%s / %s XP)",
+			snapshot.Level,
+			tier,
+			Format.abbreviate(snapshot.Xp),
+			Format.abbreviate(snapshot.XpToNext)
+		)
+	end
 	local ratio = if snapshot.XpToNext > 0 then math.clamp(snapshot.Xp / snapshot.XpToNext, 0, 1) else 1
 	xpFill.Size = UDim2.fromScale(ratio, 1)
 end
 
+local function colouredRarity(rarity: string): string
+	local info = RarityConfig.Rarities[rarity]
+	if not info then
+		return rarity
+	end
+	local c = UIKit.rgb(info.Color)
+	return string.format('<font color="#%s">%s</font>', c:ToHex(), info.DisplayName)
+end
+
 local function refreshCarry()
-	local rarity = player:GetAttribute("CarryingRarity")
-	if type(rarity) == "string" then
-		local info = RarityConfig.Rarities[rarity]
+	refreshIncomeLine()
+	local count = attributeNumber("CarriedCount", 0)
+	local capacity = attributeNumber("CarryCapacity", 1)
+	local raritiesText = player:GetAttribute("CarriedRarities")
+	if count > 0 and type(raritiesText) == "string" then
+		local parts = {}
+		for rarity in string.gmatch(raritiesText, "[^,]+") do
+			table.insert(parts, colouredRarity(rarity))
+		end
 		carryFrame.Visible = true
-		carryLabel.Text = "Carrying "
-			.. (if info then info.DisplayName else rarity)
-			.. " capsule! Bring it to your lab."
-		carryLabel.TextColor3 = if info then UIKit.rgb(info.Color) else C.Text
+		carryLabel.Text = string.format("Backpack %d/%d: %s", count, capacity, table.concat(parts, ", "))
+		carryLabel.TextColor3 = C.Text
 	else
 		carryFrame.Visible = false
 	end
 end
 
-local function refreshStatus()
+-- Readable place name: "Cave: Abandoned Research Tunnels", "Inner Forest (Lv 4-7)", "Hub"...
+local function placeName(): string
 	local zone = player:GetAttribute("Zone")
-	zoneLabel.Text = if type(zone) == "string" then zone else ""
+	local layer = player:GetAttribute("CaveLayer")
+	if type(layer) == "number" and layer > 0 and CaveConfig.Layers[layer] then
+		return "Cave: " .. CaveConfig.Layers[layer].Name
+	end
+	local region = player:GetAttribute("Region")
+	local tier = player:GetAttribute("Tier")
+	if type(region) == "string" and WorldConfig.RegionNames[region] and type(zone) == "string" then
+		local tierIndex = tonumber(string.match(zone, "^Tier(%d)")) or (if type(tier) == "number" then tier else 1)
+		local levels = WorldConfig.RecommendedLevels[tierIndex] and WorldConfig.RecommendedLevels[tierIndex][region]
+		local suffix = if levels then string.format(" (Lv %d-%d)", levels[1], levels[2]) else ""
+		return string.format("T%d %s%s", tierIndex, WorldConfig.RegionNames[region], suffix)
+	end
+	return if type(zone) == "string" then zone else ""
+end
+
+local function refreshStatus()
+	zoneLabel.Text = placeName()
+	local parkour = player:GetAttribute("ParkourProgress")
+	if type(parkour) == "string" then
+		zoneLabel.Text ..= "  |  Parkour " .. parkour
+	end
 	local status = player:GetAttribute("PvPStatus")
 	local text = if type(status) == "string" then status else ""
 	local protectedUntil = player:GetAttribute("ProtectedUntil")
@@ -340,6 +428,20 @@ local function refreshStatus()
 		then C.Red
 		elseif player:GetAttribute("InSafeZone") == true then C.Green
 		else C.Muted
+
+	-- Timers (all run at the same time; show every one that is active)
+	local serverNow = workspace:GetServerTimeNow()
+	local timers = {}
+	local tagLeft = attributeNumber("CombatTagUntil", 0) - serverNow
+	if tagLeft > 0 then
+		table.insert(timers, "Combat tag " .. Format.time(tagLeft))
+	end
+	local killerLeft = attributeNumber("KillerProtectedUntil", 0) - serverNow
+	local killerName = player:GetAttribute("KillerName")
+	if killerLeft > 0 and type(killerName) == "string" and killerName ~= "" then
+		table.insert(timers, "Safe from " .. killerName .. " " .. Format.time(killerLeft))
+	end
+	timerLabel.Text = table.concat(timers, "  |  ")
 end
 
 local function refreshHealth()
@@ -363,7 +465,9 @@ function HUDController.Start()
 	buildNotifications(screen)
 
 	player:GetAttributeChangedSignal("Coins"):Connect(refreshCoins)
-	player:GetAttributeChangedSignal("CarryingRarity"):Connect(refreshCarry)
+	for _, name in { "CarriedCount", "CarryCapacity", "CarriedRarities" } do
+		player:GetAttributeChangedSignal(name):Connect(refreshCarry)
+	end
 	ClientState.Changed:Connect(refreshSnapshot)
 	ClientState.Notified:Connect(notify)
 	refreshCoins()

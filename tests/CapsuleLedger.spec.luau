@@ -36,14 +36,15 @@ return function(t)
 			local ok = ledger:tryPickup("c1", 100, 1)
 			t.expect(ok).toBeTruthy()
 			t.expect(ledger:get("c1").State).toBe("CARRIED")
-			t.expect(ledger:getCarriedBy(100).Id).toBe("c1")
+			t.expect(ledger:getCarried(100)[1].Id).toBe("c1")
 			t.expect(ledger:isSpawnPointOccupied(5)).toBeFalsy()
 			local deposited, reason, stored = ledger:tryDeposit("c1", 100)
 			t.expect(deposited).toBeTruthy()
 			t.expect(reason).toBe("Ok")
 			t.expect(stored.State).toBe("STORED")
 			t.expect(ledger:get("c1")).toBeNil()
-			t.expect(ledger:getCarriedBy(100)).toBeNil()
+			t.expect(#ledger:getCarried(100)).toBe(0)
+			t.expect(ledger:isCarrying(100)).toBeFalsy()
 		end)
 
 		t.it("prevents two players picking up the same capsule", function()
@@ -57,14 +58,14 @@ return function(t)
 			t.expect(ledger:get("c1").CarrierId).toBe(1)
 		end)
 
-		t.it("limits each player to one carried capsule", function()
+		t.it("default capacity 1 (starter backpack) limits each player to one carried capsule", function()
 			local ledger = CapsuleLedger.new(1)
 			ledger:create("c1", "Common", 1, 0)
 			ledger:create("c2", "Common", 1, 0)
 			t.expect(ledger:tryPickup("c1", 1, 0)).toBeTruthy()
 			local ok, reason = ledger:tryPickup("c2", 1, 0)
 			t.expect(ok).toBeFalsy()
-			t.expect(reason).toBe("AlreadyCarrying")
+			t.expect(reason).toBe("BackpackFull")
 		end)
 
 		t.it("drop returns the capsule to WORLD and applies a pickup cooldown only to the dropper", function()
@@ -150,6 +151,7 @@ return function(t)
 			local rng = t.rng(2024)
 			local ledger = CapsuleLedger.new(1)
 			local players = { 1, 2, 3, 4, 5 }
+			local capacities = { [1] = 1, [2] = 2, [3] = 4, [4] = 10, [5] = 3 }
 			local stored = {}
 			local created = 0
 			for step = 1, 1000 do
@@ -160,11 +162,11 @@ return function(t)
 					ledger:create("cap" .. created, "Common", 1, step)
 				elseif r < 0.55 then
 					local id = "cap" .. (math.floor(rng() * math.max(1, created)) + 1)
-					ledger:tryPickup(id, player, step)
+					ledger:tryPickup(id, player, step, capacities[player])
 				elseif r < 0.75 then
 					ledger:drop(player, step, 2)
 				else
-					local carried = ledger:getCarriedBy(player)
+					local carried = ledger:getCarried(player)[1]
 					if carried then
 						local ok, _, rec = ledger:tryDeposit(carried.Id, player)
 						if ok then
@@ -173,16 +175,25 @@ return function(t)
 						end
 					end
 				end
-				-- Invariant: carriedBy index and records agree; each capsule has max one carrier.
-				local carriers = {}
+				-- Invariants: carriedBy lists and records agree; each capsule is listed exactly once;
+				-- nobody carries more than their capacity.
+				local listed = {}
+				for userId, list in ledger.carriedBy do
+					t.expect(#list > 0).toBeTruthy()
+					t.expect(#list <= capacities[userId]).toBeTruthy()
+					for _, id in list do
+						t.expect(listed[id]).toBeNil()
+						listed[id] = true
+						t.expect(ledger.records[id].CarrierId).toBe(userId)
+					end
+				end
 				for id, rec in ledger.records do
 					t.expect(stored[id]).toBeNil() -- stored capsules are gone from the world
 					if rec.State == "CARRIED" then
-						t.expect(ledger.carriedBy[rec.CarrierId]).toBe(id)
-						t.expect(carriers[rec.CarrierId]).toBeNil()
-						carriers[rec.CarrierId] = true
+						t.expect(listed[id]).toBe(true)
 					else
 						t.expect(rec.State).toBe("WORLD")
+						t.expect(listed[id]).toBeNil()
 					end
 				end
 			end

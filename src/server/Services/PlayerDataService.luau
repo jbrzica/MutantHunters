@@ -28,8 +28,18 @@ local GameConfig = require(Shared.Config.GameConfig)
 local EconomyConfig = require(Shared.Config.EconomyConfig)
 local ScientistConfig = require(Shared.Config.ScientistConfig)
 local CombatConfig = require(Shared.Config.CombatConfig)
+local EquipmentConfig = require(Shared.Config.EquipmentConfig)
+local EnchantmentConfig = require(Shared.Config.EnchantmentConfig)
+local ProgressionConfig = require(Shared.Config.ProgressionConfig)
 local ResearchLogic = require(Shared.Logic.ResearchLogic)
 local MutantLogic = require(Shared.Logic.MutantLogic)
+local BackpackLogic = require(Shared.Logic.BackpackLogic)
+local EnchantLogic = require(Shared.Logic.EnchantLogic)
+local ProgressionMath = require(Shared.Logic.ProgressionMath)
+local QuestLogic = require(Shared.Logic.QuestLogic)
+local EggLogic = require(Shared.Logic.EggLogic)
+local QuestConfig = require(Shared.Config.QuestConfig)
+local EggConfig = require(Shared.Config.EggConfig)
 
 local DataFolder = script.Parent.Parent:WaitForChild("Data")
 local DataSchema = require(DataFolder.DataSchema)
@@ -69,6 +79,7 @@ local STARTER = {
 	StarterScientistRarity = ScientistConfig.StarterRarity,
 	StarterWeapons = CombatConfig.StarterWeapons,
 	StarterConsumables = CombatConfig.StarterConsumables,
+	StarterBackpack = EquipmentConfig.StarterBackpack,
 }
 
 local function makeId(): string
@@ -80,14 +91,32 @@ local function createDefault(): any
 end
 
 -- Runs on every load: upgrade old saves, fill missing fields, fix impossible states.
+-- tests/DataSchema.spec.luau runs the same steps in the same order: keep them in sync.
 local function prepare(data: any): any
 	DataSchema.migrate(data)
 	DataSchema.reconcile(data, createDefault())
 	DataSchema.sanitize(data)
+	-- v0.2: unknown backpacks/enchantments removed, starter backpack guaranteed, level capped at 40
+	local backpackFixes = BackpackLogic.repair(data, EquipmentConfig)
+	local enchantFixes = EnchantLogic.repair(data, EnchantmentConfig, EquipmentConfig)
+	data.Level, data.Xp = ProgressionMath.clampProgress(data.Level, data.Xp, ProgressionConfig)
 	local researchFixes = ResearchLogic.repair(data)
 	local slotFixes = MutantLogic.repairSlots(data.Mutants, EconomyConfig.LabMutantSlots)
-	if researchFixes + slotFixes > 0 then
-		warn(string.format("[PlayerDataService] repaired %d research and %d slot problems", researchFixes, slotFixes))
+	-- v0.3: quest/story/egg containers fixed, unknown quests and eggs dropped, chapter 1 unlocked
+	local questFixes = QuestLogic.repair(data, QuestConfig)
+	local eggFixes = EggLogic.repair(data, EggConfig)
+	if researchFixes + slotFixes + backpackFixes + enchantFixes + questFixes + eggFixes > 0 then
+		warn(
+			string.format(
+				"[PlayerDataService] repaired %d research, %d slot, %d backpack, %d enchantment, %d quest, %d egg problems",
+				researchFixes,
+				slotFixes,
+				backpackFixes,
+				enchantFixes,
+				questFixes,
+				eggFixes
+			)
+		)
 	end
 	return data
 end
@@ -139,7 +168,17 @@ local function applyStudioDebug(data: any)
 		data.Coins = math.max(data.Coins, debugCfg.StudioStartingCoins)
 	end
 	if debugCfg.StudioStartingLevel then
-		data.Level = math.max(data.Level, debugCfg.StudioStartingLevel)
+		data.Level = math.min(ProgressionConfig.MaxLevel, math.max(data.Level, debugCfg.StudioStartingLevel))
+	end
+	if debugCfg.StudioGrantAllBackpacks then
+		for _, backpackId in EquipmentConfig.BackpackOrder do
+			data.Equipment.OwnedBackpacks[backpackId] = true
+		end
+	end
+	if debugCfg.StudioStartingEnchantments then
+		for _, typeId in EnchantmentConfig.TypeOrder do
+			EnchantLogic.grant(data, typeId, 1, makeId, os.time(), EnchantmentConfig, "StudioDebug")
+		end
 	end
 end
 

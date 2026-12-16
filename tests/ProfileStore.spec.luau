@@ -14,6 +14,7 @@ local STARTER = {
 	StartingCoins = 100,
 	StarterScientistRarity = "Common",
 	StarterWeapons = { "ToxicMachete" },
+	StarterBackpack = "T1_Pouch",
 	StarterConsumables = {},
 }
 

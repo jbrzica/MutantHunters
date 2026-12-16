@@ -30,6 +30,29 @@ export type MutantView = {
 	Placed: boolean,
 	Slot: number?,
 	SellValue: number,
+	Family: string?, -- "Mystery" / "Exiled" for egg creatures (an origin, NOT a rarity)
+}
+
+-- v0.3 quest journal
+export type QuestLineView = { Text: string, Done: boolean, Progress: number, Goal: number }
+export type QuestView = {
+	Id: string,
+	Name: string,
+	Summary: string,
+	GiverName: string?,
+	Ready: boolean, -- all objectives done: return to the giver
+	Lines: { QuestLineView },
+}
+export type EggView = { Id: string, Type: string, Name: string, Family: string }
+export type JournalView = {
+	Quests: { QuestView },
+	Completed: { string }, -- names of claimed story quests (never secrets)
+	Clues: { string },
+	Chapters: { string },
+	Titles: { string },
+	Eggs: { EggView },
+	MaxEggs: number,
+	SpeciesHatched: number, -- different egg creatures ever hatched (collection)
 }
 
 export type CapsuleView = {
@@ -41,6 +64,43 @@ export type CapsuleView = {
 	FinishAt: number?, -- compare with workspace:GetServerTimeNow() on the client
 	RemainingSeconds: number?,
 	Blocked: string?,
+}
+
+-- v0.2: one entry per backpack in EquipmentConfig.BackpackOrder (owned or not, for the shop list).
+export type BackpackView = {
+	Id: string,
+	DisplayName: string,
+	Tier: number,
+	Grade: string, -- "Standard" | "Elite"
+	Capacity: number,
+	EnchantSlots: number,
+	Cost: number,
+	MinLevel: number,
+	BossKey: string?,
+	Owned: boolean,
+	Equipped: boolean,
+	-- Why it can't be bought right now: nil (can buy) | "AlreadyOwned" | "Level" | "Boss" | "Coins"
+	BuyBlock: string?,
+	AppliedEnchantments: { string }, -- enchantment ids on this backpack
+}
+
+export type EnchantmentView = {
+	Id: string,
+	Type: string,
+	Level: number,
+	Name: string, -- "Swiftness II"
+	Effect: string, -- "+6% move speed"
+	AppliedTo: string?, -- backpack id or nil
+}
+
+export type TierView = {
+	Tier: number,
+	Name: string,
+	MinLevel: number,
+	RequiredBossKey: string?,
+	LevelMet: boolean,
+	BossMet: boolean,
+	Implemented: boolean,
 }
 
 export type Snapshot = {
@@ -62,7 +122,20 @@ export type Snapshot = {
 	Loot: { [string]: number },
 	DefeatedBosses: { [string]: boolean },
 	HireCost: number?,
-	Rating: number,
+	Rating: number, -- includes active enchantments
+	-- v0.2 progression
+	Tier: number, -- tier band of the current level (1-4)
+	MaxLevel: number,
+	Tiers: { TierView },
+	-- v0.2 backpacks and enchantments
+	EquippedBackpack: string,
+	CarryCapacity: number,
+	Backpacks: { BackpackView },
+	Enchantments: { EnchantmentView },
+	MaxEnchantments: number,
+	ActiveBonuses: { string }, -- readable lines, e.g. "+6% move speed"
+	-- v0.3 cave storyline
+	Journal: JournalView,
 }
 
 return {}

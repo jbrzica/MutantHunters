@@ -2,114 +2,134 @@
 --[[
 	MapLayout
 	=========
-	Positions and sizes for the greybox (placeholder) map. MapBuilder builds the map from these numbers
-	when the server starts, so you can move things by editing this file.
+	The SAFE HUB: server capacity, the 16 laboratory plots and the hub stations.
+	The rest of the world (Tier 1 regions, cave, future tiers, reserved areas) is in WorldConfig.
 
 	Coordinates are {X, Y, Z} in studs. Y = 0 is the top of the ground.
-	Zones are boxes: a player is "in" a zone if their position is between Min and Max on every axis.
-	Zones are checked in priority order (laboratories first, then ZoneOrder).
+	Map directions used in every doc: -Z = NORTH ("up" on the developer sketch), +X = EAST ("right").
+
+	This module is pure data (no Roblox APIs, no require) so the plain `luau` test runner can load it.
 ]]
 
 export type Vec = { number }
-export type ZoneBox = { Name: string, Min: Vec, Max: Vec, Safe: boolean, Tier: number? }
+export type ZoneBox = {
+	Name: string,
+	Min: Vec,
+	Max: Vec,
+	Safe: boolean,
+	Tier: number?,
+	Region: string?, -- "A" (outer) | "B" (inner) | "C" (deep), nil outside tiers
+	CaveLayer: number?, -- 1..4 inside the cave network
+	Reserved: boolean?, -- one of the four reserved future-content areas
+	Id: string?,
+}
 
 local MapLayout = {}
+
+--[[
+	SERVER CAPACITY: the ONE number to change for a different server size.
+	Every lab loop, spawn budget and test reads it. Source code does NOT change the real Roblox limit:
+	also set Creator Dashboard > your experience > Places > (place) > Settings > "Max players" to the
+	same number (see WORLD_DESIGN.md "Server capacity").
+]]
+MapLayout.MaxPlayers = 16
 
 MapLayout.Hub = {
 	Center = { 0, 0, 0 },
 	Size = { 300, 300 }, -- X, Z
+	WallHeight = 12,
+	ExitWidth = 28, -- one exit in the middle of EVERY side (4 separate routes into Tier 1)
 	SpawnPosition = { 0, 0, 0 },
-	ShopPosition = { -60, 0, -45 },
-	ScientistStallPosition = { -60, 0, 45 },
-	SellStationPosition = { 60, 0, -45 },
-	InfoBoardPosition = { 60, 0, 45 },
+	-- Stations are grouped: gear on the west side of the plaza, economy on the east side.
+	Stations = {
+		{
+			Id = "WeaponShop",
+			Title = "WEAPONS & ARMOR",
+			Position = { -50, 0, -28 },
+			Panel = "Shop",
+			Color = { 200, 120, 40 },
+		},
+		{
+			Id = "BackpackShop",
+			Title = "BACKPACKS",
+			Position = { -50, 0, 0 },
+			Panel = "Gear",
+			Color = { 90, 160, 220 },
+		},
+		{
+			Id = "EnchantStation",
+			Title = "ENCHANTMENTS",
+			Position = { -50, 0, 28 },
+			Panel = "Gear",
+			Color = { 170, 90, 230 },
+		},
+		{
+			Id = "ScientistStation",
+			Title = "SCIENTISTS",
+			Position = { 50, 0, -28 },
+			Panel = "Scientists",
+			Color = { 80, 200, 220 },
+		},
+		{ Id = "SellStation", Title = "SELL STATION", Position = { 50, 0, 0 }, Panel = nil, Color = { 230, 200, 50 } },
+		{
+			Id = "Leaderboards",
+			Title = "LEADERBOARDS",
+			Position = { 50, 0, 28 },
+			Panel = nil,
+			Color = { 120, 120, 140 },
+		},
+		-- Reserved for future updates (built as empty plots with a sign, no gameplay yet)
+		{
+			Id = "QuestCenter",
+			Title = "QUEST CENTER (SOON)",
+			Position = { -34, 0, -72 },
+			Panel = nil,
+			Color = { 90, 90, 100 },
+		},
+		{
+			Id = "MutantIndex",
+			Title = "MUTANT INDEX (SOON)",
+			Position = { 34, 0, 72 },
+			Panel = nil,
+			Color = { 90, 90, 100 },
+		},
+	} :: { { Id: string, Title: string, Position: Vec, Panel: string?, Color: { number } } },
 }
 
+-- 16 private laboratories around the hub perimeter: 4 per side, doors facing the plaza.
 MapLayout.Lab = {
-	Count = 12,
-	Size = 36, -- square, studs
+	Count = MapLayout.MaxPlayers,
+	PlotSize = 40, -- the plot (expansion space); the building itself is Size x Size
+	Size = 36,
 	WallHeight = 14,
 	DoorWidth = 10,
-	Spacing = 44, -- distance between lab centers along a row
-	FirstX = -110, -- X of the first lab in each row
-	RowZ = 125, -- north row at -RowZ, south row at +RowZ
-	PerRow = 6,
+	Inset = 125, -- distance from the hub center to the lab centers
+	SideOffsets = { -88, -40, 40, 88 }, -- positions along each side (the gap in the middle is the exit)
 }
 
--- Returns the center position and door direction (+1 = door faces +Z, -1 = faces -Z) of lab i.
+-- The four sides in order: north (-Z), east (+X), south (+Z), west (-X).
+-- Yaw turns the lab so its local +Z axis (the door side) points at the hub center.
+local SIDES = {
+	{ Axis = "X", Fixed = -1, Yaw = 0 }, -- north row: door faces +Z
+	{ Axis = "Z", Fixed = 1, Yaw = -math.pi / 2 }, -- east row: door faces -X
+	{ Axis = "X", Fixed = 1, Yaw = math.pi }, -- south row: door faces -Z
+	{ Axis = "Z", Fixed = -1, Yaw = math.pi / 2 }, -- west row: door faces +X
+}
+
+-- Returns the center of lab i and its yaw (radians around Y). Labs 1-4 north, 5-8 east, 9-12 south, 13-16 west.
 function MapLayout.GetLabPlacement(index: number): (Vec, number)
 	local lab = MapLayout.Lab
-	local row = if index <= lab.PerRow then -1 else 1
-	local column = (index - 1) % lab.PerRow
-	local x = lab.FirstX + column * lab.Spacing
-	local z = row * lab.RowZ
-	return { x, 0, z }, -row -- doors face the hub center
+	local perSide = #lab.SideOffsets
+	local side = SIDES[math.floor((index - 1) / perSide) % #SIDES + 1]
+	local offset = lab.SideOffsets[(index - 1) % perSide + 1]
+	if side.Axis == "X" then
+		return { offset, 0, side.Fixed * lab.Inset }, side.Yaw
+	end
+	return { side.Fixed * lab.Inset, 0, offset }, side.Yaw
 end
 
-MapLayout.Tier1 = {
-	GroundCenter = { 440, 0, 0 },
-	GroundSize = { 520, 500 }, -- X, Z
-	GatePosition = { 150, 0, 0 },
-	TreeCount = 70,
-	TreeSeed = 1234, -- change for a different (but still fixed) tree layout
-	ParkourBase = { 300, 0, -190 },
-	BossArenaCenter = { 600, 0, 140 },
-	BossArenaRadius = 42,
-	-- Natural capsule spawn points. Luck > 1 = rarer capsules (parkour rewards).
-	CapsuleSpawns = {
-		{ Position = { 210, 0, -60 }, Luck = 1 },
-		{ Position = { 230, 0, 70 }, Luck = 1 },
-		{ Position = { 260, 0, 160 }, Luck = 1 },
-		{ Position = { 270, 0, -120 }, Luck = 1 },
-		{ Position = { 320, 0, 20 }, Luck = 1 },
-		{ Position = { 340, 0, 210 }, Luck = 1 },
-		{ Position = { 360, 0, -60 }, Luck = 1 },
-		{ Position = { 390, 0, 110 }, Luck = 1 },
-		{ Position = { 420, 0, -230 }, Luck = 1 },
-		{ Position = { 440, 0, 0 }, Luck = 1 },
-		{ Position = { 470, 0, 190 }, Luck = 1 },
-		{ Position = { 480, 0, -110 }, Luck = 1 },
-		{ Position = { 520, 0, 60 }, Luck = 1 },
-		{ Position = { 540, 0, -200 }, Luck = 1 },
-		{ Position = { 560, 0, -40 }, Luck = 1 },
-		{ Position = { 600, 0, -130 }, Luck = 1 },
-		{ Position = { 640, 0, 20 }, Luck = 1 },
-		{ Position = { 660, 0, -220 }, Luck = 1 },
-		{ Position = { 680, 0, 230 }, Luck = 1 },
-		{ Position = { 500, 0, 230 }, Luck = 1 },
-		-- Top of the parkour tower (filled in by MapBuilder with the real height)
-		{ Position = { 300, 0, -190 }, Luck = 2.5, Parkour = true },
-	} :: { { Position: Vec, Luck: number, Parkour: boolean? } },
-	EnemySpawns = {
-		{ 250, 0, 20 },
-		{ 300, 0, 140 },
-		{ 330, 0, -90 },
-		{ 410, 0, 60 },
-		{ 450, 0, -160 },
-		{ 500, 0, 120 },
-		{ 560, 0, -90 },
-		{ 640, 0, -60 },
-	},
-}
-
--- Locked gates for tiers that are not built yet (decoration + information sign)
-MapLayout.LockedGates = {
-	{ Tier = 2, Position = { -150, 0, -60 } },
-	{ Tier = 3, Position = { -150, 0, 0 } },
-	{ Tier = 4, Position = { -150, 0, 60 } },
-}
-
--- Zones checked after laboratories, in this order (first match wins).
-MapLayout.ZoneOrder = {
-	{ Name = "Hub", Min = { -150, -30, -150 }, Max = { 150, 250, 150 }, Safe = true },
-	{ Name = "Tier1Boss", Min = { 555, -60, 95 }, Max = { 645, 300, 185 }, Safe = false, Tier = 1 },
-	{ Name = "Tier1", Min = { 150, -60, -260 }, Max = { 710, 300, 260 }, Safe = false, Tier = 1 },
-} :: { ZoneBox }
-
--- The zone name used when a player is in none of the zones above.
-MapLayout.WildernessZone = { Name = "Wilderness", Min = { 0, 0, 0 }, Max = { 0, 0, 0 }, Safe = false } :: ZoneBox
-
--- Builds the zone box for lab i (the inside of its walls).
+-- The zone box of lab i (inside its walls). Labs are square and turned by multiples of 90 degrees,
+-- so the box stays axis-aligned.
 function MapLayout.GetLabZone(index: number): ZoneBox
 	local center = MapLayout.GetLabPlacement(index)
 	local half = MapLayout.Lab.Size / 2 - 0.5
@@ -120,5 +140,11 @@ function MapLayout.GetLabZone(index: number): ZoneBox
 		Safe = true,
 	}
 end
+
+-- The hub zone (safe). Checked after the labs.
+MapLayout.HubZone = { Name = "Hub", Min = { -150, -20, -150 }, Max = { 150, 250, 150 }, Safe = true } :: ZoneBox
+
+-- The zone name used when a player is in none of the zones (outside the playable world).
+MapLayout.WildernessZone = { Name = "Wilderness", Min = { 0, 0, 0 }, Max = { 0, 0, 0 }, Safe = false } :: ZoneBox
 
 return MapLayout

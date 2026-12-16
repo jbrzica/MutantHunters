@@ -21,6 +21,8 @@ local CombatConfig = require(Shared.Config.CombatConfig)
 local GameConfig = require(Shared.Config.GameConfig)
 local Format = require(Shared.Util.Format)
 local MutantLogic = require(Shared.Logic.MutantLogic)
+local EggConfig = require(Shared.Config.EggConfig)
+local EggLogic = require(Shared.Logic.EggLogic)
 
 local Build = require(script.Parent.Build)
 
@@ -72,6 +74,37 @@ function ModelFactory.createCapsule(id: string, rarity: string, tier: number): (
 	return part, prompt
 end
 
+--[[
+	The capsule bundle shown above a carrier's head: ONE glowing ball in the colour of the rarest
+	carried capsule, with a "x3" label. (Carried capsules have no world part of their own; they are
+	re-created as world capsules when dropped.) Not tagged as a Capsule and has no prompt.
+]]
+function ModelFactory.createCarriedBundle(rarity: string, count: number): BasePart
+	local info = RarityConfig.Rarities[rarity] or RarityConfig.Rarities.Common
+	local size = info.CapsuleSize
+	local part = Build.part({
+		Name = "CarriedCapsules",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(size, size, size),
+		Color = Build.rgb(info.Color),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CanTouch = false,
+		CanQuery = false,
+		Anchored = false,
+	})
+	-- Massless so the bundle never slows or tips the character it is welded to.
+	part.Massless = true
+	local light = Instance.new("PointLight")
+	light.Color = part.Color
+	light.Range = 6 + info.Index * 2
+	light.Brightness = 1.5
+	light.Parent = part
+	local label = Build.billboard(part, if count > 1 then "x" .. count else info.DisplayName, 2, 120, 30, 90)
+	label.TextColor3 = part.Color
+	return part
+end
+
 ---------------------------------------------------------------------------------------------------
 -- Mutants
 ---------------------------------------------------------------------------------------------------
@@ -111,6 +144,10 @@ function ModelFactory.createMutant(mutant: any): Model
 		if species.Name == mutant.Species then
 			speciesInfo = species
 		end
+	end
+	if not speciesInfo then
+		-- Mutants hatched from eggs can be egg-only species (EggConfig.Species)
+		speciesInfo = EggLogic.findSpecies(EggConfig, mutant.Species)
 	end
 	local scale = if speciesInfo then speciesInfo.Scale else 1
 	local rarityInfo = RarityConfig.Rarities[mutant.Rarity] or RarityConfig.Rarities.Common
@@ -299,6 +336,42 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Weapons
 ---------------------------------------------------------------------------------------------------
+
+--[[
+	A simple standing NPC (story characters in the cave). Anchored and non-colliding parts only:
+	NPCs have no Humanoid, so they cannot be damaged, pushed or killed by anyone.
+	Returns the model and the part the Talk prompt goes on.
+]]
+function ModelFactory.createNpc(npcId: string, displayName: string, standAt: CFrame, color: Color3): (Model, BasePart)
+	local model = Instance.new("Model")
+	model.Name = "NPC_" .. npcId
+	local base = standAt * CFrame.new(0, 0.5, 0)
+	local function piece(
+		name: string,
+		size: Vector3,
+		offset: CFrame,
+		partColor: Color3,
+		shape: Enum.PartType?
+	): BasePart
+		return Build.part({
+			Name = name,
+			Size = size,
+			CFrame = base * offset,
+			Color = partColor,
+			Shape = shape,
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			Parent = model,
+		})
+	end
+	piece("Legs", Vector3.new(1.8, 2.4, 1), CFrame.new(0, 1.2, 0), Color3.fromRGB(60, 60, 70))
+	local torso = piece("Torso", Vector3.new(2.2, 2.4, 1.2), CFrame.new(0, 3.6, 0), color)
+	piece("Head", Vector3.new(1.5, 1.5, 1.5), CFrame.new(0, 5.6, 0), Color3.fromRGB(230, 200, 170), Enum.PartType.Ball)
+	model.PrimaryPart = torso
+	local label = Build.billboard(torso, displayName, 4, 200, 40, 40)
+	label.TextColor3 = Color3.fromRGB(255, 235, 170)
+	return model, torso
+end
 
 function ModelFactory.createWeaponTool(weaponId: string): Tool
 	local info = CombatConfig.Weapons[weaponId]

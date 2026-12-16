@@ -4,7 +4,7 @@ A Roblox game foundation: **Extraction PvP + RPG + Tycoon + Collecting**, for 12
 
 You run into the Contaminated Forest, grab a mutant **capsule**, carry it back to your **lab** (other players can attack you while you carry it), and your **scientists** research it into a **mutant** that earns coins for you. Coins buy armor, weapon upgrades and more scientists, so you can survive deeper zones and get rarer capsules.
 
-> **Status:** everything is written in code (no paid assets, no asset IDs). The pure game logic is covered by 101 automated tests that pass. **The game itself has not been played in Roblox Studio yet** (this was built in an environment without Studio). Expect to fix small things on first launch. See [TESTING.md](TESTING.md) for the first-launch checklist.
+> **Status (v0.2):** everything is written in code (no paid assets, no asset IDs). The v0.1 prototype passed a singleplayer Studio test. v0.2 adds backpacks (carry up to 10 capsules), enchantments, 40 levels in 4 tiers and the new PvP timers. The pure game logic is covered by 185 automated tests that pass. **v0.2 has not been run in Roblox Studio yet**, and multiplayer, PvP and real DataStores have never been tested. See [TESTING.md](TESTING.md) for the checklists.
 
 ---
 
@@ -86,14 +86,16 @@ Press **Play** (F5). You spawn in your lab in the hub. Data is stored in a **moc
 Quick tour:
 1. Walk out of your lab (your own door lets you through; others can't pass when it is closed).
 2. Go east through the big green gate into the **Contaminated Forest**.
-3. Find a glowing capsule, hold **E** (or tap the prompt on mobile) to pick it up.
-4. Carry it back to your lab and use the **deposit pad** prompt.
+3. Find a glowing capsule, hold **E** (or tap the prompt on mobile) to pick it up. Your starter backpack holds 1 capsule; better backpacks (Gear panel, bought at the Equipment Shop) hold up to 10.
+4. Carry it back to your lab and use the **deposit pad** prompt (stores everything you carry, if storage has room).
 5. Open the **Lab** panel (N): your scientist researches it. When finished, the mutant appears on a pedestal and you earn coins every second.
 
-Keyboard: `G` drop capsule, `M` mutants, `N` lab/scientists, `B` shop, `L` lab door, `Q` medkit, `R` regen serum. Click to attack with a weapon equipped (1/2 to switch weapons).
+Keyboard: `G` drop the latest capsule, `P` gear (backpacks, enchantments, tier progress), `M` mutants, `N` lab/scientists, `B` shop, `L` lab door, `Q` medkit, `R` regen serum. Click to attack with a weapon equipped (1/2 to switch weapons). On mobile every action has an on-screen button.
+
+Studio test helpers in `src/shared/Config/GameConfig.luau` (`GameConfig.Debug`, Studio only): `StudioStartingCoins`, `StudioStartingLevel`, `StudioGrantAllBackpacks`, `StudioStartingEnchantments`. Set them back to `nil`/`false` before committing.
 
 ### Multiplayer (on one computer)
-Test tab → **Clients and Servers** → choose **Local Server** and **2 players** (or more) → **Start**. Studio opens one server window and one window per player. To test PvP both players must be level 5+; in Studio you can set `GameConfig.Debug.StudioStartingLevel = 5` (see `src/shared/Config/GameConfig.luau`).
+Test tab → **Clients and Servers** → choose **Local Server** and **2 players** (or more) → **Start**. Studio opens one server window and one window per player. To test PvP both players must be level 3+; in Studio you can set `GameConfig.Debug.StudioStartingLevel = 6` (see `src/shared/Config/GameConfig.luau`). TESTING.md has a step-by-step multiplayer checklist.
 
 ### Mobile
 Test tab → **Device** (device emulator) → pick a phone (for example an iPhone or Android model). Check that the right-side buttons, the capsule prompts and the drop button are usable. Real-device testing: publish privately and open it in the Roblox app (see TESTING.md).
@@ -115,7 +117,8 @@ src/
     Controllers/   HUD, panels, combat input, keybinds, effects
   character/       replaces the default health regeneration script
 tests/             automated tests for src/shared/Logic and src/server/Data
-tools/             balance_report.luau (prints rarity odds, XP curve, costs)
+tools/             balance_report.luau (rarity odds, XP curve, costs, region loot, rewards/hour),
+                   world_report.luau (tiers, routes, cave, NPCs, quests), map_smoke_test.luau (needs Lune)
 ```
 
 | I want to change... | Open |
@@ -124,11 +127,20 @@ tools/             balance_report.luau (prints rarity odds, XP curve, costs)
 | Mutations (Golden, Toxic, ...) and species | `src/shared/Config/MutantConfig.luau` |
 | Scientist stats, upgrade/hire costs | `src/shared/Config/ScientistConfig.luau` |
 | Weapons, armor, medkits, enemies, the boss | `src/shared/Config/CombatConfig.luau` |
-| PvP protection rules | `src/shared/Config/PvPConfig.luau` |
+| PvP protection rules, death capsule loss policy | `src/shared/Config/PvPConfig.luau` |
+| Backpacks (capacity, price, requirements), Elite gear catalog | `src/shared/Config/EquipmentConfig.luau` |
+| Enchantments (effects, levels, drops) | `src/shared/Config/EnchantmentConfig.luau` |
+| Lab upgrade levels (prepared, disabled) | `src/shared/Config/LabConfig.luau` |
 | Starting coins, storage limits, loot prices | `src/shared/Config/EconomyConfig.luau` |
 | Distances, rate limits, saving settings | `src/shared/Config/GameConfig.luau` |
-| Map positions (labs, capsule spawns, arena) | `src/shared/Config/MapLayout.luau` |
-| XP curve | `src/shared/Config/ProgressionConfig.luau` |
+| Hub, stations, 16 lab plots | `src/shared/Config/MapLayout.luau` |
+| Map mode, tiers, regions, routes, region scaling, spawns, guardians | `src/shared/Config/WorldConfig.luau` |
+| Capsule rarity per region/source | `src/shared/Config/LootTables.luau` |
+| Cave rooms, tunnels, NPC/object/course placements, shortcuts | `src/shared/Config/CaveConfig.luau` |
+| NPCs, quests, clues, chapters, hidden rewards | `src/shared/Config/QuestConfig.luau` |
+| Eggs | `src/shared/Config/EggConfig.luau` |
+| XP curve (40 levels, 4 tier bands) | `src/shared/Config/ProgressionConfig.luau` |
+| Tier names, unlock levels, planned Tier 2–4 content | `src/shared/Config/BiomeConfig.luau` |
 
 After changing balance values, run the tests (next section). Some tests check that configs make sense (for example that rarity weights add up to 100).
 
@@ -140,11 +152,17 @@ You need the `luau` command-line program (download "luau" from the Luau GitHub r
 luau tests/run.luau
 ```
 
-Expected last line: `101 passed, 0 failed`. To print balance tables:
+Expected last line: `... passed, 0 failed` (252 tests at v0.3). To print balance and world tables:
 
 ```bash
 luau tools/balance_report.luau
 ```
+
+```bash
+luau tools/world_report.luau
+```
+
+Optional headless map test (needs [Lune](https://github.com/lune-org/lune) and the sourcemap from below): `lune run tools/map_smoke_test.luau .`
 
 Static checks (optional):
 
@@ -180,5 +198,8 @@ A good prompt: *"Read AGENTS.md, TODO.md and TESTING.md. Then do the top P0 item
 - [ROADMAP.md](ROADMAP.md) / [TODO.md](TODO.md): what's next
 - [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md): decisions and assumptions
 - [AGENTS.md](AGENTS.md): rules for AI agents working on this code
+- v0.3 world: [WORLD_DESIGN.md](WORLD_DESIGN.md), [MAP_BUILDING_GUIDE.md](MAP_BUILDING_GUIDE.md) (building the map in Studio), [ZONE_BALANCE.md](ZONE_BALANCE.md), [WORLD_TESTING.md](WORLD_TESTING.md)
+- v0.3 cave and quests: [CAVE_DESIGN.md](CAVE_DESIGN.md), [CAVE_STORYLINE.md](CAVE_STORYLINE.md), [NPC_DATABASE.md](NPC_DATABASE.md), [QUEST_DESIGN.md](QUEST_DESIGN.md), [QUEST_ARCHITECTURE.md](QUEST_ARCHITECTURE.md)
+- [SECRET_CONTENT.md](SECRET_CONTENT.md): **developer-only spoilers**, never show to players
 
 This project is private. Don't publish it or upload the code to public repositories.

@@ -19,6 +19,7 @@ local EconomyMath = require(Shared.Logic.EconomyMath)
 local Validate = require(Shared.Util.Validate)
 local Format = require(Shared.Util.Format)
 
+local Loadout = require(script.Parent.Parent.Util.Loadout)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local RemoteService = require(script.Parent.RemoteService)
 local ZoneService = require(script.Parent.ZoneService)
@@ -43,7 +44,7 @@ local function clearDisplays(player: Player)
 	displays[player] = nil
 end
 
-local function placeModelOnPedestal(model: Model, pedestal: BasePart, facing: number)
+local function placeModelOnPedestal(model: Model, pedestal: BasePart, facing: Vector3)
 	local primary = model.PrimaryPart
 	if not primary then
 		return
@@ -53,7 +54,7 @@ local function placeModelOnPedestal(model: Model, pedestal: BasePart, facing: nu
 	local bottomOffset = primary.Position.Y - (boxCFrame.Position.Y - boxSize.Y / 2)
 	local top = pedestal.Position + Vector3.new(0, pedestal.Size.X / 2, 0) -- disc: X is its thickness
 	local position = top + Vector3.new(0, bottomOffset + 0.05, 0)
-	model:PivotTo(CFrame.lookAt(position, position + Vector3.new(0, 0, facing)))
+	model:PivotTo(CFrame.lookAt(position, position + facing)) -- look out of the lab door
 end
 
 -- Rebuilds the player's lab display to match their data (adds new, removes old).
@@ -171,7 +172,9 @@ function MutantService:Start()
 			for _, player in PlayerDataService:GetReadyPlayers() do
 				local data = PlayerDataService:GetData(player)
 				if data and BaseService:GetLabIndex(player) then
+					-- Investor enchantment: +X% passive income
 					local income = MutantLogic.getTotalIncome(data.Mutants, MutantConfig)
+						* (1 + Loadout.bonuses(data).MutantIncome)
 					if income > 0 then
 						local whole, remainder = EconomyMath.accumulate(incomeRemainder[player] or 0, income, dt)
 						incomeRemainder[player] = remainder

@@ -3,14 +3,19 @@
 	ZoneService
 	===========
 	Tracks which zone every player is in, on the SERVER (clients can't lie about it).
-	Zones are boxes from Shared/Config/MapLayout: laboratories, Hub (safe), Tier1, Tier1Boss...
+	Zones are axis-aligned boxes, checked in this order (first match wins):
+	  1. the 16 laboratories (from the lab plot markers, MapBuilder)
+	  2. authored MH_Zone override boxes (optional, placed in Studio)
+	  3. WorldLogic.buildZones: Hub (safe), cave gated areas, cave layers, boss arenas, extra zones,
+	     reserved areas, then tier regions C, B, A (deeper regions are checked first)
 
 	Other services use:
 	  ZoneService:GetZone(player)       -> zone box table ({ Name, Safe, Tier, ... }) or nil
 	  ZoneService:IsInSafeZone(player)  -> boolean
 	  ZoneService.ZoneChanged           -> Signal(player, newZone, oldZone)
 
-	For the client UI, the player gets attributes "Zone" (name) and "InSafeZone" (bool).
+	For the client UI, the player gets attributes "Zone" (name), "InSafeZone" (bool), "Region"
+	("A"/"B"/"C" or "") and "CaveLayer" (0 = not in the cave).
 ]]
 
 local Players = game:GetService("Players")
@@ -19,8 +24,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Signal = require(Shared.Util.Signal)
 local MapLayout = require(Shared.Config.MapLayout)
+local WorldConfig = require(Shared.Config.WorldConfig)
+local CaveConfig = require(Shared.Config.CaveConfig)
 local GameConfig = require(Shared.Config.GameConfig)
 local ZoneMath = require(Shared.Logic.ZoneMath)
+local WorldLogic = require(Shared.Logic.WorldLogic)
+
+local MapService = require(script.Parent.MapService)
 
 local ZoneService = {}
 
@@ -30,13 +40,20 @@ local boxes: { any } = {}
 local current: { [Player]: any } = {}
 local lastPositions: { [Player]: Vector3 } = {}
 
-function ZoneService:Init()
-	for i = 1, MapLayout.Lab.Count do
-		local box: any = MapLayout.GetLabZone(i)
+function ZoneService:Init() end
+
+-- Zone boxes come from the map (lab plot markers), so they are built in Start, after MapService:Init.
+local function buildBoxes()
+	local refs = MapService:GetRefs()
+	for i, lab in refs.Labs do
+		local box: any = table.clone(lab.ZoneBox)
 		box.LabIndex = i
 		table.insert(boxes, box)
 	end
-	for _, box in MapLayout.ZoneOrder do
+	for _, box in refs.ZoneOverrides do
+		table.insert(boxes, box)
+	end
+	for _, box in WorldLogic.buildZones(MapLayout.HubZone, WorldConfig, CaveConfig) do
 		table.insert(boxes, box)
 	end
 end
@@ -63,11 +80,14 @@ local function update(player: Player)
 		current[player] = zone
 		player:SetAttribute("Zone", zone.Name)
 		player:SetAttribute("InSafeZone", zone.Safe)
+		player:SetAttribute("Region", zone.Region or "")
+		player:SetAttribute("CaveLayer", zone.CaveLayer or 0)
 		ZoneService.ZoneChanged:Fire(player, zone, old)
 	end
 end
 
 function ZoneService:Start()
+	buildBoxes()
 	Players.PlayerRemoving:Connect(function(player)
 		current[player] = nil
 		lastPositions[player] = nil

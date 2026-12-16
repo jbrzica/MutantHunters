@@ -11,7 +11,12 @@
 	  asks PvPService whether the hit is allowed.
 
 	Damage never comes from the client. Players never lose equipment, mutants or progression on
-	death (only a carried capsule, handled by CapsuleService).
+	death (only carried capsules, handled by CapsuleService).
+
+	ENCHANTMENTS (v0.2, from the EQUIPPED backpack only, see Util/Loadout):
+	  Vitality = +max health, Plating = extra damage reduction, Hunter = +damage vs enemies (never
+	  vs players), Regeneration = health per second anywhere, paused while PvP combat-tagged,
+	  Swiftness = walk speed (applied by EquipmentService:ApplyMovement).
 
 	Signals: EnemyDamaged(enemyModel, attacker: Player, amount)
 ]]
@@ -23,15 +28,18 @@ local CollectionService = game:GetService("CollectionService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CombatConfig = require(Shared.Config.CombatConfig)
 local CombatMath = require(Shared.Logic.CombatMath)
+local EnchantmentConfig = require(Shared.Config.EnchantmentConfig)
 local Signal = require(Shared.Util.Signal)
 local Validate = require(Shared.Util.Validate)
 local Cleaner = require(Shared.Util.Cleaner)
 
+local Loadout = require(script.Parent.Parent.Util.Loadout)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local RemoteService = require(script.Parent.RemoteService)
 local ZoneService = require(script.Parent.ZoneService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local PvPService = require(script.Parent.PvPService)
+local EquipmentService = require(script.Parent.EquipmentService)
 local ModelFactory = require(script.Parent.Parent.World.ModelFactory)
 
 local CombatService = {}
@@ -67,14 +75,14 @@ local function notifyThrottled(player: Player, message: string)
 	end
 end
 
--- Recalculates max health from level + armor. fullHeal = true sets health to max.
+-- Recalculates max health from level + armor + Vitality enchantment. fullHeal = true sets health to max.
 function CombatService:RefreshMaxHealth(player: Player, fullHeal: boolean)
 	local data = PlayerDataService:GetData(player)
 	local _, humanoid = getAlive(player)
 	if not data or not humanoid then
 		return
 	end
-	local newMax = CombatMath.maxHealth(data.Level, data.Equipment.EquippedArmor, CombatConfig)
+	local newMax = Loadout.maxHealth(data)
 	local ratio = if humanoid.MaxHealth > 0 then humanoid.Health / humanoid.MaxHealth else 1
 	humanoid.MaxHealth = newMax
 	humanoid.Health = if fullHeal then newMax else math.clamp(ratio * newMax, 1, newMax)
@@ -93,8 +101,10 @@ function CombatService:DamagePlayer(victim: Player, amount: number, attacker: Pl
 	if ZoneService:IsInSafeZone(victim) then
 		return 0
 	end
-	local dealt = CombatMath.damageAfterArmor(amount, data.Equipment.EquippedArmor, CombatConfig)
+	local bonusReduction = Loadout.bonuses(data).Armor -- Plating enchantment
+	local dealt = CombatMath.damageAfterArmor(amount, data.Equipment.EquippedArmor, CombatConfig, bonusReduction)
 	humanoid.Health = math.max(0, humanoid.Health - dealt)
+	PvPService:NoteDamageTaken(victim)
 	if attacker then
 		lastDamagedBy[victim] = { Attacker = attacker, Time = os.clock() }
 	end
@@ -271,8 +281,9 @@ local function onAttack(player: Player, weaponId: any, aimInput: any)
 		PvPService:OnValidHit(player, victim)
 	elseif CollectionService:HasTag(model, ModelFactory.Tags.Enemy) then
 		local enemyHumanoid = targetHumanoid :: Humanoid
-		enemyHumanoid.Health = math.max(0, enemyHumanoid.Health - damage)
-		CombatService.EnemyDamaged:Fire(model, player, damage)
+		local pveDamage = damage * (1 + Loadout.bonuses(data).PvEDamage) -- Hunter enchantment
+		enemyHumanoid.Health = math.max(0, enemyHumanoid.Health - pveDamage)
+		CombatService.EnemyDamaged:Fire(model, player, pveDamage)
 	end
 end
 
@@ -319,7 +330,7 @@ local function setupCharacter(player: Player, character: Model)
 	if not humanoid or not humanoid:IsA("Humanoid") then
 		return
 	end
-	humanoid.WalkSpeed = CombatConfig.BaseWalkSpeed
+	EquipmentService:ApplyMovement(player) -- base speed + Swiftness + carry slowdown
 	CombatService:RefreshMaxHealth(player, true)
 	-- Give owned weapons (the Backpack is emptied on every respawn)
 	local data = PlayerDataService:GetData(player)
@@ -365,23 +376,37 @@ function CombatService:Start()
 	ProgressionService.LevelChanged:Connect(function(player: Player)
 		CombatService:RefreshMaxHealth(player, false)
 	end)
+	-- New backpack or enchantment: Vitality may have changed max health.
+	EquipmentService.LoadoutChanged:Connect(function(player: Player)
+		CombatService:RefreshMaxHealth(player, false)
+	end)
 
 	RemoteService:OnEvent("Attack", onAttack)
 
-	-- Regeneration: only in safe zones and only when out of combat
+	-- Regeneration, once per second:
+	--   safe-zone regen: only in safe zones and only when out of combat (unchanged from v0.1)
+	--   Regeneration enchantment: anywhere, but paused while PvP combat-tagged
 	task.spawn(function()
 		while true do
 			task.wait(1)
 			for _, player in PlayerDataService:GetReadyPlayers() do
 				local _, humanoid = getAlive(player)
-				if
-					humanoid
-					and humanoid.Health < humanoid.MaxHealth
-					and ZoneService:IsInSafeZone(player)
-					and not PvPService:IsInCombat(player)
-				then
-					humanoid.Health =
-						math.min(humanoid.MaxHealth, humanoid.Health + CombatConfig.SafeZoneRegenPerSecond)
+				local data = PlayerDataService:GetData(player)
+				if humanoid and data and humanoid.Health < humanoid.MaxHealth then
+					local heal = 0
+					if ZoneService:IsInSafeZone(player) and not PvPService:IsInCombat(player) then
+						heal += CombatConfig.SafeZoneRegenPerSecond
+					end
+					local enchantRegen = Loadout.bonuses(data).HealthRegen
+					if
+						enchantRegen > 0
+						and not (EnchantmentConfig.RegenPausedInPvPCombat and PvPService:IsCombatTagged(player))
+					then
+						heal += enchantRegen
+					end
+					if heal > 0 then
+						humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + heal)
+					end
 				end
 			end
 		end

@@ -72,10 +72,25 @@ return function(t)
 				t.expect(required).toBe(BiomeConfig.Tiers[tier - 1].BossKey)
 			end
 		end)
-		t.it("builds 12 non-overlapping labs inside the hub", function()
-			t.expect(MapLayout.Lab.Count).toBe(12)
-			local hub = MapLayout.ZoneOrder[1]
-			t.expect(hub.Name).toBe("Hub")
+		t.it("16 players get 16 different labs, a 17th gets none, a freed lab is reused", function()
+			local LabLogic = require("../src/shared/Logic/LabLogic")
+			local owners = {}
+			local function taken(index: number): boolean
+				return owners[index] ~= nil
+			end
+			for player = 1, MapLayout.MaxPlayers do
+				local index = LabLogic.pickFreeLab(MapLayout.Lab.Count, taken)
+				t.expect(index).toBe(player) -- lowest free index, all different
+				owners[index :: number] = player
+			end
+			t.expect(LabLogic.pickFreeLab(MapLayout.Lab.Count, taken)).toBe(nil)
+			owners[7] = nil -- player 7 leaves
+			t.expect(LabLogic.pickFreeLab(MapLayout.Lab.Count, taken)).toBe(7)
+		end)
+		t.it("capacity is 16: one central constant, 16 non-overlapping labs inside the hub", function()
+			t.expect(MapLayout.MaxPlayers).toBe(16)
+			t.expect(MapLayout.Lab.Count).toBe(MapLayout.MaxPlayers)
+			local hub = MapLayout.HubZone
 			local zones = {}
 			for i = 1, MapLayout.Lab.Count do
 				local z = MapLayout.GetLabZone(i)
@@ -89,19 +104,31 @@ return function(t)
 				table.insert(zones, z)
 			end
 		end)
-		t.it("capsule spawn points are inside the Tier 1 zone", function()
-			local tier1
-			for _, z in MapLayout.ZoneOrder do
-				if z.Name == "Tier1" then
-					tier1 = z
-				end
+		t.it("every hub side has an exit that no lab blocks", function()
+			local half = MapLayout.Hub.ExitWidth / 2
+			for i = 1, MapLayout.Lab.Count do
+				local z = MapLayout.GetLabZone(i)
+				-- exits are centred on x = 0 (north/south walls) and z = 0 (east/west walls)
+				local blocksNS = z.Min[1] < half and z.Max[1] > -half
+				local blocksEW = z.Min[3] < half and z.Max[3] > -half
+				t.expect(blocksNS or blocksEW).toBeFalsy()
 			end
-			for _, sp in MapLayout.Tier1.CapsuleSpawns do
-				local p = sp.Position
-				t.expect(
-					p[1] >= tier1.Min[1] and p[1] <= tier1.Max[1] and p[3] >= tier1.Min[3] and p[3] <= tier1.Max[3]
-				)
-					.toBeTruthy()
+		end)
+		t.it("lab doors face the hub center", function()
+			for i = 1, MapLayout.Lab.Count do
+				local c, yaw = MapLayout.GetLabPlacement(i)
+				-- local +Z (door side) after turning by yaw = (sin yaw, cos yaw)
+				local dx, dz = math.sin(yaw), math.cos(yaw)
+				t.expect(dx * -c[1] + dz * -c[3] > 0).toBeTruthy()
+			end
+		end)
+		t.it("hub stations are inside the hub, not inside labs and not in the exit lanes", function()
+			for _, station in MapLayout.Hub.Stations do
+				local p = station.Position
+				t.expect(math.abs(p[1]) < 100 and math.abs(p[3]) < 100).toBeTruthy()
+				local inLane = (math.abs(p[1]) < 12 and math.abs(p[3]) > 50)
+					or (math.abs(p[3]) < 12 and math.abs(p[1]) > 50)
+				t.expect(inLane).toBeFalsy()
 			end
 		end)
 	end)

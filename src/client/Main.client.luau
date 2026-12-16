@@ -20,6 +20,7 @@ local ORDER = {
 	"InputController",
 	"EffectsController",
 	"LabController",
+	"JournalController",
 }
 
 for _, name in ORDER do

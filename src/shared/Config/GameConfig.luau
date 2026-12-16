@@ -7,7 +7,7 @@
 
 local GameConfig = {}
 
-GameConfig.MaxPlayers = 12 -- also set "Max Players" in Game Settings > Places on the Roblox website
+-- Server capacity lives in MapLayout.MaxPlayers (16 since v0.3), next to the lab plots it controls.
 
 -- Interaction distances (studs). The server re-checks these; a little tolerance is added for lag.
 GameConfig.PickupDistance = 10
@@ -16,8 +16,11 @@ GameConfig.StationDistance = 16 -- shop, sell station, scientist stall
 GameConfig.DistanceTolerance = 4
 
 -- Capsules
-GameConfig.MaxCarriedCapsules = 1
-GameConfig.CarryWalkSpeedMultiplier = 0.85 -- carrying a capsule slows you down
+-- How many capsules you can carry comes from your equipped BACKPACK (EquipmentConfig.Backpacks).
+-- This is only the fallback if the backpack data is somehow missing (never more than the starter).
+GameConfig.FallbackCarryCapacity = 1
+GameConfig.CarryWalkSpeedMultiplier = 0.85 -- carrying any capsules slows you down (same for 1 or 10)
+GameConfig.DropSpreadStuds = 3 -- several capsules dropped at once are spread in a circle this wide
 GameConfig.VoluntaryDropPickupCooldown = 2 -- seconds before you can pick up a capsule you just dropped
 GameConfig.DroppedCapsuleDespawnSeconds = 180 -- dropped capsules disappear after this long
 GameConfig.CarrierMaxSpeedTolerance = 1.6 -- anti-teleport: carriers may move at most WalkSpeed * this
@@ -46,6 +49,8 @@ GameConfig.RateLimits = {
 	Default = { Capacity = 6, PerSecond = 3 },
 	Attack = { Capacity = 8, PerSecond = 6 },
 	RequestSync = { Capacity = 2, PerSecond = 0.5 },
+	QuestAction = { Capacity = 4, PerSecond = 1 },
+	OpenEgg = { Capacity = 3, PerSecond = 1 },
 } :: { [string]: { Capacity: number, PerSecond: number } }
 
 -- Debug / testing helpers. NEVER enable these in a published game.
@@ -53,6 +58,8 @@ GameConfig.Debug = {
 	LogRemoteRejections = true, -- prints why the server rejected a request (useful while developing)
 	StudioStartingCoins = nil :: number?, -- e.g. 100000 to test shops in Studio (Studio only)
 	StudioStartingLevel = nil :: number?, -- e.g. 6 to test PvP in Studio (Studio only)
+	StudioGrantAllBackpacks = false, -- true = own every backpack (Studio only, for testing the UI/capacity)
+	StudioStartingEnchantments = false, -- true = get one of every enchantment at level I (Studio only)
 }
 
 return GameConfig
