@@ -66,8 +66,27 @@ function AtmosphereController.Start()
 				if camera and root and root:IsA("BasePart") and player.Character == character then
 					local point = root.Position
 					if (point - Vector3.new(0, 3, 46)).Magnitude < 12 then
+						-- A short shoulder offset reveals the steps behind the avatar. Release it on
+						-- movement, zoom, or camera change so regular play uses Roblox defaults.
+						local human = character:FindFirstChildOfClass("Humanoid")
+						if not human or camera.CameraSubject ~= human or human.CameraOffset.Magnitude > 0.01 then
+							return
+						end
 						camera.CFrame =
-							CFrame.lookAt(point + Vector3.new(1.6, 2.45, 11.6), point + Vector3.new(1.6, 9.2, -42))
+							CFrame.lookAt(point + Vector3.new(1.45, 2, 12), point + Vector3.new(1.45, 6.7, -42))
+						local offset = Vector3.new(1.45, 1.66, 0)
+						human.CameraOffset = offset
+						repeat
+							task.wait(0.08)
+						until not character.Parent
+							or camera.CameraSubject ~= human
+							or (point - root.Position).Magnitude > 4
+							or (camera.Focus.Position - camera.CFrame.Position).Magnitude < 6
+							or camera.CFrame.LookVector.Z > -0.75
+						if human.Parent and (human.CameraOffset - offset).Magnitude < 0.01 then
+							local duration = if player:GetAttribute("ReducedMotion") == true then 0 else 0.38
+							TweenService:Create(human, TweenInfo.new(duration), { CameraOffset = Vector3.zero }):Play()
+						end
 					end
 				end
 				return

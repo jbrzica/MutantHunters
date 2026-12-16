@@ -101,9 +101,10 @@ local function placeHunter(player: Player, character: Model, arrival: boolean)
 	if refs and character.Parent and ownerToLab[player] == index then
 		if arrival then
 			-- Four lanes keep simultaneous arrivals from stacking up on one point.
-			local lane = (index - 1) % 4
+			local lanes = { -1.5, 1.5, -4.5, 4.5 }
+			local offset = lanes[1 + (index - 1) % 4]
 			local row = math.floor((index - 1) / 4)
-			character:PivotTo(MapService:GetRefs().HubSpawn.CFrame * CFrame.new((lane - 1.5) * 3, 3, row * 4))
+			character:PivotTo(MapService:GetRefs().HubSpawn.CFrame * CFrame.new(offset, 3, row * 4))
 			character:SetAttribute("CampusArrival", true)
 		else
 			character:PivotTo(refs.Spawn.CFrame + Vector3.new(0, 4, 0))

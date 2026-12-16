@@ -88,6 +88,32 @@ end
 
 function Art.expanse(parent: Instance, y: number)
 	local p = group(parent, "Amethyst Fault")
+	-- Arch and eroded lip on the outer canyon wall, away from the floor and research bridges.
+	for i = 0, 13 do
+		local h = 57 + 24 * math.cos(i * 1.77)
+		local f = cf(-929, y - 6, -668 + i * 53) * rot(0, math.pi / 2, 0)
+		part(
+			p,
+			"Escarpment",
+			f * cf(0, h / 2, 0) * rot(0, 0, i % 3 * 0.037 - 0.037),
+			v(60, h, 16),
+			if i % 3 == 0 then rgb(107, 83, 147) else rgb(83, 68, 124),
+			Enum.Material.Rock
+		)
+		part(p, "Strata", f * cf(0, h - 4, 0), v(59, 5, 17), purple, Enum.Material.Slate)
+		if i % 3 == 1 then
+			Flora.geode(p, f * cf(-42, h - 7, 0))
+		end
+	end
+	for _, x in { -810, -652 } do
+		local f = cf(x, y, -712)
+		for _, s in { -1, 1 } do
+			part(p, "Vault", f * cf(s * 49, 47, 0) * rot(0, 0, s * 0.09), v(21, 101, 15), purple, Enum.Material.Slate)
+			part(p, "Vault", f * cf(s * 29, 98, 0) * rot(0, 0, s * 0.68), v(21, 60, 15), purple, Enum.Material.Slate)
+		end
+		part(p, "Keystone", f * cf(0, 115, 0), v(36, 20, 19), rgb(135, 99, 180), Enum.Material.Rock)
+		part(p, "Cut", f * cf(0, 114, 10), v(19, 1, 1), iris, neon)
+	end
 	Flora.geode(p, cf(-903, y, -706))
 	Flora.geode(p, cf(-926, y, -381) * rot(0, -math.pi / 2, 0))
 	for i = 0, 5 do
@@ -142,14 +168,15 @@ function Art.gate(parent: Instance, o: CFrame, width: number, tier: number)
 	local tone = if tier == 2 then ochre elseif tier == 3 then purple else ivory
 	local light = if tier == 2 then orange elseif tier == 3 then iris else aqua
 	for _, s in { -1, 1 } do
-		local post = o * cf(s * (width / 2 + 2), 0, 0)
+		local post = o * cf(s * (width / 2 - 0.9), 0, 0)
+		part(p, "Column", post * cf(0, 15, 0), v(4.5, 30, 4.7), slate, metal)
 		part(p, "Facade", post * cf(0, 16, 2.4), v(4.5, 27, 1), tone, metal)
 		part(p, "Guide", post * cf(0, 16, 3), v(1.3, 18, 0.32), light, neon)
 		for _, h in { 5, 26, 30 } do
 			part(p, "Shoulder", post * cf(0, h, 0), v(6.7, 2.4, 7), steel, metal)
 		end
-		part(p, "Brace", post * cf(-s * 5.7, 24, 0) * rot(0, 0, -s * 0.78), v(4, 17, 5), tone, metal)
-		part(p, "Light", post * cf(-s * 5.7, 24, 2.65) * rot(0, 0, -s * 0.78), v(0.56, 14, 0.3), light, neon)
+		part(p, "Brace", post * cf(-s * 5.7, 24, 0) * rot(0, 0, s * 0.78), v(4, 17, 5), tone, metal)
+		part(p, "Light", post * cf(-s * 5.7, 24, 2.65) * rot(0, 0, s * 0.78), v(0.56, 14, 0.3), light, neon)
 		for j = 0, 4 do
 			local f = o * cf((width * 0.48 - 2) * s, -j * 0.25, j * 9 + 5)
 			if tier == 2 then
