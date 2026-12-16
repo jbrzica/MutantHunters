@@ -158,7 +158,11 @@ function DataSchema.createDefault(starter: any, makeId: () -> string, now: numbe
 			Losses = 0,
 			Draws = 0,
 			Streak = 0,
-			Processed = {}, -- match id -> true (each result is applied exactly once)
+			SeasonMatches = 0,
+			Processed = {}, -- match id -> time applied (each result is applied exactly once)
+			Recent = {}, -- { {Opponent = userId, At = time} } for anti-farming
+			History = {}, -- archived seasons
+			ClaimedRewards = {}, -- "season:title" -> true (cosmetic season titles, once each)
 		},
 		Purchases = { Receipts = {}, Passes = {} },
 	}
@@ -292,6 +296,7 @@ local ID_MAPS = {
 	InFlight = true,
 	Materials = true,
 	Processed = true,
+	ClaimedRewards = true,
 	Receipts = true,
 	Passes = true,
 }
@@ -381,9 +386,22 @@ function DataSchema.sanitize(data: any)
 		end
 		arena.Streak = math.floor(cleanNumber(arena.Streak, 0, -1e4, 1e4))
 		arena.Season = math.floor(cleanNumber(arena.Season, 1, 1, 1e4))
-		if type(arena.Processed) ~= "table" then
-			arena.Processed = {}
+		arena.SeasonMatches = math.floor(cleanNumber(arena.SeasonMatches, 0, 0, 1e7))
+		for _, field in { "Processed", "History", "ClaimedRewards" } do
+			if type(arena[field]) ~= "table" then
+				arena[field] = {}
+			end
 		end
+		-- Recent must be a clean array of { Opponent, At }
+		local recent = {}
+		if type(arena.Recent) == "table" then
+			for _, entry: any in ipairs(arena.Recent) do
+				if type(entry) == "table" and type(entry.Opponent) == "number" and type(entry.At) == "number" then
+					table.insert(recent, { Opponent = entry.Opponent, At = entry.At })
+				end
+			end
+		end
+		arena.Recent = recent
 	end
 	if type(data.Settings) == "table" then
 		data.Settings.MusicVolume = cleanNumber(data.Settings.MusicVolume, 0.5, 0, 1)

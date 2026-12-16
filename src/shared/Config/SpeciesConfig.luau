@@ -566,7 +566,7 @@ SpeciesConfig.Species = {
 			Eye = { 120, 255, 255 },
 		},
 		Motif = "Extra-long six-limbed stealth predator, twin-tail silhouette, cyan broken-stripe markings.",
-		Moves = { "Strike", "QuickDash", "VoltPounce", "Guard" },
+		Moves = { "Strike", "QuickDash", "PinningShot", "Guard" },
 		Battle = { Hp = -5, Atk = 5, Def = -5, Spd = 5 },
 		Production = 1.2,
 		StageNames = { "Veilrunner", "Veilstalker", "Umbral Sprinter" },
