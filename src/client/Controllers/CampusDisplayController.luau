@@ -25,6 +25,9 @@ end
 
 function Controller.Start()
 	local elapsed, scan = 0, 1
+	local core: Model? = nil
+	local origin = CFrame.identity
+	local angle = 0
 	CollectionService:GetInstanceRemovedSignal(tag):Connect(retire)
 	RunService.Heartbeat:Connect(function(dt)
 		elapsed += dt
@@ -33,10 +36,18 @@ function Controller.Start()
 		if not cam or elapsed < 1 / 24 then
 			return
 		end
+		local step = elapsed
 		elapsed = 0
 		local eye = cam.CFrame.Position
 		if scan >= 0.45 then
 			scan = 0
+			if not core or not core.Parent then
+				local item = CollectionService:GetTagged("MH_Helix")[1]
+				if item and item:IsA("Model") then
+					core = item
+					origin = item:GetPivot()
+				end
+			end
 			for _, anchor in CollectionService:GetTagged(tag) do
 				if not anchor:IsA("BasePart") or not anchor:IsDescendantOf(workspace) then
 					continue
@@ -65,6 +76,11 @@ function Controller.Start()
 		end
 		if Players.LocalPlayer:GetAttribute("ReducedMotion") == true then
 			return
+		end
+		local toCore = origin.Position - eye
+		if core and core.Parent and toCore.Magnitude < 134 and toCore:Dot(cam.CFrame.LookVector) > -12 then
+			angle = (angle + step * 0.27) % (2 * math.pi)
+			core:PivotTo(origin * CFrame.Angles(0, angle, 0))
 		end
 		for anchor, item in live do
 			local delta = anchor.Position - eye

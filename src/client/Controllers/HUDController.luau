@@ -443,20 +443,28 @@ end
 -- chat and leave the input bar, channels and modern TextChatService untouched.
 local function placeLegacyChat()
 	local gui = game:GetService("StarterGui")
+	if not game:IsLoaded() then
+		game.Loaded:Wait()
+	end
+	task.wait(1.7)
 	local cam = workspace.CurrentCamera
 	if not cam or cam.ViewportSize.X < 980 or cam.ViewportSize.Y < 560 then
 		return
 	end
 	for _ = 1, 16 do
-		local ok = pcall(function()
+		local ok, ready = pcall(function()
 			local pos = gui:GetCore("ChatWindowPosition")
 			local extent = gui:GetCore("ChatWindowSize")
-			if pos == UDim2.new() and typeof(extent) == "UDim2" and math.abs(extent.X.Scale - 0.4) < 0.01 then
+			if typeof(pos) ~= "UDim2" or typeof(extent) ~= "UDim2" then
+				return false
+			end
+			if pos == UDim2.new() and math.abs(extent.X.Scale - 0.4) < 0.01 then
 				gui:SetCore("ChatWindowSize", UDim2.fromScale(0.27, 0.28))
 				gui:SetCore("ChatWindowPosition", UDim2.fromScale(0.012, 0.66))
 			end
+			return true
 		end)
-		if ok then
+		if ok and ready then
 			return
 		end
 		task.wait(0.25)
@@ -464,7 +472,7 @@ local function placeLegacyChat()
 end
 
 function HUDController.Start()
-	task.delay(1, placeLegacyChat)
+	task.spawn(placeLegacyChat)
 	local screen = UIKit.hud()
 	buildStats(screen)
 	buildStatus(screen)

@@ -60,7 +60,13 @@ function AtmosphereController.Start()
 		-- A single initial viewpoint, never a camera lock or a respawn override.
 		for _ = 1, 50 do
 			if character:GetAttribute("CampusArrival") then
-				task.wait(0.28) -- allow Roblox to attach its default camera to the new humanoid
+				if not game:IsLoaded() then
+					game.Loaded:Wait()
+				end
+				-- The first character can arrive before the first few rendered frames.
+				for _ = 1, 5 do
+					game:GetService("RunService").RenderStepped:Wait()
+				end
 				local camera = workspace.CurrentCamera
 				local root = character:FindFirstChild("HumanoidRootPart")
 				if camera and root and root:IsA("BasePart") and player.Character == character then
@@ -69,7 +75,13 @@ function AtmosphereController.Start()
 						-- A short shoulder offset reveals the steps behind the avatar. Release it on
 						-- movement, zoom, or camera change so regular play uses Roblox defaults.
 						local human = character:FindFirstChildOfClass("Humanoid")
-						if not human or camera.CameraSubject ~= human or human.CameraOffset.Magnitude > 0.01 then
+						if
+							not human
+							or camera.CameraSubject ~= human
+							or human.CameraOffset.Magnitude > 0.01
+							or human.MoveDirection.Magnitude > 0
+							or camera.CameraType ~= Enum.CameraType.Custom
+						then
 							return
 						end
 						camera.CFrame =

@@ -69,23 +69,26 @@ local function reactor(parent: Instance)
 			part(p, "Gills", f * cf(0, 5.25 + j * 0.68, 16.2), v(2.4, 0.28, 0.35), steel)
 		end
 	end
+	local spiral = group(p, "DNA")
 	local function strand(i: number, side: number): Vector3
 		return o * v(4.6 * side * math.cos(i * 0.28), 6.8 + i * 0.72, 4.6 * side * math.sin(i * 0.28))
 	end
 	for i = 0, 47 do
 		for _, side in { -1, 1 } do
-			rod(p, strand(i, side), strand(i + 1, side), 0.74, rgb(188, 255, 221), neon)
+			rod(spiral, strand(i, side), strand(i + 1, side), 0.74, rgb(188, 255, 221), neon)
 		end
 		if i % 2 == 0 then
-			rod(p, strand(i, 1), strand(i, -1), 0.23, aqua, neon)
+			rod(spiral, strand(i, 1), strand(i, -1), 0.23, aqua, neon)
 		end
 	end
 	for j = 1, 28 do
 		local y = 8 + (j * 7.38) % 32
 		local fleck = o * rot(0, j * 2.39, 0) * cf(0, y, 7.15)
-		local glint = part(p, "Plasma", fleck, v(0.19, 0.28 + j % 3 * 0.15, 0.19), rgb(185, 255, 209), neon)
+		local glint = part(spiral, "Plasma", fleck, v(0.19, 0.28 + j % 3 * 0.15, 0.19), rgb(185, 255, 209), neon)
 		glint.Shape = Enum.PartType.Ball
 	end
+	spiral.WorldPivot = o * cf(0, 24, 0)
+	spiral:AddTag("MH_Helix")
 	for i = 0, 1 do
 		local f = o * rot(0, i * math.pi, 0)
 		stairs(p, f * cf(0, 0, 16.6), 11, 8)
@@ -110,14 +113,15 @@ local function reactor(parent: Instance)
 		part(p, "Standard", f * cf(0, 17, 0), v(0.38, 29, 0.38), steel, metal)
 		part(p, "Pennant", f * cf(s * 2.35, 24, 0), v(4.5, 13, 0.4), teal, Enum.Material.Fabric)
 		part(p, "Crossbar", f * cf(s * 2.35, 30.5, 0), v(5.5, 0.35, 0.55), gold)
-		for j = 0, 4 do
-			part(
-				p,
-				"Motif",
-				f * cf(s * 2.35, 21 + j * 1.5, 0.25) * rot(0, 0, if j % 2 == 0 then 0.61 else -0.61),
-				v(2.68, 0.22, 0.12),
-				aqua
-			)
+		local flag = f * cf(s * 2.35, 20, 0.27)
+		for j = 0, 9 do
+			local x, x2 = math.cos(j * 0.71), math.cos((j + 1) * 0.71)
+			for _, sign in { -1, 1 } do
+				rod(p, flag * v(sign * x, j * 0.76, 0), flag * v(sign * x2, (j + 1) * 0.76, 0), 0.17, aqua)
+			end
+			if j % 2 == 0 then
+				rod(p, flag * v(x, j * 0.76, 0), flag * v(-x, j * 0.76, 0), 0.1, ivory)
+			end
 		end
 	end
 end
