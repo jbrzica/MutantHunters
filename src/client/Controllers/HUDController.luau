@@ -439,7 +439,32 @@ local function refreshHealth()
 	healthLabel.Text = string.format("%d / %d", math.ceil(humanoid.Health), math.ceil(humanoid.MaxHealth))
 end
 
+-- Studio's legacy chat opens over the portrait. Only move a default-sized desktop
+-- chat and leave the input bar, channels and modern TextChatService untouched.
+local function placeLegacyChat()
+	local gui = game:GetService("StarterGui")
+	local cam = workspace.CurrentCamera
+	if not cam or cam.ViewportSize.X < 980 or cam.ViewportSize.Y < 560 then
+		return
+	end
+	for _ = 1, 16 do
+		local ok = pcall(function()
+			local pos = gui:GetCore("ChatWindowPosition")
+			local extent = gui:GetCore("ChatWindowSize")
+			if pos == UDim2.new() and typeof(extent) == "UDim2" and math.abs(extent.X.Scale - 0.4) < 0.01 then
+				gui:SetCore("ChatWindowSize", UDim2.fromScale(0.27, 0.28))
+				gui:SetCore("ChatWindowPosition", UDim2.fromScale(0.012, 0.66))
+			end
+		end)
+		if ok then
+			return
+		end
+		task.wait(0.25)
+	end
+end
+
 function HUDController.Start()
+	task.delay(1, placeLegacyChat)
 	local screen = UIKit.hud()
 	buildStats(screen)
 	buildStatus(screen)

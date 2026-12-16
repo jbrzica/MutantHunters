@@ -15,8 +15,29 @@ local C = UIKit.Colors
 local Deck = {}
 local function rankings()
 	local panel, body = UIKit.window("Rankings", "SERVER RANKS", UIKit.getScreen())
+	panel.AnchorPoint = Vector2.new(1, 0.5)
+	panel.Position = UDim2.fromScale(0.984, 0.5)
+	panel.Size = UDim2.fromScale(0.46, 0.76)
+	local bounds = panel:FindFirstChildOfClass("UISizeConstraint")
+	if bounds then
+		bounds.MinSize = Vector2.new(282, 125)
+		bounds.MaxSize = Vector2.new(396, 492)
+	end
+	for i, label in { "HUNTER", "LEVEL", "COINS" } do
+		local left = if i == 1 then 0 elseif i == 2 then 0.53 else 0.72
+		local width = if i == 1 then 0.51 elseif i == 2 then 0.18 else 0.25
+		UIKit.label({
+			Position = UDim2.fromScale(left, 0),
+			Size = UDim2.new(width, 0, 0, 19),
+			Text = label,
+			TextColor3 = Color3.fromRGB(163, 202, 214),
+			MaxTextSize = 12,
+			Parent = body,
+		})
+	end
 	local list = Instance.new("ScrollingFrame")
-	list.Size = UDim2.fromScale(1, 1)
+	list.Size = UDim2.new(1, 0, 1, -26)
+	list.Position = UDim2.fromOffset(0, 25)
 	list.BackgroundTransparency = 1
 	list.ScrollBarThickness = 4
 	list.BorderSizePixel = 0
@@ -30,6 +51,9 @@ local function rankings()
 	local function draw()
 		UIKit.clearList(list)
 		local rows = Players:GetPlayers()
+		if bounds then
+			bounds.MaxSize = Vector2.new(396, math.clamp(91 + #rows * 42, 133, 492))
+		end
 		table.sort(rows, function(a: Player, b: Player)
 			local x, y = tonumber(a:GetAttribute("Level")) or 0, tonumber(b:GetAttribute("Level")) or 0
 			if x ~= y then
@@ -54,7 +78,7 @@ local function rankings()
 			UIKit.label({
 				Position = UDim2.fromScale(0.54, 0),
 				Size = UDim2.fromScale(0.18, 1),
-				Text = "Lv. " .. tostring(pl:GetAttribute("Level") or 1),
+				Text = tostring(pl:GetAttribute("Level") or 1),
 				MaxTextSize = 15,
 				Parent = r,
 			})
