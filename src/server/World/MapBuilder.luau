@@ -29,6 +29,7 @@ local GameConfig = require(Shared.Config.GameConfig)
 local EconomyConfig = require(Shared.Config.EconomyConfig)
 local ScientistConfig = require(Shared.Config.ScientistConfig)
 
+local Kit = require(script.Parent.HubKit)
 local Build = require(script.Parent.Build)
 local Markers = require(script.Parent.Markers)
 local WorldGenerator = require(script.Parent.WorldGenerator)
@@ -133,7 +134,7 @@ end
 -- LABORATORIES (built at runtime on every lab plot marker, inside Workspace.Runtime.PlayerBases)
 ---------------------------------------------------------------------------------------------------
 
-local function buildLab(parent: Instance, index: number, plot: CFrame): LabRefs
+local function buildLab(parent: Instance, index: number, plot: CFrame, campus: boolean): LabRefs
 	-- `plot` = the lab plot marker's CFrame. Its position is the lab center on the floor, its local
 	-- +Z axis points out of the door (toward the hub plaza).
 	local c = plot.Position
@@ -183,20 +184,39 @@ local function buildLab(parent: Instance, index: number, plot: CFrame): LabRefs
 		Parent = model,
 	})
 	local segment = (S - D) / 2
-	Build.part({
-		Name = "FrontWallLeft",
-		Size = Vector3.new(segment, H, 1),
-		CFrame = cf(-(D / 2 + segment / 2), H / 2, S / 2),
-		Color = COLORS.LabWall,
-		Parent = model,
-	})
-	Build.part({
-		Name = "FrontWallRight",
-		Size = Vector3.new(segment, H, 1),
-		CFrame = cf(D / 2 + segment / 2, H / 2, S / 2),
-		Color = COLORS.LabWall,
-		Parent = model,
-	})
+
+	for _, side in { -1, 1 } do
+		local x = side * (D / 2 + segment / 2)
+		local name = if side < 0 then "FrontWallLeft" else "FrontWallRight"
+		Build.part({
+			Name = name,
+			Size = Vector3.new(segment, if campus then 4 else H, 1),
+			CFrame = cf(x, if campus then 2 else H / 2, S / 2),
+			Color = COLORS.LabWall,
+			Parent = model,
+		})
+		if campus then
+			Build.part({
+				Name = "Window",
+				Size = Vector3.new(segment, 7, 1),
+				CFrame = cf(x, 7.5, S / 2),
+				Material = Enum.Material.Glass,
+				Transparency = 0.48,
+				Color = Color3.fromRGB(92, 201, 227),
+				Parent = model,
+			})
+			Build.part({
+				Name = "Header",
+				Size = Vector3.new(segment, H - 11, 1),
+				CFrame = cf(x, (H + 11) / 2, S / 2),
+				Color = COLORS.LabWall,
+				Parent = model,
+			})
+		end
+	end
+	if campus then
+		Kit.lab(model, plot, S, H)
+	end
 	local doorHeight = 12
 	Build.part({
 		Name = "Lintel",
@@ -263,6 +283,9 @@ local function buildLab(parent: Instance, index: number, plot: CFrame): LabRefs
 			Material = Enum.Material.Metal,
 			Parent = model,
 		})
+		if campus then
+			Kit.bench(model, bench.CFrame)
+		end
 		table.insert(benches, bench)
 		table.insert(benchLabels, Build.billboard(bench, "Empty bench", 4.5, 220, 60, 60))
 	end
@@ -507,7 +530,7 @@ local function readLabs(world: Instance, refs: any, problems: { string }, fatal:
 				table.insert(problems, plot:GetFullName() .. " is not turned by a multiple of 90 degrees (snapped)")
 			end
 			local plotCFrame = CFrame.new(p.X, p.Y + plot.Size.Y / 2, p.Z) * CFrame.Angles(0, snapped, 0)
-			refs.Labs[i] = buildLab(refs.RuntimeFolders.PlayerBases, i, plotCFrame)
+			refs.Labs[i] = buildLab(refs.RuntimeFolders.PlayerBases, i, plotCFrame, refs.Mode == "Generated")
 		end
 	end
 end

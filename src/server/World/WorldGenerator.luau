@@ -28,6 +28,7 @@ local BiomeConfig = require(Shared.Config.BiomeConfig)
 local WorldLogic = require(Shared.Logic.WorldLogic)
 local CombatConfig = require(Shared.Config.CombatConfig)
 
+local Kit = require(script.Parent.HubKit)
 local Build = require(script.Parent.Build)
 local Markers = require(script.Parent.Markers)
 local TierWorld = require(script.Parent.TierWorld)
@@ -182,23 +183,7 @@ local function buildStall(parent: Instance, position: Vector3, title: string, co
 	})
 	counter:SetAttribute("StationId", stationId)
 	game:GetService("CollectionService"):AddTag(counter, Tags.Station)
-	for _, dx in { -6, 6 } do
-		Build.part({
-			Name = "Post",
-			Size = Vector3.new(1, 10, 1),
-			Position = position + Vector3.new(dx, 5, -3),
-			Color = Color3.fromRGB(50, 50, 55),
-			Parent = model,
-		})
-	end
-	Build.part({
-		Name = "Roof",
-		Size = Vector3.new(16, 1, 8),
-		Position = position + Vector3.new(0, 10.5, -2),
-		Color = color,
-		Parent = model,
-	})
-	Build.sign("Sign", position + Vector3.new(0, 12.5, -2), Vector3.new(0, 0, 1), Vector2.new(16, 3), title, model)
+	Kit.kiosk(model, position, title, color)
 end
 
 local function buildHub(world: Instance)
@@ -284,6 +269,7 @@ local function buildHub(world: Instance)
 	spawn.Parent = hubFolder
 	game:GetService("CollectionService"):AddTag(spawn, Tags.HubSpawn)
 
+	Kit.plaza(hubFolder)
 	local shops = folder("Shops", hubFolder)
 	for _, station in layout.Stations do
 		buildStall(shops, v(station.Position), station.Title, Build.rgb(station.Color), station.Id)
@@ -1463,6 +1449,8 @@ function WorldGenerator.generate(terrainAllowed: boolean): Model
 	local t1 = folder("Tier1", biomes)
 	local zones = WorldLogic.buildZones(MapLayout.HubZone, WorldConfig, CaveConfig)
 	buildTier1Terrain()
+	-- Replace grass only on newly generated terrain, below the paved district.
+	fillBox(Vector3.new(-148, -8, -148), Vector3.new(148, 4, 148), Enum.Material.Air)
 	buildCave(world) -- before scatter: cave entrances and courses are avoid points
 	buildTier1Features(t1)
 	reserveGameplaySpots() -- before the Tier 2-4 scenery, so props never land on arenas or NPCs

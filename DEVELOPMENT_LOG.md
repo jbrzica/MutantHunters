@@ -260,3 +260,7 @@ Only outside Roblox: unit tests, type checking, formatting, place build. **Nothi
 
 ### Tooling notes
 * Selene couldn't download Roblox definitions in the build environment (network/TLS), so it was not run. luau-lsp with the official Roblox definitions was used instead.
+
+## 2026-12-16 | Generated campus preview
+Based on 9a9ead0. WorldGenerator and HubKit build paving, gardens, reactor north of spawn, service kiosks and arena. MapBuilder adds lab glazing, lighting, roof and benches in generated mode. ArenaController routes the portal through the existing panel signal. Authored terrain is protected by writeTerrain. No new asset dependencies or data changes.
+Rojo 7.7.0 build succeeded. BioHubPreview Play with MockStore started 22 services. MCP reported 934 SafeHub descendants, Institute, MH_ArenaPortal, Lab_1.Roof and player at (-90, 3.2, -121). Selene on four modules reported zero errors and four warnings. Studio reported asset type mismatch for 203785492. MCP screenshots showed HUD over white in preview, so visual acceptance, camera, interaction, performance and multiplayer QA remain open. No standalone Luau suite or type check. Original Place1 was not modified.

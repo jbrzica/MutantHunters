@@ -683,6 +683,12 @@ function ArenaController.Start()
 		end
 	end)
 
+	game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt, player)
+		if prompt.Name == "MH_ArenaPortal" and player == game:GetService("Players").LocalPlayer and not open then
+			ClientState.PanelRequested:Fire("Arena")
+		end
+	end)
+
 	ClientState.PanelRequested:Connect(function(name: string)
 		if name == "Arena" then
 			setOpen(not open)

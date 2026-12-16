@@ -93,3 +93,6 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [x] M6 Combat, NPC, boss, PvP rules and protections.
 - [x] M7 Persistence (session locking, retries, migrations, mock store).
 - [x] M8 Static checks + unit tests + docs (Studio testing still pending, see P0).
+
+## Hub visual pass
+- [ ] Verify rendered campus in Studio, lab door and capsule deposit, kiosk access, arena prompt, all exits, low-end mobile budget and two clients. Check asset 203785492.
