@@ -424,6 +424,20 @@ local function buildTier1Features(t1Folder: Instance)
 	-- Region signs (recommended levels)
 	local function regionSign(position: Vector3, facing: Vector3, region: string)
 		local range = WorldConfig.RecommendedLevels[1][region]
+		local axis = facing:Cross(Vector3.yAxis)
+		for _, s in { -1, 1 } do
+			Build.part({
+				Name = "TrailSignPost",
+				Size = Vector3.new(0.7, 7.7, 0.7),
+				Position = position + axis * s * 6 - Vector3.new(0, 4.2, 0) - facing * 0.34,
+				Color = Color3.fromRGB(66, 78, 87),
+				Material = Enum.Material.Metal,
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				Parent = decorations,
+			})
+		end
 		Build.sign(
 			"RegionSign" .. region,
 			position,
@@ -457,6 +471,7 @@ local function buildTier1Features(t1Folder: Instance)
 		CanQuery = false,
 		Parent = decorations,
 	})
+	Flora.falls(decorations)
 	-- Radio tower pillar (the Cartographer's climb goes around it)
 	Build.part({
 		Name = "RadioTower",
@@ -1460,13 +1475,13 @@ function WorldGenerator.generate(terrainAllowed: boolean): Model
 	writeTerrain = terrainAllowed
 	local sun = game:GetService("Lighting")
 	sun.GlobalShadows = true
-	sun.ShadowSoftness = 0.28
+	sun.ShadowSoftness = 0.39
 	sun.OutdoorAmbient = Color3.fromRGB(159, 164, 183)
 	sun.Ambient = Color3.fromRGB(126, 128, 148)
 	sun.EnvironmentDiffuseScale = 0.42
 	sun.EnvironmentSpecularScale = 0.35
 	sun.Brightness = 2.64
-	sun.ClockTime = 14.7
+	sun.ClockTime = 15.15
 	sun.GeographicLatitude = 28
 	sun.ExposureCompensation = 0.23
 

@@ -43,6 +43,51 @@ function Art.gem(p: Instance, crystal: BasePart)
 	end
 end
 
+-- Broken roof trusses, a row of dark clerestories and oxidised service pipes on the north shelf.
+local function mill(p: Instance, o: CFrame)
+	local width = 27
+	for i = -3, 3 do
+		local f = o * cf(i * width, 0, 0)
+		local h = if i == 1 then 16 elseif i == 2 then 31 else 43
+		part(p, "Brick", f * cf(0, h / 2, 0), v(width - 0.18, h, 12), rgb(113, 64, 53), Enum.Material.Brick)
+		for _, s in { -1, 1 } do
+			part(p, "Column", f * cf(s * 12.7, 22, 6), v(1.7, 48, 3), ochre, rust)
+			if i ~= 1 then
+				local t = f * cf(s * 6, h - 9, 6.1)
+				part(p, "Window", t, v(10, 11, 0.6), slate, metal)
+				for k = 0, 2 do
+					if (k + i + s) % 4 ~= 1 then
+						part(
+							p,
+							"Pane",
+							t * cf((k - 1) * 3.1, 0, 0.36),
+							v(2.7, 9.3, 0.25),
+							rgb(114, 139, 145),
+							Enum.Material.Glass
+						)
+					end
+				end
+				part(p, "Sash", t * cf(0, 0, 0.52), v(10, 0.72, 0.24), ochre, rust)
+			end
+			local apex = f * v(0, 57, 6)
+			if s < 0 or i ~= 1 then
+				rod(p, f * v(s * 12.9, 45, 6), apex, 1.64, ochre, rust)
+				rod(p, f * v(s * 7, 45, 6), apex, 0.96, steel, rust)
+			end
+			if i < 1 or i == 3 then
+				part(p, "Roof", f * cf(s * 6.82, 51, 0) * rot(0, 0, -s * 0.73), v(19, 1.4, 16), steel, rust)
+			end
+		end
+		part(p, "Beam", f * cf(0, 45, 6), v(27, 2, 2), ochre, rust)
+		part(p, "ServiceDuct", f * cf(0, 20, 7.6) * rot(0, 0, math.pi / 2), v(27, 3, 3), ochre, rust).Shape =
+			Enum.PartType.Cylinder
+		if i % 2 == 0 then
+			part(p, "RunningLight", f * cf(0, 22, 7), v(10, 0.55, 0.74), orange, neon)
+		end
+	end
+	A.badge(p, o * cf(-54, 34, 8), Vector2.new(41, 10), "OXIDE  /  02", gold, slate)
+end
+
 function Art.foundry(parent: Instance, y: number)
 	local p = group(parent, "Oxide Works")
 	local a, b = v(620, y + 62, -290), v(780, y + 62, -370)
@@ -82,6 +127,9 @@ function Art.foundry(parent: Instance, y: number)
 		end
 	end
 	-- Put the far installations on the north and east perimeter instead of the combat floor.
+	-- The perimeter cliff is around 30 studs tall. Raise the broken factory above it.
+	part(p, "FactoryFooting", cf(798, y + 11, -710), v(190, 23, 14), rgb(86, 68, 67), Enum.Material.Rock)
+	mill(p, cf(798, y + 22, -710))
 	Flora.refinery(p, cf(593, y + 25, -722))
 	Flora.refinery(p, cf(927, y + 24, -432) * rot(0, -math.pi / 2, 0))
 end
@@ -114,6 +162,28 @@ function Art.expanse(parent: Instance, y: number)
 		part(p, "Keystone", f * cf(0, 115, 0), v(36, 20, 19), rgb(135, 99, 180), Enum.Material.Rock)
 		part(p, "Cut", f * cf(0, 114, 10), v(19, 1, 1), iris, neon)
 	end
+	-- Faceted spurs and hanging shards frame the two natural arches.
+	for i = 0, 7 do
+		local t = cf(-867 + i * 38, y + 12, -703) * rot(0, 0.22, 0.49 * math.sin(1.85 * i))
+		local h = 26 + 13 * math.cos(1.63 * i)
+		local spike = part(
+			p,
+			"VioletQuartz",
+			t * cf(0, h * 0.5, 0),
+			v(6, h, 5),
+			rgb(146 + 9 * (i % 3), 85, 207),
+			Enum.Material.Glass
+		)
+		Art.gem(p, spike)
+	end
+	for _, x in { -810, -652 } do
+		for j = -2, 2 do
+			local tip = cf(x + 7 * j, y + 103, -703) * rot(0.13, j, 0.08 * j)
+			local h = 10 + 8 * math.cos(j * 2.7)
+			part(p, "Pendant", tip * cf(0, -h / 2, 0), v(3.9, h, 3.8), purple, Enum.Material.Glass)
+			A.wedge(p, tip * cf(0, -h - 3, 0) * rot(math.pi, 0, 0), v(3.9, 6.1, 3.8), iris, neon)
+		end
+	end
 	Flora.geode(p, cf(-903, y, -706))
 	Flora.geode(p, cf(-926, y, -381) * rot(0, -math.pi / 2, 0))
 	for i = 0, 5 do
@@ -139,6 +209,43 @@ function Art.crossing(p: Instance, o: CFrame, width: number)
 	end
 end
 
+-- The station sits beyond the north play boundary. It silhouettes the summit from the ramps.
+local function station(p: Instance, o: CFrame)
+	for i = -1, 1 do
+		local f = o * cf(42 * i, 0, if i == 0 then 4 else 0)
+		local h = if i == 0 then 44 else 25
+		part(p, "Base", f * cf(0, h * 0.5 - 6, 0), v(40, h + 12, 21), slate, metal)
+		for _, s in { -1, 1 } do
+			local side = f * cf(s * 17.8, 0, 11)
+			part(p, "Buttress", side * cf(0, h * 0.5, 0), v(3.55, h + 3, 4), ivory, metal)
+			part(p, "Indicator", side * cf(0, h * 0.64, 2.1), v(1.2, h * 0.37, 0.34), orange, neon)
+			part(p, "Brace", side * cf(0, 4, 0) * rot(0.33, 0, 0), v(4.5, 18, 6), steel, metal)
+		end
+		for j = 0, 4 do
+			local pane = f * cf((j - 2) * 6.33, h - 7, 10.72)
+			part(p, "Window", pane, v(5.96, 8, 0.65), rgb(33, 127, 164), Enum.Material.Glass)
+			part(p, "CabinLight", pane * cf(0, 3.6, 0.44), v(5.8, 0.51, 0.36), aqua, neon)
+		end
+		part(p, "Cornice", f * cf(0, h, 1), v(42, 3, 25), steel, metal)
+		part(p, "Snow", f * cf(0, h + 2.6, 1), v(42.4, 2.33, 25.6), ivory, Enum.Material.Snow)
+		part(p, "Band", f * cf(0, h - 13, 11.3), v(32, 2, 1.1), gold, metal)
+		if i == 0 then
+			A.badge(p, f * cf(0, 22, 11.5), Vector2.new(31, 8), "POLAR  /  04", ivory, slate)
+			drum(p, f * cf(0, h + 7, 0), 21, 8, slate, metal)
+			part(p, "Radome", f * cf(0, h + 11, 0), v(23, 23, 23), ivory, Enum.Material.SmoothPlastic).Shape =
+				Enum.PartType.Ball
+			A.rim(p, f * cf(0, h + 9, 0), 11.7, 1.2, 0.75, 16, aqua, neon)
+		else
+			local mast = f * cf(9 * i, h, 0)
+			drum(p, mast * cf(0, 17, 0), 1.7, 34, steel, metal)
+			drum(p, mast * cf(0, 34, 0), 2.3, 2.9, orange, neon)
+			for k = 0, 3 do
+				part(p, "Antenna", mast * cf(0, 19 + 3.2 * k, 0), v(13 - k * 2, 0.75, 1), ivory, metal)
+			end
+		end
+	end
+end
+
 function Art.summit(parent: Instance, top: number)
 	local p = group(parent, "Polar Observatory")
 	for i = -5, 5 do
@@ -150,6 +257,7 @@ function Art.summit(parent: Instance, top: number)
 			Flora.fir(p, f * cf(j * 37, 9, 25), 25 + 14 * math.cos(i * 0.65 + j) ^ 2)
 		end
 	end
+	station(p, cf(166, top + 10, -1268))
 	local peak = cf(0, top + 234, -1284)
 	drum(p, peak, 22, 18, slate, metal)
 	drum(p, peak * cf(0, 16, 0), 5, 36, ivory, metal)

@@ -167,6 +167,15 @@ local function release(player: Player)
 	if refs then
 		refs.SignLabel.Text = "LAB " .. index .. " - AVAILABLE"
 		refs.Model:SetAttribute("OwnerUserId", nil)
+		if refs.Model:HasTag("MH_ResearchLab") then
+			refs.Model:SetAttribute("UpgradeLevel", nil)
+			refs.StorageLabel.Text = "Storage"
+			for i, bench in refs.Benches do
+				bench:SetAttribute("ResearchPhase", nil)
+				bench:SetAttribute("SampleRarity", nil)
+				refs.BenchLabels[i].Text = "Empty bench"
+			end
+		end
 	end
 	setDoorVisual(index)
 	BaseService.LabReleased:Fire(player, index)

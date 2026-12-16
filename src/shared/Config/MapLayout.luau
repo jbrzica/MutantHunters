@@ -126,4 +126,10 @@ MapLayout.HubZone = { Name = "Hub", Min = { -150, -20, -150 }, Max = { 150, 250,
 -- The zone name used when a player is in none of the zones (outside the playable world).
 MapLayout.WildernessZone = { Name = "Wilderness", Min = { 0, 0, 0 }, Max = { 0, 0, 0 }, Safe = false } :: ZoneBox
 
+-- Reserve the east wall for the research benches and the aisle in front of them.
+function MapLayout.PedestalX(column: number, columns: number, campus: boolean): number
+	local xMin, span = if campus then -12.5 else -14, if campus then 20.4 else 28
+	return xMin + column * span / math.max(1, columns - 1)
+end
+
 return MapLayout

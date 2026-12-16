@@ -109,7 +109,7 @@ function ProgressionService:GetLevel(player: Player): number
 	return if data then data.Level else 1
 end
 
-function ProgressionService:AddXp(player: Player, amount: number, source: string)
+function ProgressionService:AddXp(player: Player, amount: number, _source: string)
 	local data = PlayerDataService:GetData(player)
 	if not data or not Validate.finiteNumber(amount) or amount <= 0 then
 		return
@@ -147,7 +147,7 @@ function ProgressionService:MarkBossDefeated(player: Player, bossKey: string)
 		data.DefeatedBosses[bossKey] = true
 		PlayerDataService:MarkDirty(player)
 		checkTierUnlocks(player, data)
-		for tier, info in BiomeConfig.Tiers do
+		for _, info in BiomeConfig.Tiers do
 			if info.RequiredBossKey == bossKey then
 				RemoteService:Notify(
 					player,

@@ -93,6 +93,14 @@ function MutantService:RefreshDisplay(player: Player)
 				local model = ModelFactory.createMutant(mutant)
 				model:SetAttribute("Slot", mutant.Slot)
 				placeModelOnPedestal(model, pedestal, refs.Facing)
+				if refs.Model:HasTag("MH_ResearchLab") then
+					-- Limit labels to close inspection. A full room otherwise stacks eight names over the glass.
+					local label = model:FindFirstChildWhichIsA("BillboardGui", true)
+					if label then
+						label.MaxDistance = 13
+						label.Size = UDim2.fromOffset(118, 32)
+					end
+				end
 				model.Parent = refs.Model
 				models[mutantId] = model
 			end

@@ -87,6 +87,16 @@ return function(t)
 				end
 			end
 		end)
+		t.it("display cylinders clear the wall, their neighbours and the research desks", function()
+			local right = -MapLayout.Lab.Size / 2 + 0.5
+			for i = 0, 3 do
+				local x = MapLayout.PedestalX(i, 4, true)
+				t.expect(x - 2.45 > right).toBeTruthy()
+				right = x + 2.45
+			end
+			t.expect(right < MapLayout.Lab.Size / 2 - 6).toBeTruthy()
+			t.expect(MapLayout.PedestalX(3, 4, false) == 14).toBeTruthy()
+		end)
 		t.it("each lab has a separate approach from its door down to the road", function()
 			for i = 1, 16 do
 				local c, yaw = MapLayout.GetLabPlacement(i)

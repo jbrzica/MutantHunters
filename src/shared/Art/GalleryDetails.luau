@@ -1,5 +1,5 @@
 --!strict
--- Extra detail for the two full-size specimens viewed from the entrance of the institute.
+-- Extra detail for full-size specimens in the institute plaza and lab windows.
 -- Use their existing segment pivots so the crest, scales and limbs follow the idle pose.
 local Kit = require(script.Parent.CreatureKit)
 local add, at = Kit.add, Kit.cf
@@ -91,11 +91,42 @@ local function shell(ctx: Kit.Ctx)
 		end
 	end
 end
+local function fox(ctx: Kit.Ctx)
+	for _, s in { -1, 1 } do
+		for i = 0, 2 do
+			local f = at(s * (0.39 + i * 0.055), 1.42 - i * 0.097, -1.05, 23 - i * 14, 180 + s * 24, s * 15)
+			add(ctx, "Head", "W", f, v(0.23, 0.24, 0.95 - i * 0.09), if i == 1 then sea else pearl)
+			local ridge = at(s * 0.39, 1.21, -0.58 + i * 0.46, 33, 180 + s * 9, -s * 12)
+			add(ctx, "Body", "W", ridge, v(0.22, 0.32, 0.61), "D")
+			add(ctx, "Body", "W", ridge * CFrame.new(0, 0.08, -0.07), v(0.161, 0.26, 0.58), ice, glow)
+		end
+		add(ctx, "Head", "E", at(0.326 * s, 1.87, -1.21, -22, 0, -s * 15), v(0.14, 0.32, 0.19), sea)
+		add(ctx, "Body", "E", at(s * 0.43, 0.91, -0.61, 18), v(0.31, 0.68, 0.53), pearl)
+	end
+end
+
+local function furnace(ctx: Kit.Ctx)
+	for _, s in { -1, 1 } do
+		for j = 0, 2 do
+			local f = at(s * 0.395, 2.52 - j * 0.132, -0.44, 32 - j * 9, 180 + s * 18, s * 18)
+			add(ctx, "Head", "W", f, v(0.23, 0.27, 0.77), "D")
+			add(ctx, "Head", "W", f * CFrame.new(0, 0.11, 0), v(0.166, 0.12, 0.72), gold, glow)
+		end
+		local arm = if s < 0 then "ArmL" else "ArmR"
+		add(ctx, arm, "E", at(s * 0.59, 1.94, -0.38, 29), v(0.41, 0.5, 0.49), "S")
+		add(ctx, arm, "E", at(s * 0.777, 1.94, -0.38, 29), v(0.088, 0.23, 0.22), gold, glow)
+	end
+end
+
 function Gallery.apply(ctx: Kit.Ctx, species: string)
 	if species == "STORMREND" then
 		storm(ctx)
 	elseif species == "PEBBLEHORN" then
 		shell(ctx)
+	elseif species == "VOLTKIT" then
+		fox(ctx)
+	elseif species == "CINDERJAW" then
+		furnace(ctx)
 	end
 end
 return Gallery

@@ -14,13 +14,13 @@ local blooms = { rgb(255, 131, 45), rgb(255, 194, 61), rgb(188, 108, 235), rgb(2
 
 -- A staggered crown with sunlit upper clusters, sloping boughs and a shaded underside.
 function Flora.crown(p: Instance, o: CFrame, width: number, shade: Color3, rich: boolean)
-	local layers = if rich then 8 else 4
+	local layers = if rich then 10 else 5
 	for i = 1, layers do
 		local t = i / layers
-		local branch = o * rot(0, i * 2.4, 0)
+		local branch = o * rot(0, i * 2.4 + width * 0.52, 0)
 		local reach = if i == layers then 0 else width * (0.55 - 0.31 * t)
 		local height = width * (t * 0.43 - 0.1)
-		local d = width * (0.69 + 0.14 * math.cos(3 * i))
+		local d = width * (0.74 + 0.17 * math.cos(2.7 * i))
 		if (rich and i <= 4) or (not rich and i <= 2) then
 			rod(p, branch * v(0, -width * 0.4, 0), branch * v(0, height, reach), width * 0.08, bark, Enum.Material.Wood)
 		end
@@ -32,7 +32,23 @@ function Flora.crown(p: Instance, o: CFrame, width: number, shade: Color3, rich:
 			shade:Lerp(if t < 0.35 then leaf[1] else leaf[4], if t < 0.35 then 0.6 else (t - 0.35) * 0.8),
 			Enum.Material.Grass
 		)
-		b.Shape = Enum.PartType.Ball
+		-- Sphere mesh keeps the broad, flattened shape (Ball parts snap to a sphere).
+		local canopy = Instance.new("SpecialMesh")
+		canopy.MeshType = Enum.MeshType.Sphere
+		canopy.Parent = b
+		if rich and i <= 5 then
+			local tip = branch * cf(0, height, reach)
+			for _, side in { -1, 1 } do
+				local tuft = tip * cf(side * d * 0.19, d * 0.13, d * 0.26) * rot(0.23, side * 0.48, 0.12)
+				wedge(
+					p,
+					tuft,
+					v(d * 0.36, d * 0.22, d * 0.52),
+					shade:Lerp(leaf[4], 0.25 + 0.07 * i),
+					Enum.Material.Grass
+				)
+			end
+		end
 	end
 end
 function Flora.tree(p: Instance, o: CFrame, height: number, shade: Color3)
@@ -40,7 +56,20 @@ function Flora.tree(p: Instance, o: CFrame, height: number, shade: Color3)
 	local top = f * v(1.6, height, 0)
 	rod(p, f.Position, f * v(0, height * 0.44, 0), height * 0.14, bark, Enum.Material.Wood)
 	rod(p, f * v(0, height * 0.4, 0), top, height * 0.105, bark, Enum.Material.Wood)
-	Flora.crown(p, cf(top), height * 1.03, shade, true)
+	for i = 1, 4 do
+		local t = f * rot(0, i * 1.57 + 0.27, 0)
+		wedge(
+			p,
+			t * cf(0, height * 0.074, -height * 0.12),
+			v(height * 0.096, height * 0.19, height * 0.31),
+			bark,
+			Enum.Material.Wood
+		)
+		local elbow = t * v(0, height * (0.47 + 0.04 * i), height * 0.22)
+		rod(p, f * v(0, height * 0.37, 0), elbow, height * 0.092, bark, Enum.Material.Wood)
+		rod(p, elbow, t * v(0, height * 0.96, height * 0.43), height * 0.061, bark, Enum.Material.Wood)
+	end
+	Flora.crown(p, cf(top), height * 1.13, shade, true)
 end
 
 function Flora.tuft(p: Instance, o: CFrame, k: number, seed: number, flower: boolean)
@@ -52,11 +81,12 @@ function Flora.tuft(p: Instance, o: CFrame, k: number, seed: number, flower: boo
 	if flower then
 		local t = o * cf(0, k * 0.88, 0)
 		rod(p, o.Position, t.Position, 0.105, leaf[1])
-		for i = 1, 3 do
-			local c = t * rot(0, 2.1 * i, 0) * cf(0, i * 0.16, k * 0.14) * rot(0.45, 0, 0)
+		for i = 1, 5 do
+			local c = t * rot(0, math.pi * 0.4 * i, 0) * cf(0, k * 0.08, k * 0.19) * rot(-0.45, 0, 0)
 			local b = part(p, "Petal", c, v(k * 0.31, k * 0.24, k * 0.5), blooms[1 + seed % 4])
 			b.Shape = Enum.PartType.Ball
 		end
+		part(p, "Pollen", t * cf(0, k * 0.19, 0), v(1, 1, 1) * k * 0.22, gold).Shape = Enum.PartType.Ball
 	end
 end
 
@@ -162,6 +192,52 @@ local function geode(p: Instance, o: CFrame)
 	end
 end
 
+-- No collisions at the falls or on the old climbing route.
+function Flora.falls(parent: Instance)
+	local p = group(parent, "Cascade")
+	for i = -5, 5 do
+		local z = -96 + i * 1.92
+		local h = 43 + math.sin(i * 1.89)
+		local f = cf(-401.84 + 0.41 * math.cos(i * 1.47), h / 2, z)
+		part(
+			p,
+			"Rush",
+			f * rot(0, 0, -0.021),
+			v(0.55, h, 1.52),
+			if i % 3 == 0 then ivory else rgb(131, 220, 236),
+			Enum.Material.Ice
+		).Transparency =
+			0.44
+		part(
+			p,
+			"Foam",
+			cf(-400.6, 1.1, z) * rot(0.26, i * 1.3, 0.34),
+			v(4.6, 2.4, 3.8),
+			rgb(197, 235, 248),
+			Enum.Material.SmoothPlastic
+		).Transparency =
+			0.24
+		if i % 2 == 0 then
+			local spark = part(p, "Spindrift", f * cf(0.69, math.sin(i) * 7, 0), v(0.07, 8 + i, 0.32), ivory, neon)
+			spark.Transparency = 0.37
+		end
+	end
+	for _, s in { -1, 1 } do
+		for i = 0, 5 do
+			local base = cf(-403 + i * 3.3, 1, -96 + s * (14 + i * 1.5))
+			local h = if i < 2 then 26 - i * 9 else 4 + math.sin(i) * 1.3
+			part(
+				p,
+				"Boulder",
+				base * cf(0, h * 0.35, 0) * rot(0.14, i * 1.7, -0.12),
+				v(6.6, h, 7.8),
+				rgb(79, 98, 102),
+				Enum.Material.Slate
+			)
+			Flora.tuft(p, base * cf(1, h * 0.81, 0), 2.86, i + 2, i % 2 == 0)
+		end
+	end
+end
 function Flora.trail(paths: Instance)
 	local p = group(paths, "Survey Trail")
 	for _, s in { -1, 1 } do
@@ -176,6 +252,20 @@ function Flora.trail(paths: Instance)
 		for i = 0, 8 do
 			local pos = cf(s * (9 + math.sin(1.7 * i)), 1.86, -171 - 22 * i)
 			Flora.tuft(p, pos, 2.7, i + 4, true)
+			local verge = pos * cf(s * (4 + i % 3), 0, 3.4)
+			local size = 2.2 + math.cos(i) * 0.82
+			part(
+				p,
+				"Shale",
+				verge * rot(0.14, i * 1.7, 0.29),
+				v(2, 1.18, 1.55) * size,
+				rgb(93, 103, 91),
+				Enum.Material.Slate
+			)
+			Flora.tuft(p, verge * cf(0, 0, 3.8), 2.3, i + 1, false)
+			if i % 3 == 1 then
+				Flora.tree(p, verge * cf(7 * s, -0.35, -4), 20 + math.sin(i) * 4, leaf[2 + i % 2])
+			end
 			if i % 3 == 0 then
 				part(p, "Waymarker", pos * cf(0, 2.12, 0), v(1.1, 4.7, 1.1), slate, metal)
 				part(p, "Beam", pos * cf(0, 4.15, 0), v(1.25, 0.54, 1.25), aqua, neon)
@@ -220,6 +310,14 @@ function Flora.horizon(world: Instance)
 		)
 		part(p, "Spray", flow * cf(-2, 0, 1.61), v(0.76, h, 0.4), ivory, neon).Transparency = 0.36
 	end
+	-- Broken snowfields and buttresses in front of the distant ridgeline.
+	for i = -6, 6 do
+		local h = 210 - 12 * math.abs(i) + 18 * math.cos(i * 2.7)
+		local f = cf(159 + 23 * i, 110, -629) * rot(0, 0, i * -0.048)
+		slope(p, f, 38, h, 5, rgb(82, 109, 151), 0.17 + 0.12 * math.sin(1.7 * i))
+		local lip = f * cf(-4, h * 0.58, 3) * rot(0, 0, 0.22 * math.sin(i))
+		wedge(p, lip * rot(0, 1.57, 0), v(1.5, 15, 51), rgb(209, 226, 242), Enum.Material.Snow)
+	end
 	local summit = cf(170, 409, -651)
 	drum(p, summit * cf(0, 12, 0), 12, 30, steel, metal)
 	drum(p, summit * cf(0, 28, 0), 2, 42, aqua, neon)
@@ -249,6 +347,7 @@ function Flora.horizon(world: Instance)
 		end
 	end
 	refinery(p, cf(-395, 230, -646))
+	refinery(p, cf(-329, 232, -633) * rot(0, -0.24, 0))
 	geode(p, cf(260, 193, -646))
 	-- Side ridges are in the same compass direction as the playable tiers.
 	for _, s in { -1, 1 } do

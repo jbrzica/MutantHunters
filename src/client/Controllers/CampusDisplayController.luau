@@ -82,9 +82,17 @@ function Controller.Start()
 			angle = (angle + step * 0.27) % (2 * math.pi)
 			core:PivotTo(origin * CFrame.Angles(0, angle, 0))
 		end
+		local character = Players.LocalPlayer.Character
+		local visitor = if character then character:GetPivot().Position else eye
 		for anchor, item in live do
 			local delta = anchor.Position - eye
 			if delta.Magnitude < 92 and delta:Dot(cam.CFrame.LookVector) > -6 then
+				-- Glance towards nearby visitors without turning the feet or using a server event.
+				local relative = anchor.CFrame:PointToObjectSpace(visitor)
+				local yaw = if relative.Magnitude < 26 and relative.Z < 0
+					then math.clamp(math.atan2(-relative.X, -relative.Z), -0.34, 0.34)
+					else 0
+				item.animator.Gaze += (yaw - item.animator.Gaze) * (1 - math.exp(-4.5 * step))
 				item.animator:update(anchor.CFrame, os.clock() + item.phase, 0, true)
 			end
 		end

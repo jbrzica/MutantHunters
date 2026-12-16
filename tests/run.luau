@@ -22,6 +22,7 @@ local specs = {
 	require("./RateLimiter.spec"),
 	require("./ZoneMath.spec"),
 	require("./World.spec"),
+	require("./LabVisibility.spec"),
 	require("./Quest.spec"),
 	require("./LootRoller.spec"),
 	require("./DataSchema.spec"),
