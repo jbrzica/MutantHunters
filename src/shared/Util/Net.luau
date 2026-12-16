@@ -49,6 +49,7 @@ Net.ToServer = {
 	"ArenaAction", -- (battleId: string, turn: number, kind: "Move" | "Switch" | "Pass", arg: string | number?)
 	"ArenaForfeit", -- (battleId: string)
 	"ArenaClaimTitles", -- ()
+	"ArenaOpen", -- () asks for the current arena state (summary, queue state, live battle view)
 }
 
 Net.ToClient = {

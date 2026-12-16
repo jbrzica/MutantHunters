@@ -607,6 +607,7 @@ function BattleLogic.view(battle: Battle, sideIndex: number): any
 		Over = battle.Over,
 		Result = if not battle.Over
 			then nil
+			elseif battle.Winner == nil then "Aborted"
 			elseif battle.Winner == 0 then "Draw"
 			elseif battle.Winner == sideIndex then "Win"
 			else "Loss",

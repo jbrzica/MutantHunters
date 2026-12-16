@@ -56,6 +56,7 @@ GameConfig.RateLimits = {
 	OpenEgg = { Capacity = 3, PerSecond = 1 },
 	ArenaQueue = { Capacity = 3, PerSecond = 0.5 },
 	ArenaAction = { Capacity = 4, PerSecond = 2 },
+	ArenaOpen = { Capacity = 3, PerSecond = 1 },
 } :: { [string]: { Capacity: number, PerSecond: number } }
 
 -- Debug / testing helpers. NEVER enable these in a published game.

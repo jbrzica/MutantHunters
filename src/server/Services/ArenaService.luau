@@ -131,8 +131,16 @@ local function validTeam(data: any, team: any): { string }?
 	return clean
 end
 
+-- Every status message carries a fresh summary (rank, record, allowed species) so the client
+-- never needs a separate request after a match ends.
 local function queueStatus(player: Player, state: string, message: string?, mode: string?)
-	RemoteService:Fire("ArenaQueueStatus", player, { State = state, Message = message, Mode = mode })
+	local data = PlayerDataService:GetData(player)
+	RemoteService:Fire("ArenaQueueStatus", player, {
+		State = state,
+		Message = message,
+		Mode = mode,
+		Summary = if data then ArenaService:GetSummary(data, player.UserId) else nil,
+	})
 end
 
 local function removeFromQueue(player: Player)
@@ -477,6 +485,24 @@ function ArenaService:Start()
 	RemoteService:OnEvent("ArenaAction", onAction)
 	RemoteService:OnEvent("ArenaForfeit", onForfeit)
 	RemoteService:OnEvent("ArenaClaimTitles", onClaimTitles)
+	RemoteService:OnEvent("ArenaOpen", function(player: Player)
+		if not PlayerDataService:GetData(player) then
+			return
+		end
+		local match = matchOf[player]
+		if match then
+			queueStatus(player, "Matched", nil, match.Mode)
+			sendViews(match)
+			return
+		end
+		for _, entry in queue do
+			if entry.Player == player then
+				queueStatus(player, "Searching", "Looking for an opponent in this server...", "Ranked")
+				return
+			end
+		end
+		queueStatus(player, "Idle")
+	end)
 
 	PlayerDataService.PlayerReady:Connect(function(player: Player, data: any)
 		-- New season since the last visit: archive + soft reset (idempotent).

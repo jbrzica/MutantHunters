@@ -227,6 +227,13 @@ local function buildButtons(screen: ScreenGui)
 			end,
 		},
 		{
+			"Arena (K)",
+			C.Green,
+			function()
+				ClientState.PanelRequested:Fire("Arena")
+			end,
+		},
+		{
 			"Door (L)",
 			C.Gray,
 			function()
@@ -250,7 +257,7 @@ local function buildButtons(screen: ScreenGui)
 	}
 	for index, entry in entries do
 		UIKit.button({
-			Size = UDim2.fromScale(1, 0.115), -- 8 buttons + padding fit the column
+			Size = UDim2.fromScale(1, 0.1), -- 9 buttons + padding fit the column
 			LayoutOrder = index,
 			BackgroundColor3 = entry[2],
 			Text = entry[1],
