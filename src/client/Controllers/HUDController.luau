@@ -347,7 +347,7 @@ local function refreshSnapshot(snapshot: any)
 	refreshIncomeLine()
 	local tier = snapshot.Tier or 1
 	if snapshot.MaxLevel and snapshot.Level >= snapshot.MaxLevel then
-		levelLabel.Text = string.format("Level %d (MAX)  Tier %d", snapshot.Level, tier)
+		levelLabel.Text = string.format("%d MAX  T%d", snapshot.Level, tier)
 	else
 		levelLabel.Text = string.format("Lv. %d    T%d", snapshot.Level, tier)
 	end

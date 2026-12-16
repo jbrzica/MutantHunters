@@ -568,10 +568,7 @@ end
 -- What one side may see: everything except the opponent's hidden choice.
 function BattleLogic.view(battle: Battle, sideIndex: number): any
 	local function unitView(unit: Unit): any
-		local status = {}
-		for name, turns in unit.Status do
-			status[name] = turns
-		end
+		local status = table.clone(unit.Status)
 		return {
 			SpeciesId = unit.SpeciesId,
 			Name = unit.Name,

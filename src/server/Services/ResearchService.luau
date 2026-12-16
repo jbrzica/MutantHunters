@@ -79,16 +79,34 @@ local function updateLabLabels(player: Player, data: any, now: number)
 	end
 	refs.StorageLabel.Text =
 		string.format("Storage %d/%d", count(data.StoredCapsules), LabLogic.getLimits(data, LabConfig).CapsuleStorage)
+	local campus = refs.Model:HasTag("MH_ResearchLab")
+	if campus then
+		refs.Model:SetAttribute("UpgradeLevel", LabLogic.getLevel(data, LabConfig))
+	end
 	local busy = ResearchLogic.getBusyScientists(data)
 	local scientists = sortedScientists(data)
 	for i, label in refs.BenchLabels do
 		local scientist = scientists[i]
+		local capsuleId = if scientist then busy[scientist.Id] else nil
+		local capsule = if capsuleId then data.StoredCapsules[capsuleId] else nil
+		if campus then
+			-- Expose just the visual state, never capsule IDs or the player's inventory.
+			local bench = refs.Benches[i]
+			bench:SetAttribute(
+				"ResearchPhase",
+				if not scientist
+					then "Offline"
+					elseif not capsule then "Idle"
+					elseif capsule.Blocked then "Ready"
+					elseif not capsule.FinishAt then "Paused"
+					else "Active"
+			)
+			bench:SetAttribute("SampleRarity", if capsule then capsule.Rarity else nil)
+		end
 		if not scientist then
 			label.Text = "Empty bench\n(hire scientists in the hub)"
 		else
 			local header = string.format("%s Scientist Lv.%d", scientist.Rarity, scientist.Level)
-			local capsuleId = busy[scientist.Id]
-			local capsule = if capsuleId then data.StoredCapsules[capsuleId] else nil
 			if capsule then
 				local status
 				if capsule.Blocked == "MutantsFull" then

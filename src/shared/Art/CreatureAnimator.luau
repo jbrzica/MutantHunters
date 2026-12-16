@@ -51,6 +51,7 @@ export type Animator = typeof(setmetatable(
 		Clip: string?,
 		ClipStart: number,
 		Phase: number,
+		Gaze: number,
 		PartList: { BasePart },
 		CFrameList: { CFrame },
 	},
@@ -134,6 +135,7 @@ function CreatureAnimator.new(model: Model, plan: string?): Animator
 		RigidOffsets = rigidOffsets,
 		Clip = nil :: string?,
 		ClipStart = 0,
+		Gaze = 0,
 		Phase = math.random() * 10, -- creatures of the same species don't move in sync
 		PartList = {},
 		CFrameList = {},
@@ -161,7 +163,7 @@ local function clipProgress(self: Animator): (string?, number)
 	return clip, p
 end
 
-local function segmentPose(segment: Segment, t: number, move: number, clip: string?, p: number): CFrame
+local function segmentPose(segment: Segment, t: number, move: number, clip: string?, p: number, gaze: number): CFrame
 	local swing = math.sin(t * (2 + move * 7))
 	local kind = segment.Kind
 	local pulse = if clip == "Attack" then math.sin(p * math.pi) else 0
@@ -177,7 +179,7 @@ local function segmentPose(segment: Segment, t: number, move: number, clip: stri
 	elseif kind == "Arm" then
 		return CFrame.Angles(-pulse * 0.9 + swing * 0.08, 0, 0)
 	elseif kind == "Head" then
-		local look = math.sin(t * 0.6) * 0.15
+		local look = math.sin(t * 0.6) * 0.15 + gaze
 		return CFrame.Angles(-pulse * 0.35 + math.sin(t * 1.3) * 0.04, look, 0)
 	elseif kind == "Body" then
 		local breath = 1 + math.sin(t * 1.8) * 0.015
@@ -216,7 +218,7 @@ function CreatureAnimator.update(self: Animator, base: CFrame, time: number, mov
 		table.insert(cframes, body * self.RigidOffsets[i])
 	end
 	for _, segment in self.Segments do
-		local pose = body * segment.Pivot * segmentPose(segment, t, move, clip, p)
+		local pose = body * segment.Pivot * segmentPose(segment, t, move, clip, p, self.Gaze)
 		for i, part in segment.Parts do
 			table.insert(parts, part)
 			table.insert(cframes, pose * segment.Offsets[i])

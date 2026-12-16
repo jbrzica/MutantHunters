@@ -2,6 +2,15 @@
 
 Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers · **P2** = before public release · **P3** = later.
 
+## Expedition, 2026-12-17
+
+- [x] Separate the eight specimen slots from research desks. Add nearby glass chambers, sample lights and level indicators without changing lab limits.
+- [x] Check lab streaming distance thresholds, capsule completion, passive income, safe and field damage, and all four tier checks using a Studio mock profile.
+- [x] Review the HUD in two simulated phone sizes. Fix the clipped maximum-level label and retest it at 666 × 374.
+- [x] Add an abandoned mill, canyon formations, polar station, seasonal particles and location-based sound.
+- [x] Check a full lab at eight occupied slots and remove branches entering the generated rooms.
+- [ ] Qualify actual multi-client sessions and test on physical mobile hardware.
+
 ## Campus redesign, 2026-12-16
 
 - [x] Generate a terraced campus, three forest approaches, garden trail, higher terrain and connecting ramps.

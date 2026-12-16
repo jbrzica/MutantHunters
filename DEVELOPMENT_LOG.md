@@ -2,6 +2,16 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-17 — Expedition environments and research feedback
+
+- Added local lab interiors, capped at two nearby labs with separate entry and exit distances. A challenger needs a three-stud advantage to replace a visible lab. Fixed collisions between generated specimen positions and the bench footprint. Authored placements are unchanged.
+- Bench lights and samples reflect server research state. Details unload away from the lab. Shortened label range and added interior wall panels. The last Play session populated all eight slots with synthetic finished research. A spatial check found canopy overlap in eight rooms before trimming and zero afterwards.
+- Added layered foliage, a stepped waterfall, the north mill facade, canyon shards and a polar observatory. Local weather respects reduced motion and effects volume. Added details to the hunter, Voltkit and Cinderjaw. Display animals glance toward nearby players.
+- Ran 364 CLI tests, including four distance selection tests and a layout test. Full source passed Selene and Luau LSP. Rojo built the place. The arena simulation ran 4,000 deterministic bot matches. Economy simulation estimated 4.0, 5.7, 10.4 and 24.8 hours per tier under its assumptions.
+- In Studio solo Play, checked all 38 routes without jumping, 16 labs and 84 species-stage builds. Observed one set of 11 glass tubes in the lab and none in the forest. Both local audio files loaded. Mock profile checks covered overspend and negative spend rejection, equal credit and debit, zero damage at the hub, 4 damage in the field, a rare sample, one completed research job with placement and subsequent income. Verified Tier 2 was gated at the start and all four tiers opened after injecting level and boss progress.
+- Used the Studio iPhone 17 Pro and iPhone 7 profiles. The small HUD clipped the maximum-level label. The shorter text was retested at 666 × 374 with no overflowing HUD text. These are simulated views. Open items include live co-op and the existing Studio warning for asset 203785492.
+- The README screenshot is a Studio capture with the HUD hidden and the lab sign anonymized.
+
 ## 2026-12-16 — Terraced research campus
 
 ### What changed

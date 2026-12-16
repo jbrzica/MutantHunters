@@ -270,7 +270,8 @@ local function buildLab(parent: Instance, index: number, plot: CFrame, campus: b
 		model
 	)
 	local depositPrompt = Build.prompt(pad, "Deposit Capsule", "Capsule Storage", 0.3, GameConfig.DepositDistance - 2)
-	local storageLabel = Build.billboard(pad, "Storage 0/" .. EconomyConfig.MaxStoredCapsules, 4, 200, 40, 60)
+	local storageLabel =
+		Build.billboard(pad, "Storage 0/" .. EconomyConfig.MaxStoredCapsules, 4, 200, 40, if campus then 20 else 60)
 
 	-- Research benches (one per possible scientist)
 	local benches, benchLabels = {}, {}
@@ -287,7 +288,17 @@ local function buildLab(parent: Instance, index: number, plot: CFrame, campus: b
 			Kit.bench(model, bench.CFrame)
 		end
 		table.insert(benches, bench)
-		table.insert(benchLabels, Build.billboard(bench, "Empty bench", 4.5, 220, 60, 60))
+		table.insert(
+			benchLabels,
+			Build.billboard(
+				bench,
+				"Empty bench",
+				if campus then 6.1 else 4.5,
+				if campus then 152 else 220,
+				if campus then 42 else 60,
+				if campus then 12 else 60
+			)
+		)
 	end
 
 	-- Mutant pedestals (two rows along the back wall)
@@ -297,7 +308,7 @@ local function buildLab(parent: Instance, index: number, plot: CFrame, campus: b
 	for slot = 1, slots do
 		local row = if slot <= perRow then 0 else 1
 		local col = (slot - 1) % perRow
-		local x = -14 + col * (28 / math.max(1, perRow - 1))
+		local x = MapLayout.PedestalX(col, perRow, campus)
 		local pedestal = Build.disc(
 			"Pedestal" .. slot,
 			at(x, 0.95, -S / 2 + 5 + row * 7),
@@ -323,6 +334,9 @@ local function buildLab(parent: Instance, index: number, plot: CFrame, campus: b
 		Parent = model,
 	})
 
+	if campus then
+		model:AddTag("MH_ResearchLab")
+	end
 	return {
 		Index = index,
 		Model = model,

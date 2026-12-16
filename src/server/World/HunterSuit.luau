@@ -83,6 +83,9 @@ function Suit.fit(character: Model)
 			silver,
 			metal
 		)
+		local pouch = belt * cf(s * waist.Size.X * 0.343, 0, -waist.Size.Z * 0.5 - 0.155)
+		shell(waist, "FieldPouch", pouch, v(0.39, 0.42, 0.25) * scale, cloth, Enum.Material.Fabric)
+		shell(waist, "Snap", pouch * cf(0, 0.04, -0.149 * scale), v(0.115, 0.12, 0.071) * scale, gold, metal)
 		if upper then
 			local q = upper.Size
 			local y = q.Y * 0.5 - 0.36 * scale
@@ -116,6 +119,11 @@ function Suit.fit(character: Model)
 		end
 		if forearm then
 			local q = forearm.Size
+			if s < 0 then
+				local watch = cf(-q.X / 2 - 0.094, -q.Y * 0.5 + 0.245 * scale, 0)
+				shell(forearm, "Tracker", watch, v(0.18, 0.39, 0.57) * scale, trim, metal)
+				shell(forearm, "Display", watch * cf(-0.102 * scale, 0, 0), v(0.05, 0.26, 0.4) * scale, cyan, neon)
+			end
 			shell(
 				forearm,
 				"Bracer",
@@ -126,7 +134,7 @@ function Suit.fit(character: Model)
 		end
 		if leg then
 			local q = leg.Size
-			shell(leg, "FieldTrousers", cf(), q + v(0.04, 0.04, 0.05), graphite)
+			shell(leg, "FieldTrousers", cf(), q + v(0.04, 0.04, 0.05), graphite, Enum.Material.Fabric)
 			shell(leg, "LegBand", cf(0, -q.Y * 0.16, 0), v(q.X + 0.075, 0.16 * scale, q.Z + 0.1), trim)
 			shell(leg, "Pocket", cf(s * (q.X * 0.5 + 0.09), 0.12, -0.1), v(0.23, 0.48, 0.56) * scale, cloth)
 		end
@@ -140,6 +148,14 @@ function Suit.fit(character: Model)
 			local q = shin.Size
 			local h = if shin == leg then q.Y * 0.35 else q.Y
 			shell(shin, "Boot", cf(0, (h - q.Y) * 0.5, 0), v(q.X + 0.065, h, q.Z + 0.085), graphite)
+			shell(
+				shin,
+				"Kneepad",
+				cf(0, h * 0.68 - q.Y * 0.5, -q.Z * 0.5 - 0.073),
+				v(q.X * 0.69, 0.37 * scale, 0.19),
+				cloth,
+				metal
+			)
 			shell(shin, "Cuff", cf(0, h * 0.84 - q.Y * 0.5, 0), v(q.X + 0.1, 0.17 * scale, q.Z + 0.12), trim, metal)
 		end
 	end
@@ -175,6 +191,7 @@ function Suit.fit(character: Model)
 		end
 	end
 	for _, s in { -1, 1 } do
+		pack("SideWebbing", cf(s * 0.605, 0.04, 0.527), v(0.136, 1.35, 0.085), graphite, Enum.Material.Fabric)
 		pack("Guard", cf(s * 0.74, 0.03, 0.36), v(0.15, 1.42, 0.19), trim, metal)
 		pack("Pod", cf(s * 0.86, -0.22, 0.12), v(0.26, 0.65, 0.49), silver)
 		pack("Gauge", cf(s * 0.74, 0.21, 0.47), v(0.08, 0.27, 0.055), cyan, neon)
@@ -201,6 +218,18 @@ function Suit.fit(character: Model)
 		neon,
 		Enum.PartType.Ball
 	)
+	for _, s in { -1, 1 } do
+		pack(
+			"Ear",
+			canister * cf(s * 0.1, 0.153, 0.267) * rot(0, 0, -s * 0.48),
+			v(0.063, 0.142, 0.065),
+			cyan,
+			neon,
+			Enum.PartType.Wedge
+		)
+		pack("Eye", canister * cf(s * 0.058, 0.048, 0.326), v(0.039, 0.055, 0.034), graphite)
+		pack("Foot", canister * cf(s * 0.063, -0.139, 0.266), v(0.067, 0.132, 0.056), cyan, neon)
+	end
 	pack("Tail", canister * cf(0.12, -0.119, 0.26) * rot(0, 0, 0.79), v(0.066, 0.23, 0.055), cyan, neon)
 	for _, s in { -1, 1 } do
 		pack("Latch", cf(s * 0.47, -0.44, 0.535), v(0.2, 0.32, 0.11), trim, metal)

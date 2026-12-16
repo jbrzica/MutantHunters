@@ -63,7 +63,7 @@ function EconomyService:AddCoins(player: Player, amount: number, reason: string)
 	return true
 end
 
-function EconomyService:TrySpend(player: Player, amount: number, reason: string): boolean
+function EconomyService:TrySpend(player: Player, amount: number, _reason: string): boolean
 	local data = PlayerDataService:GetData(player)
 	if not data or not Validate.finiteNumber(amount) or amount < 0 then
 		return false

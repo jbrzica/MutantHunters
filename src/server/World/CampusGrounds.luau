@@ -1,6 +1,7 @@
 --!strict
 -- Human scale paths, shadow-line planting beds and observation galleries.
 local Flora = require(script.Parent.CampusFlora)
+local MapLayout = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Config.MapLayout)
 local A = require(script.Parent.CampusParts)
 local part, rod, group = A.part, A.rod, A.group
 local slate, steel, ivory, aqua, gold = A.slate, A.steel, A.ivory, A.aqua, A.gold
@@ -98,7 +99,7 @@ function Grounds.plant(parent: Instance)
 			part(p, "Beacon", f * cf(0, 3.22, 0), v(0.61, 0.44, 0.61), aqua, neon)
 		end
 		for i = 0, 2 do
-			local f = cf(s * (24 + i * 12), 0, -71 + (i % 2) * 4)
+			local f = cf(s * (24 + i * 12), 0, if s < 0 then -81 - i * 2 else -71 + (i % 2) * 4)
 			Flora.tree(p, f, 18 + i * 2, rgb(93, 143, 54))
 		end
 	end
@@ -108,5 +109,38 @@ function Grounds.plant(parent: Instance)
 
 	ranger(p, cf(14, 0, 14) * rot(0, -0.65, 0), ivory)
 	ranger(p, cf(-18, 0, 8) * rot(0, 1.35, 0), rgb(230, 144, 46))
+end
+-- Clip the generated garden canopy against the lab shells, including slanted branches.
+-- This runs once before any gameplay models are created and never on an authored map.
+function Grounds.trim(parent: Instance)
+	for _, garden in parent:GetChildren() do
+		if garden.Name ~= "ShadeTree" and garden.Name ~= "Research Gardens" then
+			continue
+		end
+		for _, node in garden:GetChildren() do
+			if not node:IsA("BasePart") or node.CanCollide then
+				continue
+			end
+			if node.Material ~= Enum.Material.Wood and node.Material ~= Enum.Material.Grass then
+				continue
+			end
+			local f, r = node.CFrame, node.Size * 0.5
+			local edge = f.XVector:Abs() * r.X + f.YVector:Abs() * r.Y + f.ZVector:Abs() * r.Z
+			for i = 1, MapLayout.Lab.Count do
+				local center = MapLayout.GetLabPlacement(i)
+				local delta = f.Position - v(center[1], center[2], center[3])
+				local half = MapLayout.Lab.Size * 0.5
+				if
+					math.abs(delta.X) < half + edge.X
+					and math.abs(delta.Z) < half + edge.Z
+					and delta.Y - edge.Y < MapLayout.Lab.WallHeight + 1
+					and delta.Y + edge.Y > 0
+				then
+					node:Destroy()
+					break
+				end
+			end
+		end
+	end
 end
 return Grounds

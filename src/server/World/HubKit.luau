@@ -38,8 +38,8 @@ local function reactor(parent: Instance)
 	drum(p, o * cf(0, 2.1, 0), 34, 3.8, slate, metal, true)
 	drum(p, o * cf(0, 3.95, 0), 34.6, 0.38, ivory)
 	drum(p, o * cf(0, 4.6, 0), 25, 1.2, steel, metal, true)
-	drum(p, o * cf(0, 24, 0), 18, 38, rgb(44, 238, 199), Enum.Material.Glass, true).Transparency = 0.58
-	drum(p, o * cf(0, 24, 0), 16, 37, rgb(41, 234, 172), neon).Transparency = 0.57
+	drum(p, o * cf(0, 24, 0), 18, 38, rgb(54, 247, 191), Enum.Material.SmoothPlastic, true).Transparency = 0.66
+	drum(p, o * cf(0, 24, 0), 16, 37, rgb(47, 253, 164), neon).Transparency = 0.62
 	for _, y in { 5.5, 42 } do
 		drum(p, o * cf(0, y, 0), 22, 1.6, steel, metal)
 		drum(p, o * cf(0, y + 1, 0), 20, 0.35, aqua, neon)
@@ -53,6 +53,8 @@ local function reactor(parent: Instance)
 	drum(p, o * cf(0, 49.5, 0), 16, 1, ivory)
 	drum(p, o * cf(0, 51, 0), 10, 2, steel)
 	drum(p, o * cf(0, 53, 0), 4, 2, aqua, neon)
+	rim(p, o * cf(0, 39.6, 0), 17.3, 1.1, 1.85, 24, steel, metal)
+	rim(p, o * cf(0, 39.52, 0), 18.3, 0.48, 0.24, 24, aqua, neon)
 	for i = 0, 5 do
 		local f = o * rot(0, (i + 0.5) * math.pi / 3, 0)
 		local a, b, c, d = f * v(0, 4, 14), f * v(0, 13, 11), f * v(0, 32, 11), f * v(0, 42, 7)
@@ -62,6 +64,11 @@ local function reactor(parent: Instance)
 		part(p, "Fin", f * cf(0, 23, 12.35), v(1.75, 18, 0.5), ivory, metal)
 		part(p, "Conduit", f * cf(0, 24, 12.65), v(0.44, 11, 0.16), aqua, neon)
 		part(p, "Collar", f * cf(0, 32, 11), v(3, 1, 3), gold)
+		part(p, "RadialLink", f * cf(0, 39.6, 13), v(1.8, 1.34, 10.2), steel, metal)
+		part(p, "Trim", f * cf(0, 39.64, 18.48), v(2.2, 1.28, 0.38), gold, metal)
+		for j = 0, 3 do
+			part(p, "Intake", f * cf(0, 30 - j * 0.69, 12.85), v(1.77, 0.32, 0.27), slate, metal)
+		end
 		part(p, "Stack", f * cf(0, 46, 7.3), v(3, 5, 1.2), steel)
 		part(p, "Footing", f * cf(0, 6, 14), v(4.5, 4, 4), ivory)
 		part(p, "Hatch", f * cf(0, 6, 16), v(3, 3.2, 0.2), dark)
@@ -94,7 +101,7 @@ local function reactor(parent: Instance)
 		stairs(p, f * cf(0, 0, 16.6), 11, 8)
 		part(p, "AccessBay", f * cf(0, 8.5, 10.5), v(9, 8.5, 4), steel, metal, true)
 		for _, s in { -1, 1 } do
-			part(p, "Seal", f * cf(s * 1.72, 8.3, 12.65), v(3.3, 7.5, 0.4), rgb(38, 155, 153), metal)
+			part(p, "Seal", f * cf(s * 1.72, 8.3, 12.65), v(3.3, 7.5, 0.4), rgb(67, 201, 188), Enum.Material.Glass)
 			part(p, "Rib", f * cf(s * 3.65, 8.3, 12.85), v(0.28, 6, 0.25), aqua, neon)
 			part(p, "Handle", f * cf(s * 0.45, 8, 12.95), v(0.3, 2, 0.4), dark)
 		end
@@ -104,6 +111,10 @@ local function reactor(parent: Instance)
 			Flora.tuft(p, garden * cf(1, 0.66, 0), 2.6, i + 1, true)
 			Flora.tuft(p, garden * cf(-1, 0.66, 0), 2, i + 3, true)
 			Flora.vine(p, garden * cf(0, 0.6, 2.1), 1.25)
+		end
+		part(p, "DoorLight", f * cf(0, 12.32, 12.81), v(6.6, 0.48, 0.26), aqua, neon)
+		for _, s in { -1, 1 } do
+			part(p, "Corner", f * cf(s * 3.59, 11.67, 12.97) * rot(0, 0, -s * 0.72), v(0.67, 2.45, 0.72), gold, metal)
 		end
 		part(p, "Nameplate", f * cf(0, 16, 13.3), v(18, 5, 1.05), dark)
 		badge(p, f * cf(0, 16, 13.97), size(15, 4.4), "MUTANT\nHUNTERS", ivory, dark)
@@ -229,7 +240,10 @@ function Kit.plaza(parent: Instance)
 		local f = rot(0, i * math.pi / 2, 0)
 		for j = 0, 12 do
 			for k = -1, 1 do
-				local tone = if (j + k) % 3 == 0 then rgb(126, 122, 130) else rgb(143, 140, 146)
+				local tone = if (j + k) % 3 == 0
+					then rgb(151, 139, 142)
+					elseif (j + 2 * k) % 4 == 0 then rgb(169, 158, 156)
+					else rgb(159, 151, 154)
 				part(p, "Stone", f * cf(k * 6, 0.268, 13 + j * 6), v(5.91, 0.065, 5.91), tone, Enum.Material.Pavement)
 			end
 		end
@@ -271,6 +285,7 @@ function Kit.plaza(parent: Instance)
 		Flora.planter(parent, o, i, i ~= 2 and i ~= 4)
 	end
 	Grounds.plant(parent)
+	Grounds.trim(parent)
 	exhibit(parent, 24, 16, "STORMREND", 2.05)
 	exhibit(parent, 27, 30, "PEBBLEHORN", 2.03)
 	reactor(parent)
