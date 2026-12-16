@@ -27,6 +27,7 @@ local specs = {
 	require("./DataSchema.spec"),
 	require("./ProfileStore.spec"),
 	require("./V4.spec"),
+	require("./Companion.spec"),
 }
 
 for _, spec in specs do

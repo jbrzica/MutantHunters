@@ -95,10 +95,37 @@ function CombatService:DamagePlayer(victim: Player, amount: number): number
 		return 0
 	end
 	local bonusReduction = Loadout.bonuses(data).Armor -- Plating enchantment
+	-- Deployed tank mutants absorb part of the hit (CompanionService sets this server-side attribute).
+	local guard = victim:GetAttribute("CompanionGuard")
+	if type(guard) == "number" and guard > 0 then
+		amount *= 1 - math.clamp(guard, 0, 0.5)
+	end
 	local dealt = CombatMath.damageAfterArmor(amount, data.Equipment.EquippedArmor, CombatConfig, bonusReduction)
 	humanoid.Health = math.max(0, humanoid.Health - dealt)
 	CombatStateService:NoteDamageTaken(victim)
 	CombatStateService:TagCombat(victim)
+	return dealt
+end
+
+--[[
+	Damages an ENEMY (never a player) on behalf of `attacker` and credits them (EnemyDamaged).
+	Used by weapon hits and by the mutant team (CompanionService). Returns the damage dealt.
+]]
+function CombatService:DamageEnemy(model: Model, attacker: Player, amount: number): number
+	if not Validate.finiteNumber(amount) or amount <= 0 then
+		return 0
+	end
+	if not CollectionService:HasTag(model, ModelFactory.Tags.Enemy) or Players:GetPlayerFromCharacter(model) then
+		return 0
+	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return 0
+	end
+	local dealt = math.min(humanoid.Health, amount)
+	humanoid.Health = math.max(0, humanoid.Health - amount)
+	CombatStateService:TagCombat(attacker)
+	CombatService.EnemyDamaged:Fire(model, attacker, dealt)
 	return dealt
 end
 
@@ -265,11 +292,12 @@ local function onAttack(player: Player, weaponId: any, aimInput: any)
 		return -- PvE only: other hunters are never damaged
 	end
 	if CollectionService:HasTag(model, ModelFactory.Tags.Enemy) then
-		local enemyHumanoid = targetHumanoid :: Humanoid
 		local pveDamage = damage * (1 + Loadout.bonuses(data).PvEDamage) -- Hunter enchantment
-		enemyHumanoid.Health = math.max(0, enemyHumanoid.Health - pveDamage)
-		CombatStateService:TagCombat(player)
-		CombatService.EnemyDamaged:Fire(model, player, pveDamage)
+		local boost = player:GetAttribute("CompanionBoost") -- deployed support mutants (server attribute)
+		if type(boost) == "number" and boost > 0 then
+			pveDamage *= 1 + math.clamp(boost, 0, 0.5)
+		end
+		CombatService:DamageEnemy(model, player, pveDamage)
 	end
 end
 

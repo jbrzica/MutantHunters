@@ -31,6 +31,7 @@ local ORDER = {
 	"InventoryService", -- shop, armor, weapon upgrades, consumables, loot selling
 	"EnemyService", -- NPC enemies and the boss
 	"QuestService", -- cave storyline: NPCs, quests, parkour, shortcuts, story gates, eggs
+	"CompanionService", -- mutant team deploy/recall and its PvE damage/heal/guard (one scheduler)
 }
 
 local loaded: { [string]: any } = {}
