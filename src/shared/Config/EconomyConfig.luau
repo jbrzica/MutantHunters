@@ -13,6 +13,12 @@ EconomyConfig.MaxCoins = 1e15 -- hard cap to keep numbers safe
 -- How often passive income is paid (seconds). Income is still "per second"; this only sets the tick.
 EconomyConfig.IncomeTickSeconds = 1
 
+-- Offline lab income (final design: capped at 1-2 h). Paid once when the player's lab is assigned,
+-- for the time since data.Lab.LastIncomeAt (updated every income tick while online).
+EconomyConfig.OfflineIncomeCapSeconds = 90 * 60 -- at most 1.5 h of income is stored while away
+EconomyConfig.OfflineIncomeRate = 1 -- fraction of the online rate (1 = same rate, but capped)
+EconomyConfig.OfflineIncomeMinSeconds = 60 -- shorter gaps (quick rejoin) pay nothing
+
 -- Laboratory capacity
 EconomyConfig.LabMutantSlots = 8 -- mutants that can be placed (earning) at once
 EconomyConfig.MaxStoredCapsules = 6 -- capsules waiting for research

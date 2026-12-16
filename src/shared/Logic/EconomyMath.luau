@@ -59,4 +59,27 @@ function EconomyMath.accumulate(remainder: number, incomePerSecond: number, delt
 	return whole, total - whole
 end
 
+--[[
+	Offline lab income. lastAt / now are os.time() seconds from the SERVER (never the client).
+	Returns (coins, secondsCounted). Pays nothing when:
+	  - lastAt is 0 / missing (new or just-migrated profile),
+	  - lastAt is in the future or the gap is negative (clock problems: never pay for bad times),
+	  - the gap is shorter than config.OfflineIncomeMinSeconds (rejoin loops earn nothing).
+	The gap is capped at config.OfflineIncomeCapSeconds.
+]]
+function EconomyMath.offlineIncome(incomePerSecond: number, lastAt: number?, now: number, config: any): (number, number)
+	if type(lastAt) ~= "number" or lastAt ~= lastAt or lastAt <= 0 or type(now) ~= "number" then
+		return 0, 0
+	end
+	local gap = now - lastAt
+	if gap < config.OfflineIncomeMinSeconds then
+		return 0, 0
+	end
+	local seconds = math.min(gap, config.OfflineIncomeCapSeconds)
+	local rate = math.max(0, incomePerSecond) * config.OfflineIncomeRate
+	if rate ~= rate or rate == math.huge then
+		return 0, 0
+	end
+	return math.floor(rate * seconds), seconds
+end
 return EconomyMath

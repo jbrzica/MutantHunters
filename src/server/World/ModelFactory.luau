@@ -23,7 +23,8 @@ local Format = require(Shared.Util.Format)
 local MutantLogic = require(Shared.Logic.MutantLogic)
 local EggConfig = require(Shared.Config.EggConfig)
 local EggLogic = require(Shared.Logic.EggLogic)
-
+local SpeciesConfig = require(Shared.Config.SpeciesConfig)
+local CreatureFactory = require(Shared.Art.CreatureFactory)
 local Build = require(script.Parent.Build)
 
 local ModelFactory = {}
@@ -138,6 +139,37 @@ local function addMutationEffect(target: BasePart, effect: string, color: Color3
 end
 
 function ModelFactory.createMutant(mutant: any): Model
+	-- v4: every catalog species has a real procedural creature model (shared/Art/CreatureFactory).
+	if type(mutant.SpeciesId) == "string" and SpeciesConfig.Species[mutant.SpeciesId] then
+		local creature = CreatureFactory.build(mutant.SpeciesId, {
+			Stage = mutant.Stage or 1,
+			Rarity = mutant.Rarity,
+			Mutation = mutant.Mutation,
+		})
+		creature.Name = "Mutant"
+		local rarityInfo = RarityConfig.Rarities[mutant.Rarity] or RarityConfig.Rarities.Common
+		local root = creature.PrimaryPart :: BasePart
+		local height = tonumber(creature:GetAttribute("Height")) or 4
+		local label = Build.billboard(
+			root,
+			string.format(
+				"%s  Lv %d\n%s  +%s/s",
+				CreatureFactory.stageName(mutant.SpeciesId, mutant.Stage or 1),
+				mutant.Level or 1,
+				rarityInfo.DisplayName,
+				Format.abbreviate(MutantLogic.getIncome(mutant, MutantConfig))
+			),
+			height + 1.5,
+			200,
+			50,
+			50
+		)
+		label.TextColor3 = Build.rgb(rarityInfo.Color)
+		creature:SetAttribute("MutantId", mutant.Id)
+		CollectionService:AddTag(creature, ModelFactory.Tags.Mutant)
+		return creature
+	end
+	-- Fallback for anything without a catalog species (should not happen after the v4 repair).
 	local mutation = MutantConfig.Mutations[mutant.Mutation] or MutantConfig.Mutations.Normal
 	local speciesInfo: any = nil
 	for _, species in MutantLogic.getSpeciesList(mutant.Tier, mutant.Rarity, MutantConfig) do

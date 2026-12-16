@@ -59,6 +59,7 @@ export type EnemyInfo = {
 	Color: { number },
 	RegionScaling: boolean?, -- false = not scaled by WorldConfig.RegionScaling (guardians/bosses)
 	Guardian: boolean?, -- protects one capsule (WorldConfig.Guardians / CaveConfig.Guardians)
+	Elite: boolean?, -- elite enemy: better material drops (MaterialConfig.Drops.Elite)
 }
 
 export type BossInfo = EnemyInfo & {
@@ -298,6 +299,7 @@ CombatConfig.Enemies = {
 	-- Tier 1 Deep (C) (x3 health, x2.3 damage after region scaling)
 	EliteSporeBeast = {
 		DisplayName = "Elite Spore Beast",
+		Elite = true,
 		MaxHealth = 80,
 		Damage = 9,
 		AttackCooldown = 1.2,

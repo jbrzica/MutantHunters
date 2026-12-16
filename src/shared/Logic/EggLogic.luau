@@ -138,11 +138,34 @@ function EggLogic.open(
 		CreatedAt = now,
 		Family = def.Family,
 		FromEgg = egg.Type,
-	}
+	} :: any
+	-- v4: give the hatchling a catalog species (configs.Species = SpeciesConfig). Exiled eggs hatch
+	-- one of the 4 Exiled species; other eggs map their creature to the catalog by name.
+	local speciesConfig = configs.Species
+	if speciesConfig then
+		local speciesId: string
+		if def.Family == "Exiled" and #speciesConfig.ExiledPool > 0 then
+			local list = speciesConfig.ExiledPool
+			speciesId = list[math.floor(math.clamp(rng(), 0, 0.9999999999) * #list) + 1]
+		else
+			speciesId = speciesConfig.LegacyNames[mutant.Species] or speciesConfig.TierPools[tier][1]
+		end
+		local info = speciesConfig.Species[speciesId]
+		mutant.LegacyName = mutant.Species
+		mutant.SpeciesId = speciesId
+		mutant.Species = info.Name
+		mutant.Origin = info.Origin
+		mutant.Production = info.Production
+		mutant.Level = 1
+		mutant.Xp = 0
+		mutant.Stage = 1
+		mutant.Favorite = false
+	end
 	-- the state change: remove the egg and add the mutant together
 	data.Collection.Eggs[eggId] = nil
 	data.Mutants[mutantId] = mutant
-	data.Collection.Index[mutant.Species] = (data.Collection.Index[mutant.Species] or 0) + 1
+	local indexKey = mutant.SpeciesId or mutant.Species -- v4: the index is keyed by species id
+	data.Collection.Index[indexKey] = (data.Collection.Index[indexKey] or 0) + 1
 	return mutant, "Ok"
 end
 

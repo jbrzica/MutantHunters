@@ -98,19 +98,27 @@ function MutantGrowth.canEvolve(
 	return true, "Ok", cost
 end
 
--- Applies an evolution that canEvolve allowed: pays materials + coins and raises the stage.
+--[[
+	Takes the catalysts and raises the stage. Call ONLY after canEvolve said ok and the coins were
+	paid (the server pays through EconomyService:TrySpend, the only place that changes coins).
+]]
+function MutantGrowth.consumeEvolution(materials: { [string]: number }, mutant: any, growth: any)
+	local req = MutantGrowth.nextEvolution(mutant, growth) :: any
+	materials[req.Material] -= req.Amount
+	if materials[req.Material] <= 0 then
+		materials[req.Material] = nil
+	end
+	mutant.Stage = (mutant.Stage or 1) + 1
+end
+
+-- Whole evolution on plain data (pays coins too). Used by tests/tools; the server uses the two steps.
 function MutantGrowth.evolve(data: any, mutant: any, growth: any, tierMultiplier: number): (boolean, string)
 	local ok, reason, cost = MutantGrowth.canEvolve(mutant, data.Materials, data.Coins, growth, tierMultiplier)
 	if not ok then
 		return false, reason
 	end
-	local req = MutantGrowth.nextEvolution(mutant, growth) :: any
-	data.Materials[req.Material] -= req.Amount
-	if data.Materials[req.Material] <= 0 then
-		data.Materials[req.Material] = nil
-	end
 	data.Coins -= cost
-	mutant.Stage = (mutant.Stage or 1) + 1
+	MutantGrowth.consumeEvolution(data.Materials, mutant, growth)
 	return true, "Ok"
 end
 

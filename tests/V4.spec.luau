@@ -6,6 +6,8 @@ local CarrierLogic = require("../src/shared/Logic/CarrierLogic")
 local TeamLogic = require("../src/shared/Logic/TeamLogic")
 local MutantLogic = require("../src/shared/Logic/MutantLogic")
 local MutantGrowth = require("../src/shared/Logic/MutantGrowth")
+local EconomyMath = require("../src/shared/Logic/EconomyMath")
+local MaterialConfig = require("../src/shared/Config/MaterialConfig")
 local EnchantLogic = require("../src/shared/Logic/EnchantLogic")
 local ProgressionMath = require("../src/shared/Logic/ProgressionMath")
 local ResearchLogic = require("../src/shared/Logic/ResearchLogic")
@@ -351,6 +353,95 @@ return function(t)
 			t.expect(top > 2.5 and top < 3).toBeTruthy()
 			t.expect(MutantGrowth.incomeMultiplier({ Level = 1, Stage = 1 }, growth)).toBe(1)
 			t.expect(MutantGrowth.incomeMultiplier({ Level = 999, Stage = 99 }, growth)).toBe(top)
+		end)
+	end)
+
+	t.describe("Offline lab income", function()
+		local cfg = EconomyConfig
+		t.it("pays the gap at the online rate, capped", function()
+			local coins, seconds = EconomyMath.offlineIncome(2, 1000, 1000 + 600, cfg)
+			t.expect(seconds).toBe(600)
+			t.expect(coins).toBe(math.floor(2 * cfg.OfflineIncomeRate * 600))
+			local capped, cappedSeconds = EconomyMath.offlineIncome(2, 1000, 1000 + 999999, cfg)
+			t.expect(cappedSeconds).toBe(cfg.OfflineIncomeCapSeconds)
+			t.expect(capped).toBe(math.floor(2 * cfg.OfflineIncomeRate * cfg.OfflineIncomeCapSeconds))
+		end)
+		t.it("cap is between 1 and 2 hours", function()
+			t.expect(cfg.OfflineIncomeCapSeconds >= 3600 and cfg.OfflineIncomeCapSeconds <= 7200).toBeTruthy()
+		end)
+		t.it("pays nothing for new profiles, future timestamps, quick rejoins or bad income", function()
+			t.expect((EconomyMath.offlineIncome(5, 0, 5000, cfg))).toBe(0) -- never stamped
+			t.expect((EconomyMath.offlineIncome(5, nil, 5000, cfg))).toBe(0)
+			t.expect((EconomyMath.offlineIncome(5, 9000, 5000, cfg))).toBe(0) -- clock went backwards
+			t.expect((EconomyMath.offlineIncome(5, 5000 - 10, 5000, cfg))).toBe(0) -- rejoin loop
+			t.expect((EconomyMath.offlineIncome(-5, 1000, 5000, cfg))).toBe(0)
+			t.expect((EconomyMath.offlineIncome(0 / 0, 1000, 5000, cfg))).toBe(0)
+			t.expect((EconomyMath.offlineIncome(math.huge, 1000, 5000, cfg))).toBe(0)
+		end)
+	end)
+
+	t.describe("Evolution in two server steps", function()
+		t.it("consumeEvolution takes catalysts and raises the stage, coins untouched", function()
+			local growth = MutantConfig.Growth
+			local req = growth.Evolution[2]
+			local materials = { [req.Material] = req.Amount }
+			local m = { Level = req.Level, Stage = 1 }
+			local ok, _, cost = MutantGrowth.canEvolve(m, materials, 1e9, growth, 2.5)
+			t.expect(ok).toBeTruthy()
+			t.expect(cost).toBe(math.floor(req.Coins * 2.5))
+			MutantGrowth.consumeEvolution(materials, m, growth)
+			t.expect(m.Stage).toBe(2)
+			t.expect(materials[req.Material]).toBeNil()
+			-- the same materials can't pay twice
+			t.expect((MutantGrowth.canEvolve(m, materials, 1e9, growth, 1))).toBeFalsy()
+		end)
+	end)
+
+	t.describe("Materials", function()
+		t.it("every evolution catalyst is a real material that drops from bosses", function()
+			for stage = 2, 3 do
+				local req = MutantConfig.Growth.Evolution[stage]
+				t.expect(MaterialConfig.Materials[req.Material] ~= nil).toBeTruthy()
+				local drops = false
+				for _, entry in MaterialConfig.Drops.Boss do
+					drops = drops or (entry.ItemId == req.Material and entry.Chance > 0)
+				end
+				t.expect(drops).toBeTruthy()
+			end
+		end)
+		t.it("every drop entry names a material and has a valid chance", function()
+			for _, list in MaterialConfig.Drops do
+				for _, entry in list do
+					t.expect(MaterialConfig.Materials[entry.ItemId] ~= nil).toBeTruthy()
+					t.expect(entry.Chance > 0 and entry.Chance <= 1).toBeTruthy()
+					t.expect(entry.Min <= entry.Max).toBeTruthy()
+				end
+			end
+		end)
+	end)
+
+	t.describe("Eggs hatch catalog species", function()
+		t.it("Exiled eggs hatch an Exiled species and the index uses species ids", function()
+			local data = DataSchema.createDefault(STARTER, t.idMaker("egg"), 0)
+			local eggType = nil
+			for id, def in EggConfig.Eggs do
+				if def.Family == "Exiled" then
+					eggType = id
+				end
+			end
+			t.expect(eggType ~= nil).toBeTruthy()
+			data.Collection.Eggs.e1 = { Type = eggType, Source = "test", At = 0 }
+			local configs = { Egg = EggConfig, Rarity = RarityConfig, Biome = BiomeConfig, Species = SpeciesConfig }
+			local mutant = EggLogic.open(data, "e1", configs, function()
+				return 0.3
+			end, function()
+				return "Normal"
+			end, "m1", 0)
+			t.expect(mutant ~= nil).toBeTruthy()
+			local m = mutant :: any
+			t.expect(SpeciesConfig.Species[m.SpeciesId].Origin).toBe("Exiled")
+			t.expect(m.Stage).toBe(1)
+			t.expect(data.Collection.Index[m.SpeciesId]).toBe(1)
 		end)
 	end)
 

@@ -17,6 +17,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RarityConfig = require(Shared.Config.RarityConfig)
+local SpeciesConfig = require(Shared.Config.SpeciesConfig)
 local BiomeConfig = require(Shared.Config.BiomeConfig)
 local ScientistConfig = require(Shared.Config.ScientistConfig)
 local MutantConfig = require(Shared.Config.MutantConfig)
@@ -47,7 +48,7 @@ local function random01(): number
 end
 
 local researchConfigs = { Rarity = RarityConfig, Biome = BiomeConfig, Scientist = ScientistConfig }
-local mutantConfigs = { Rarity = RarityConfig, Biome = BiomeConfig, Mutant = MutantConfig }
+local mutantConfigs = { Rarity = RarityConfig, Biome = BiomeConfig, Mutant = MutantConfig, Species = SpeciesConfig }
 
 local function count(map: { [any]: any }): number
 	local n = 0
@@ -126,6 +127,9 @@ local function process(player: Player)
 
 	for _, completion in completions do
 		local mutant = completion.Mutant
+		-- Collection index (keyed by species id since v4).
+		local indexKey = mutant.SpeciesId or mutant.Species
+		data.Collection.Index[indexKey] = (data.Collection.Index[indexKey] or 0) + 1
 		local efficiency = if completion.Scientist
 			then ResearchLogic.getScientistStats(completion.Scientist, ScientistConfig).Efficiency
 			else 1

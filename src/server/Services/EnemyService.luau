@@ -40,6 +40,9 @@ local BiomeConfig = require(Shared.Config.BiomeConfig)
 local WorldConfig = require(Shared.Config.WorldConfig)
 local LootTables = require(Shared.Config.LootTables)
 local LootRoller = require(Shared.Logic.LootRoller)
+local MutantGrowth = require(Shared.Logic.MutantGrowth)
+local MaterialConfig = require(Shared.Config.MaterialConfig)
+local MutantConfig = require(Shared.Config.MutantConfig)
 local WorldLogic = require(Shared.Logic.WorldLogic)
 local Signal = require(Shared.Util.Signal)
 
@@ -137,6 +140,29 @@ local function giveRewards(player: Player, state: EnemyState)
 	if data then
 		local stat = if state.IsBoss then "BossesKilled" else "EnemiesKilled"
 		data.Stats[stat] = (data.Stats[stat] or 0) + 1
+		-- Evolution catalysts (earned only by playing).
+		local kind = if state.IsBoss then "Boss" elseif info.Elite or info.Guardian then "Elite" else "Normal"
+		local found = {}
+		for materialId, count in LootRoller.roll(MaterialConfig.Drops[kind], random01) do
+			local material = MaterialConfig.Materials[materialId]
+			if material then
+				data.Materials[materialId] = math.min(material.MaxStack, (data.Materials[materialId] or 0) + count)
+				table.insert(found, string.format("%d %s", count, material.DisplayName))
+			end
+		end
+		if #found > 0 then
+			RemoteService:Notify(player, "Found " .. table.concat(found, ", ") .. ".", "Success")
+		end
+		-- Team mutants grow by fighting with you ("active PvE use").
+		local growth = MutantConfig.Growth
+		local xp = if state.IsBoss then growth.BossKillXp else growth.KillXp
+		for _, mutantId in data.Team do
+			local mutant = data.Mutants[mutantId]
+			if mutant then
+				MutantGrowth.addXp(mutant, xp, growth)
+			end
+		end
+		PlayerDataService:MarkDirty(player)
 	end
 end
 

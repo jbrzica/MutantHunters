@@ -28,6 +28,7 @@ local QuestConfig = require(Shared.Config.QuestConfig)
 local CaveConfig = require(Shared.Config.CaveConfig)
 local EggConfig = require(Shared.Config.EggConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
+local SpeciesConfig = require(Shared.Config.SpeciesConfig)
 local BiomeConfig = require(Shared.Config.BiomeConfig)
 local MutantConfig = require(Shared.Config.MutantConfig)
 local EconomyConfig = require(Shared.Config.EconomyConfig)
@@ -546,7 +547,7 @@ local function onOpenEgg(player: Player, eggId: any)
 	local mutant, reason = EggLogic.open(
 		data,
 		eggId,
-		{ Egg = EggConfig, Rarity = RarityConfig, Biome = BiomeConfig },
+		{ Egg = EggConfig, Rarity = RarityConfig, Biome = BiomeConfig, Species = SpeciesConfig },
 		function(): number
 			return rng:NextNumber()
 		end,
