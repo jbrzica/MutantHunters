@@ -99,15 +99,15 @@ local function buildTutorial(screen: ScreenGui)
 	tutorialCard = UIKit.frame({
 		Name = "TutorialCard",
 		Size = UDim2.fromScale(0.22, 0.075),
-		Position = UDim2.fromScale(0.01, 0.235),
+		Position = UDim2.new(0.012, 0, 0, 110),
 		BackgroundTransparency = 0.15,
 		Visible = false,
 		Stroke = C.Accent,
 		Parent = screen,
 	})
 	local size = Instance.new("UISizeConstraint")
-	size.MaxSize = Vector2.new(330, 64)
-	size.MinSize = Vector2.new(190, 44)
+	size.MaxSize = Vector2.new(246, 48)
+	size.MinSize = Vector2.new(156, 42)
 	size.Parent = tutorialCard
 	UIKit.corner(tutorialCard)
 	UIKit.padding(tutorialCard, 4)
@@ -141,7 +141,7 @@ end
 -- Settings
 ---------------------------------------------------------------------------------------------------
 
-local function row(parent: Instance, index: number): UDim2
+local function row(_parent: Instance, index: number): UDim2
 	return UDim2.fromScale(0, (index - 1) * 0.13)
 end
 
@@ -376,61 +376,30 @@ end
 
 ---------------------------------------------------------------------------------------------------
 
-local function buildButtons(screen: ScreenGui)
-	local bar = UIKit.frame({
-		Name = "MetaButtons",
-		AnchorPoint = Vector2.new(0, 1),
-		Size = UDim2.fromScale(0.2, 0.05),
-		Position = UDim2.fromScale(0.01, 0.985),
-		BackgroundTransparency = 1,
-		Parent = screen,
-	})
-	local size = Instance.new("UISizeConstraint")
-	size.MaxSize = Vector2.new(300, 42)
-	size.MinSize = Vector2.new(180, 32)
-	size.Parent = bar
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.Padding = UDim.new(0.02, 0)
-	layout.Parent = bar
-	UIKit.button(
-		{ Size = UDim2.fromScale(0.48, 1), Text = "SETTINGS", BackgroundColor3 = C.Gray, Parent = bar },
-		function()
-			ClientState.PanelRequested:Fire("Settings")
-		end
-	)
-	UIKit.button(
-		{ Size = UDim2.fromScale(0.48, 1), Text = "STORE", BackgroundColor3 = C.Gray, Parent = bar },
-		function()
-			ClientState.PanelRequested:Fire("Store")
-		end
-	)
-	local devButton = UIKit.button({
-		Size = UDim2.fromScale(0.3, 1),
-		Text = "DEV",
-		BackgroundColor3 = C.Amber,
-		Visible = false,
-		Parent = bar,
-	}, function()
-		ClientState.PanelRequested:Fire("Dev")
-	end)
-	local function showDev()
-		local allowed = player:GetAttribute("DevTools") == true
-		devButton.Visible = allowed
-		if allowed and not devPanel then
-			buildDev(screen)
-		end
-	end
-	player:GetAttributeChangedSignal("DevTools"):Connect(showDev)
-	showDev()
-end
-
+-- Mock-only tools stay accessible from Settings, out of the normal field view.
 function MetaController.Start()
 	local screen = UIKit.getScreen()
-	buildTutorial(screen)
+	buildTutorial(UIKit.hud())
 	buildSettings(screen)
 	buildStore(screen)
-	buildButtons(screen)
+	local function allowDev()
+		if player:GetAttribute("DevTools") == true and not devPanel then
+			buildDev(screen)
+			local button = UIKit.button({
+				Name = "DevShortcut",
+				Text = "DEV",
+				Size = UDim2.fromOffset(54, 28),
+				Position = UDim2.new(1, -112, 0, 6),
+				MaxTextSize = 12,
+				Parent = settingsPanel,
+			}, function()
+				ClientState.PanelRequested:Fire("Dev")
+			end)
+			button.ZIndex = 4
+		end
+	end
+	player:GetAttributeChangedSignal("DevTools"):Connect(allowDev)
+	allowDev()
 	applySettings()
 
 	-- one panel at a time: opening one of ours closes the others (and other controllers close theirs)

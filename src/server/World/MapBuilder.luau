@@ -241,9 +241,9 @@ local function buildLab(parent: Instance, index: number, plot: CFrame, campus: b
 
 	local signLabel = Build.sign(
 		"OwnerSign",
-		at(0, H + 1.6, S / 2 + 0.2),
+		at(0, H + 1.6, S / 2 + (if campus then 2.8 else 0.2)),
 		facing,
-		Vector2.new(S - 4, 3),
+		Vector2.new(if campus then 22 else S - 4, 3),
 		"LAB " .. index .. " - AVAILABLE",
 		model
 	)
@@ -315,7 +315,7 @@ local function buildLab(parent: Instance, index: number, plot: CFrame, campus: b
 	local spawn = Build.part({
 		Name = "LabSpawnPad",
 		Size = Vector3.new(6, 0.2, 6),
-		CFrame = cf(-2, 0.3, 4),
+		CFrame = cf(-2, 0.3, 4) * CFrame.Angles(0, if campus then math.pi else 0, 0),
 		Color = Color3.fromRGB(90, 200, 120),
 		Material = Enum.Material.Neon,
 		Transparency = 0.5,

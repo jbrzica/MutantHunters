@@ -5,7 +5,7 @@
 	Generated greybox for Tiers 2-4 (Stage E), called by WorldGenerator. Terrain does most of the work
 	(cheap to render, no part spam); parts are used for landmarks, cover, bridges and machinery.
 
-	  Tier 2 Toxic Wasteland (east)  ochre industrial plateau at y 16: slag heaps, containers, pipes,
+	  Tier 2 Toxic Wasteland (east)  ochre industrial plateau at y 40: slag heaps, containers, pipes,
 	                                 smokestacks (one is the parkour climb), copper/green lamps.
 	  Northern Ridge                 a walled ledge north of Tier 1 linking Tier 2 to Tier 3.
 	  Tier 3 Crystal Expanse (west)  slate plateau cut by two crystal canyons with research bridges,
@@ -118,9 +118,20 @@ local function ramp(ctx: Context, low: Vector3, high: Vector3, width: number, ma
 	local mid = (low + high) / 2
 	local cf = CFrame.lookAt(mid, mid + delta) -- local -Z runs uphill
 	if carve then
-		ctx.fillOriented(cf * CFrame.new(0, 16, 0), Vector3.new(width, 32, length + 12), Enum.Material.Air)
+		-- Clip only the footprint of this path. An inclined air block also cuts behind
+		-- the lower landing, which can undermine adjacent terrain at steep grades.
+		local pad = if math.abs(delta.X) > math.abs(delta.Z)
+			then Vector3.new(0, 0, width / 2)
+			else Vector3.new(width / 2, 0, 0)
+		ctx.fillBox(low:Min(high) - pad, low:Max(high) + pad + Vector3.new(0, 52, 0), Enum.Material.Air)
 	end
-	ctx.fillOriented(cf * CFrame.new(0, -3, 0), Vector3.new(width, 6, length + 6), material)
+	local thick = math.max(6, delta.Y + 6)
+	ctx.fillOriented(cf * CFrame.new(0, -thick / 2, 0), Vector3.new(width, thick, length + 6), material)
+	if carve then
+		for i = 0, 4 do
+			ctx.keepClear(low:Lerp(high, i / 4), width / 2)
+		end
+	end
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -129,6 +140,7 @@ end
 
 local function tier2(ctx: Context, parent: Instance)
 	regionGround(ctx, 2)
+	local y = WorldConfig.Tiers[2].Surface.A
 	local b = WorldConfig.Tiers[2].Bounds
 	local x1, x2, z1, z2 = b.Min[1], b.Max[1], b.Min[3], b.Max[3]
 	wall(ctx, x2, z1 - 40, x2 + 20, z2 + 20) -- east (stops before the reserved area at x 940)
@@ -142,19 +154,25 @@ local function tier2(ctx: Context, parent: Instance)
 			else Vector3.new(ctx.rng:NextNumber(x1 + 60, x2), ctx.wallHeight - 8, z1 - 12)
 		ctx.fillBall(p, ctx.rng:NextNumber(18, 30), Enum.Material.Sandstone)
 	end
-	-- The Tier 1 -> Tier 2 gate opening through the Tier 1 east wall (ground at y 16 on both sides)
+	-- The Tier 1 -> Tier 2 gate opening through the Tier 1 east wall (climb from the forest shelf to the industrial district)
 	local gate = v3(connection("T1_T2_Gate").Position)
-	ctx.fillBox(Vector3.new(x1 - 4, 16, gate.Z - 16), Vector3.new(x1 + 44, 60, gate.Z + 16), Enum.Material.Air)
+	ctx.fillBox(Vector3.new(x1 - 4, y, gate.Z - 16), Vector3.new(x1 + 44, 135, gate.Z + 16), Enum.Material.Air)
 	ctx.fillBox(
 		Vector3.new(x1 - 4, ctx.surfaceBottom, gate.Z - 16),
-		Vector3.new(x1 + 44, 16, gate.Z + 16),
+		Vector3.new(x1 + 44, y, gate.Z + 16),
 		Enum.Material.Pavement
 	)
 
+	local foot = Vector3.new(x1 - 84, WorldConfig.DeepPlateauHeight, gate.Z)
+	ctx.fillBox(foot - Vector3.new(12, 0, 17), Vector3.new(x1, y + 80, gate.Z + 17), Enum.Material.Air)
+	ramp(ctx, foot, gate, 32, Enum.Material.Pavement)
+	for i = 0, 5 do
+		ctx.keepClear(foot:Lerp(gate, i / 5), 21)
+	end
 	local deco = ctx.folder("Scenery", parent)
 	-- Slag heaps (terrain mounds = natural cover)
 	for _ = 1, 14 do
-		local p = Vector3.new(ctx.rng:NextNumber(480, 900), 14, ctx.rng:NextNumber(-680, 80))
+		local p = Vector3.new(ctx.rng:NextNumber(480, 900), y - 2, ctx.rng:NextNumber(-680, 80))
 		if not ctx.nearAvoid(p, 26) then
 			ctx.fillBall(p, ctx.rng:NextNumber(6, 10), Enum.Material.Basalt)
 		end
@@ -162,7 +180,7 @@ local function tier2(ctx: Context, parent: Instance)
 	-- Smokestacks: the iconic silhouette of the wasteland. The middle one carries the parkour spiral.
 	for i, spot in { { 620, -290 }, { 700, -150 }, { 780, -370 } } do
 		local height = if i == 2 then 64 else 90 + i * 10
-		local base = Vector3.new(spot[1], 16, spot[2])
+		local base = Vector3.new(spot[1], y, spot[2])
 		Build.part({
 			Name = "Smokestack",
 			Shape = Enum.PartType.Cylinder,
@@ -187,7 +205,7 @@ local function tier2(ctx: Context, parent: Instance)
 	-- Containers and pipe runs: cover along the routes
 	local containerColors = { Color3.fromRGB(170, 110, 50), Color3.fromRGB(120, 80, 45), Color3.fromRGB(90, 110, 80) }
 	for _ = 1, 16 do
-		local p = Vector3.new(ctx.rng:NextNumber(480, 900), 16, ctx.rng:NextNumber(-680, 80))
+		local p = Vector3.new(ctx.rng:NextNumber(480, 900), y, ctx.rng:NextNumber(-680, 80))
 		if not ctx.nearAvoid(p, 18) then
 			local yaw = ctx.rng:NextNumber(0, math.pi)
 			Build.part({
@@ -202,7 +220,7 @@ local function tier2(ctx: Context, parent: Instance)
 		end
 	end
 	for _, run in { { 520, -620, 520, -380 }, { 610, 40, 740, 40 }, { 760, -660, 900, -660 }, { 860, -250, 860, -60 } } do
-		local a, c = Vector3.new(run[1], 19, run[2]), Vector3.new(run[3], 19, run[4])
+		local a, c = Vector3.new(run[1], y + 3, run[2]), Vector3.new(run[3], y + 3, run[4])
 		local length = (c - a).Magnitude
 		Build.part({
 			Name = "Pipe",
@@ -216,7 +234,7 @@ local function tier2(ctx: Context, parent: Instance)
 		for t = 0, 1, 0.25 do
 			Build.part({
 				Name = "PipeSupport",
-				Size = Vector3.new(1, 3, 1),
+				Size = Vector3.new(1, 6, 1),
 				Position = a:Lerp(c, t) - Vector3.new(0, 1.5, 0),
 				Color = Color3.fromRGB(70, 60, 55),
 				Material = Enum.Material.Metal,
@@ -225,7 +243,7 @@ local function tier2(ctx: Context, parent: Instance)
 		end
 	end
 	for i = 1, 10 do
-		local p = Vector3.new(450 + (i % 5) * 100, 16, -620 + math.floor((i - 1) / 5) * 520)
+		local p = Vector3.new(450 + (i % 5) * 100, y, -620 + math.floor((i - 1) / 5) * 520)
 		lamp(deco, p, if i % 2 == 0 then Color3.fromRGB(255, 170, 90) else Color3.fromRGB(140, 255, 120), 10)
 	end
 end
@@ -237,15 +255,19 @@ end
 local function ridge(ctx: Context, parent: Instance)
 	local zone = WorldConfig.ExtraZones[1]
 	local x1, x2, z1, z2 = zone.Min[1], zone.Max[1], zone.Min[3], zone.Max[3]
-	ctx.fillBox(Vector3.new(x1 - 40, ctx.surfaceBottom, z1), Vector3.new(x2 + 40, 16, z2), Enum.Material.Ground)
-	-- clear the Tier 1 boundary peaks that bulge onto the ledge
-	ctx.fillBox(Vector3.new(x1 - 40, 16, z1 + 4), Vector3.new(x2 + 40, 100, z2 - 4), Enum.Material.Air)
-	wall(ctx, x1, z1 - 20, x2 + 40, z1, 60) -- north rim (stops at x1: the Summit Trail continues west)
+	local bottom, top = WorldConfig.Tiers[2].Surface.A, WorldConfig.Tiers[3].Surface.A
+	local low = Vector3.new(x2, bottom, -690)
+	local high = Vector3.new(x1, top, -690)
+	ctx.fillBox(Vector3.new(x1 - 40, ctx.surfaceBottom, z1), Vector3.new(x2 + 40, bottom - 3, z2), Enum.Material.Ground)
+	ctx.fillBox(Vector3.new(x1 - 40, bottom - 3, z1), Vector3.new(x2 + 40, 140, z2), Enum.Material.Air)
+	ramp(ctx, low, high, 60, Enum.Material.Ground)
+	ctx.fillBox(Vector3.new(x2, ctx.surfaceBottom, z1), Vector3.new(x2 + 40, bottom, z2), Enum.Material.Ground)
+	wall(ctx, x1, z1 - 20, x2 + 40, z1, top + 18)
 	-- the valley between the ridge and the summit mesa: low ground, no gameplay (reserved area inside)
 	ctx.fillBox(Vector3.new(x1, ctx.surfaceBottom, -850), Vector3.new(x2, 0, z1 - 20), Enum.Material.Ground)
 	local deco = ctx.folder("Scenery", parent)
 	for x = x1 + 60, x2 - 60, 120 do
-		lamp(deco, Vector3.new(x, 16, z2 - 8), Color3.fromRGB(255, 200, 120), 9)
+		lamp(deco, Vector3.new(x, low:Lerp(high, (x2 - x) / (x2 - x1)).Y, z2 - 8), Color3.fromRGB(255, 200, 120), 9)
 	end
 end
 
@@ -274,6 +296,7 @@ end
 
 local function tier3(ctx: Context, parent: Instance)
 	regionGround(ctx, 3)
+	local y = WorldConfig.Tiers[3].Surface.A
 	local b = WorldConfig.Tiers[3].Bounds
 	local x1, x2, z1, z2 = b.Min[1], b.Max[1], b.Min[3], b.Max[3]
 	local trail = WorldConfig.ExtraZones[2]
@@ -290,7 +313,7 @@ local function tier3(ctx: Context, parent: Instance)
 		local half = canyon.Width / 2
 		ctx.fillBox(
 			Vector3.new(canyon.X - half, canyon.Floor, canyon.Min),
-			Vector3.new(canyon.X + half, 40, canyon.Max),
+			Vector3.new(canyon.X + half, y + 20, canyon.Max),
 			Enum.Material.Air
 		)
 		ctx.fillBox(
@@ -301,15 +324,16 @@ local function tier3(ctx: Context, parent: Instance)
 		ramp(
 			ctx,
 			Vector3.new(canyon.X, canyon.Floor, canyon.Max),
-			Vector3.new(canyon.X, 16, canyon.Max + 30),
+			Vector3.new(canyon.X, y, canyon.Max + 30),
 			canyon.Width,
-			Enum.Material.Slate
+			Enum.Material.Slate,
+			true
 		)
 		for _, z in canyon.Bridges do
 			Build.part({
 				Name = "ResearchBridge",
 				Size = Vector3.new(canyon.Width + 10, 1, 9),
-				Position = Vector3.new(canyon.X, 15.5, z),
+				Position = Vector3.new(canyon.X, y - 0.5, z),
 				Color = Color3.fromRGB(150, 160, 175),
 				Material = Enum.Material.DiamondPlate,
 				Parent = deco,
@@ -318,7 +342,7 @@ local function tier3(ctx: Context, parent: Instance)
 				Build.part({
 					Name = "Railing",
 					Size = Vector3.new(canyon.Width + 10, 3, 0.4),
-					Position = Vector3.new(canyon.X, 17.5, z + side * 4.4),
+					Position = Vector3.new(canyon.X, y + 1.5, z + side * 4.4),
 					Color = Color3.fromRGB(90, 200, 255),
 					Material = Enum.Material.Neon,
 					Transparency = 0.3,
@@ -340,18 +364,18 @@ local function tier3(ctx: Context, parent: Instance)
 		end
 	end
 	-- Crystal spires: tall landmarks; the parkour spire is the one at the landmark LM_T3_Spire
-	ctx.keepClear(Vector3.new(-690, 16, -160), 20)
+	ctx.keepClear(Vector3.new(-690, y, -160), 20)
 	Build.part({
 		Name = "ParkourSpire",
 		Size = Vector3.new(7, 64, 7),
-		Position = Vector3.new(-690, 48, -160),
+		Position = Vector3.new(-690, y + 32, -160),
 		Color = Color3.fromRGB(170, 130, 255),
 		Material = Enum.Material.Glass,
 		Transparency = 0.1,
 		Parent = deco,
 	})
 	for _ = 1, 26 do
-		local p = Vector3.new(ctx.rng:NextNumber(x1 + 20, x2 - 20), 16, ctx.rng:NextNumber(z1 + 20, z2 - 20))
+		local p = Vector3.new(ctx.rng:NextNumber(x1 + 20, x2 - 20), y, ctx.rng:NextNumber(z1 + 20, z2 - 20))
 		local nearCanyon = false
 		for _, canyon in WorldConfig.Canyons do
 			if math.abs(p.X - canyon.X) < canyon.Width / 2 + 8 then
@@ -380,7 +404,7 @@ local function tier3(ctx: Context, parent: Instance)
 		end
 	end
 	for i = 1, 8 do
-		local p = Vector3.new(-460 - (i % 4) * 140, 16, -620 + math.floor((i - 1) / 4) * 560)
+		local p = Vector3.new(-460 - (i % 4) * 140, y, -620 + math.floor((i - 1) / 4) * 560)
 		lamp(deco, p, Color3.fromRGB(150, 200, 255), 9)
 	end
 end
@@ -396,7 +420,14 @@ local function summitTrail(ctx: Context)
 	-- solid rock block, then the trail is cut into it as a ramp corridor
 	ctx.fillBox(Vector3.new(x1 - 20, ctx.surfaceBottom, z1), Vector3.new(x2 + 20, top + 30, z2), Enum.Material.Rock)
 	local midX = (x1 + x2) / 2
-	ramp(ctx, Vector3.new(midX, 16, z2), Vector3.new(midX, top, z1), 40, Enum.Material.Ground, true)
+	ramp(
+		ctx,
+		Vector3.new(midX, WorldConfig.Tiers[3].Surface.A, z2),
+		Vector3.new(midX, top, z1),
+		40,
+		Enum.Material.Ground,
+		true
+	)
 end
 
 local function tier4(ctx: Context, parent: Instance)
@@ -424,7 +455,8 @@ local function tier4(ctx: Context, parent: Instance)
 			Vector3.new(x, info.Surface.A, aB + 24),
 			Vector3.new(x, info.Surface.B, aB - 24),
 			22,
-			Enum.Material.Snow
+			Enum.Material.Snow,
+			true
 		)
 	end
 	for _, x in { -150, 150 } do
@@ -433,7 +465,8 @@ local function tier4(ctx: Context, parent: Instance)
 			Vector3.new(x, info.Surface.B, bC + 24),
 			Vector3.new(x, info.Surface.C, bC - 24),
 			22,
-			Enum.Material.Snow
+			Enum.Material.Snow,
+			true
 		)
 	end
 	-- storm-scoured boulders (terrain)

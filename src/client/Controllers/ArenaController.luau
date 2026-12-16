@@ -313,7 +313,7 @@ local function updateViewport(me: any, foe: any)
 	local camera = vp.CurrentCamera
 	if camera then
 		local focus = Vector3.new(0, height * 0.45, 0)
-		camera.CFrame = CFrame.lookAt(focus + Vector3.new(0, height * 0.35 + 1, 9 + height), focus)
+		camera.CFrame = CFrame.lookAt(focus + Vector3.new(0, height * 0.35 + 0.5, math.max(6.7, height * 1.72)), focus)
 	end
 end
 
@@ -424,7 +424,7 @@ local function drawBattle()
 		Parent = body,
 	})
 	local vp = Instance.new("ViewportFrame")
-	vp.Size = UDim2.fromScale(0.6, 0.3)
+	vp.Size = UDim2.fromScale(0.66, 0.3)
 	vp.Position = UDim2.fromScale(0, 0.22)
 	vp.BackgroundColor3 = Color3.fromRGB(18, 24, 30)
 	vp.BorderSizePixel = 0
@@ -442,14 +442,14 @@ local function drawBattle()
 
 	-- Log (right of the viewport)
 	local lines = view.Log or {}
-	local from = math.max(1, #lines - 7)
+	local from = math.max(1, #lines - 4)
 	local shown = {}
 	for i = from, #lines do
 		table.insert(shown, tostring(lines[i]))
 	end
 	UIKit.label({
-		Size = UDim2.fromScale(0.39, 0.3),
-		Position = UDim2.fromScale(0.61, 0.22),
+		Size = UDim2.fromScale(0.33, 0.3),
+		Position = UDim2.fromScale(0.67, 0.22),
 		Text = table.concat(shown, "\n"),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Bottom,
@@ -611,14 +611,14 @@ local function buildPanel(screen: ScreenGui)
 	panel = UIKit.frame({
 		Name = "Arena",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromScale(0.7, 0.86),
+		Size = UDim2.fromScale(0.92, 0.94),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Visible = false,
 		Parent = screen,
 	})
 	local size = Instance.new("UISizeConstraint")
-	size.MinSize = Vector2.new(340, 320)
-	size.MaxSize = Vector2.new(900, 640)
+	size.MinSize = Vector2.new(296, 228)
+	size.MaxSize = Vector2.new(970, 690)
 	size.Parent = panel
 	UIKit.corner(panel, 10)
 	UIKit.padding(panel, 8)

@@ -406,10 +406,10 @@ CaveConfig.SurfaceLandmarks = {
 	{ LandmarkId = "LM_RadioTower", Position = { -200, 36, 230 }, Radius = 9 }, -- top of the old radio tower
 	{ LandmarkId = "LM_Waterfall", Position = { -395, 0, -100 }, Radius = 26 }, -- pool at the foot of the falls
 	-- Tiers 2-4 (Field Reports quests)
-	{ LandmarkId = "LM_T2_Smokestack", Position = { 700, 16, -150 }, Radius = 24 },
-	{ LandmarkId = "LM_T2_AcidBasin", Position = { 652, 16, -362 }, Radius = 30 },
-	{ LandmarkId = "LM_T3_Spire", Position = { -690, 16, -160 }, Radius = 24 },
-	{ LandmarkId = "LM_T3_Canyon", Position = { -580, 2, -200 }, Radius = 14 }, -- on the canyon floor
+	{ LandmarkId = "LM_T2_Smokestack", Position = { 700, 40, -150 }, Radius = 24 },
+	{ LandmarkId = "LM_T2_AcidBasin", Position = { 652, 40, -362 }, Radius = 30 },
+	{ LandmarkId = "LM_T3_Spire", Position = { -690, 64, -160 }, Radius = 24 },
+	{ LandmarkId = "LM_T3_Canyon", Position = { -580, 50, -200 }, Radius = 14 }, -- on the canyon floor
 	{ LandmarkId = "LM_T4_Crystal", Position = { 0, 100, -1050 }, Radius = 30 },
 } :: { any }
 
@@ -506,30 +506,30 @@ CaveConfig.SurfaceCourses = {
 		CourseId = "PK_T2_Smokestack",
 		Platform = { 6, 6 },
 		Checkpoints = {
-			{ 711, 20.0, -150 },
-			{ 707, 24.5, -142 },
-			{ 698, 29.0, -139 },
-			{ 690, 33.5, -144 },
-			{ 690, 38.0, -154 },
-			{ 696, 42.5, -160 },
-			{ 706, 47.0, -160 },
-			{ 711, 51.5, -152 },
-			{ 708, 56.0, -143 },
+			{ 711, 44, -150 },
+			{ 707, 48.5, -142 },
+			{ 698, 53, -139 },
+			{ 690, 57.5, -144 },
+			{ 690, 62, -154 },
+			{ 696, 66.5, -160 },
+			{ 706, 71, -160 },
+			{ 711, 75.5, -152 },
+			{ 708, 80, -143 },
 		},
 	},
 	{
 		CourseId = "PK_T3_CrystalSpire",
 		Platform = { 6, 6 },
 		Checkpoints = {
-			{ -679, 20.0, -160 },
-			{ -683, 24.5, -152 },
-			{ -692, 29.0, -149 },
-			{ -700, 33.5, -154 },
-			{ -700, 38.0, -164 },
-			{ -694, 42.5, -170 },
-			{ -684, 47.0, -170 },
-			{ -679, 51.5, -162 },
-			{ -682, 56.0, -153 },
+			{ -679, 68, -160 },
+			{ -683, 72.5, -152 },
+			{ -692, 77, -149 },
+			{ -700, 81.5, -154 },
+			{ -700, 86, -164 },
+			{ -694, 90.5, -170 },
+			{ -684, 95, -170 },
+			{ -679, 99.5, -162 },
+			{ -682, 104, -153 },
 		},
 	},
 	{

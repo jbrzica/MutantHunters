@@ -319,22 +319,7 @@ local function build(screen: ScreenGui)
 	mapLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	mapLayout.Parent = mapList
 
-	-- open button, above the SETTINGS / STORE bar (bottom-left)
-	local open = UIKit.button({
-		Name = "CodexButton",
-		AnchorPoint = Vector2.new(0, 1),
-		Size = UDim2.fromScale(0.095, 0.045),
-		Position = UDim2.fromScale(0.01, 0.93),
-		Text = "CODEX",
-		BackgroundColor3 = C.Gray,
-		Parent = screen,
-	}, function()
-		ClientState.PanelRequested:Fire("Codex")
-	end)
-	local size = Instance.new("UISizeConstraint")
-	size.MinSize = Vector2.new(86, 30)
-	size.MaxSize = Vector2.new(140, 40)
-	size.Parent = open
+	-- Opened from the field menu or keyboard.
 end
 
 function CodexController.Start()

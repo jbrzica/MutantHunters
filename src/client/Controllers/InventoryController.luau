@@ -896,7 +896,7 @@ local function redraw()
 end
 
 function InventoryController.Toggle(name: string)
-	if openPanel == name then
+	if openPanel == name or not DRAWERS[name] then
 		openPanel = nil
 		panel.Visible = false
 		return
@@ -989,7 +989,7 @@ function InventoryController.Start()
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
 		local name = prompt:GetAttribute("OpensPanel")
 		if who == player and type(name) == "string" and openPanel ~= name then
-			InventoryController.Toggle(name)
+			ClientState.PanelRequested:Fire(name)
 		end
 	end)
 	-- Count down research timers once per second without rebuilding the list.

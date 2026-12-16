@@ -56,6 +56,29 @@ local function apply()
 end
 
 function AtmosphereController.Start()
+	local function frameArrival(character: Model)
+		-- A single initial viewpoint, never a camera lock or a respawn override.
+		for _ = 1, 50 do
+			if character:GetAttribute("CampusArrival") then
+				local camera = workspace.CurrentCamera
+				local root = character:FindFirstChild("HumanoidRootPart")
+				if camera and root and root:IsA("BasePart") and player.Character == character then
+					local point = root.Position
+					if (point - Vector3.new(0, 3, 46)).Magnitude < 12 then
+						camera.CFrame =
+							CFrame.lookAt(point + Vector3.new(1.6, 2.1, 10.8), point + Vector3.new(1.6, 3.8, -42))
+					end
+				end
+				return
+			end
+			task.wait(0.1)
+		end
+	end
+	if player.Character then
+		task.spawn(frameArrival, player.Character)
+	else
+		player.CharacterAdded:Once(frameArrival)
+	end
 	-- an authored place may already have its own Atmosphere: then leave the sky to the builders
 	if Lighting:FindFirstChildOfClass("Atmosphere") then
 		return

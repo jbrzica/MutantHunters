@@ -22,7 +22,8 @@ local doorConnection: RBXScriptConnection? = nil
 local marker: BillboardGui? = nil
 
 local function findLab(index: number): Model?
-	local map = workspace:FindFirstChild("Map")
+	local runtime = workspace:FindFirstChild("Runtime")
+	local map = runtime and runtime:FindFirstChild("PlayerBases")
 	local lab = map and map:FindFirstChild("Lab_" .. index, true)
 	return if lab and lab:IsA("Model") then lab else nil
 end
@@ -54,9 +55,11 @@ local function apply()
 
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "YourLabMarker"
-	gui.Size = UDim2.fromOffset(200, 50)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 22, 0)
+	gui.Size = UDim2.fromOffset(102, 24)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 12, 0)
 	gui.AlwaysOnTop = true
+	gui.MaxDistance = 210
+	gui.ResetOnSpawn = false
 	gui.Adornee = door
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
@@ -64,7 +67,7 @@ local function apply()
 	label.Text = "YOUR LAB"
 	label.TextScaled = true
 	label.Font = Enum.Font.GothamBlack
-	label.TextColor3 = Color3.fromRGB(120, 255, 120)
+	label.TextColor3 = Color3.fromRGB(130, 255, 230)
 	label.TextStrokeTransparency = 0.3
 	label.Parent = gui
 	gui.Parent = player:WaitForChild("PlayerGui")
@@ -75,7 +78,15 @@ function LabController.Start()
 	player:GetAttributeChangedSignal("LabIndex"):Connect(apply)
 	-- The map is built by the server at startup; wait for it before the first apply.
 	task.spawn(function()
-		workspace:WaitForChild("Map", 60)
+		local runtime = workspace:WaitForChild("Runtime", 60)
+		local bases = runtime and runtime:WaitForChild("PlayerBases", 60)
+		if bases then
+			bases.DescendantAdded:Connect(function(d)
+				if d.Name == "Door" then
+					task.defer(apply)
+				end
+			end)
+		end
 		apply()
 	end)
 end

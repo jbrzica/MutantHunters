@@ -15,6 +15,7 @@ local Controllers = Client.Controllers
 
 local ORDER = {
 	"HUDController",
+	"FieldDeckController",
 	"InventoryController",
 	"CombatController",
 	"InputController",

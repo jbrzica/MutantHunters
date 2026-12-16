@@ -38,7 +38,7 @@ local function build(screen: ScreenGui)
 		Name = "BossBar",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Size = UDim2.fromScale(0.42, 0.085),
-		Position = UDim2.fromScale(0.5, 0.11),
+		Position = UDim2.new(0.5, 0, 0, 76),
 		BackgroundTransparency = 0.2,
 		Visible = false,
 		Parent = screen,
@@ -137,7 +137,7 @@ local function refresh()
 end
 
 function BossBarController.Start()
-	build(UIKit.getScreen())
+	build(UIKit.hud())
 	task.spawn(function()
 		while true do
 			local ok, err = pcall(refresh)

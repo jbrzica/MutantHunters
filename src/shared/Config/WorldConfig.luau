@@ -12,9 +12,9 @@
 	  ---------------- Northern Ridge (T2 <-> T3 connection) ----------------
 	  Tier 3 Crystal       |  Tier 1 Deep (C) + Warden    |  Tier 2 Toxic
 	  Expanse (west)       |  Tier 1 Inner (B)            |  Wasteland (east)
-	  [Reserved: outer     |  Tier 1 Outer (A) ring       |  [Reserved: outer
-	   left near T3]       |     around the SAFE HUB      |   right near T2]
-	                       |  Tier 1 Outer (A) behind hub |
+	  [Reserved: outer     |  Tier 1 Outer (A) arc        |  [Reserved: outer
+	   left near T3]       |     along the SAFE HUB       |   right near T2]
+	                       |  South Gardens / radio trail |
 	  Cave network: under Tier 1, reaching under the edges of Tier 2 and Tier 3.
 
 	Positions are used by the code-GENERATED greybox and as the default zone boxes. In an AUTHORED
@@ -107,7 +107,11 @@ WorldConfig.Tiers = {
 		Surface = { A = 0, B = 0, C = 16 },
 		Bounds = { Min = { -420, -18, -620 }, Max = { 420, 400, 300 } },
 		Regions = {
-			A = { { Min = { -300, -18, -300 }, Max = { 300, 400, 300 } } },
+			A = {
+				{ Min = { -300, -18, -300 }, Max = { 300, 400, 150 } },
+				{ Min = { -300, -18, 150 }, Max = { -150, 400, 300 } },
+				{ Min = { 150, -18, 150 }, Max = { 300, 400, 300 } },
+			},
 			B = {
 				{ Min = { -420, -18, -460 }, Max = { 420, 400, -300 } },
 				{ Min = { -420, -18, -300 }, Max = { -300, 400, 300 } },
@@ -118,7 +122,7 @@ WorldConfig.Tiers = {
 	},
 	[2] = {
 		Built = true,
-		Surface = { A = 16, B = 16, C = 16 }, -- industrial plateau level with the Tier 1 deep plateau
+		Surface = { A = 40, B = 40, C = 40 }, -- eastern foundry shelf
 		Bounds = { Min = { 420, -18, -700 }, Max = { 920, 400, 100 } },
 		Regions = {
 			A = { { Min = { 420, -18, -700 }, Max = { 580, 400, 100 } } },
@@ -128,7 +132,7 @@ WorldConfig.Tiers = {
 	},
 	[3] = {
 		Built = true,
-		Surface = { A = 16, B = 16, C = 16 }, -- cut by two crystal canyons (WorldConfig.Canyons)
+		Surface = { A = 64, B = 64, C = 64 }, -- cut by two crystal canyons (WorldConfig.Canyons)
 		Bounds = { Min = { -920, -18, -700 }, Max = { -420, 400, 100 } },
 		Regions = {
 			A = { { Min = { -580, -18, -700 }, Max = { -420, 400, 100 } } },
@@ -162,13 +166,13 @@ WorldConfig.BossArenas = {
 	{ BossId = "Tier1Boss", Tier = 1, Region = "C", Center = { 0, 16, -545 }, Radius = 44 },
 	{ BossId = "SporeMatriarch", Tier = 1, Region = "B", Center = { -360, 0, -380 }, Radius = 30 },
 	-- Tier 2 Toxic Wasteland
-	{ BossId = "Tier2Boss", Tier = 2, Region = "C", Center = { 835, 16, -300 }, Radius = 44 },
-	{ BossId = "SlagMatron", Tier = 2, Region = "B", Center = { 665, 16, -520 }, Radius = 30 },
-	{ BossId = "CorrosionEngine", Tier = 2, Region = "C", Center = { 835, 16, -600 }, Radius = 30 },
+	{ BossId = "Tier2Boss", Tier = 2, Region = "C", Center = { 835, 40, -300 }, Radius = 44 },
+	{ BossId = "SlagMatron", Tier = 2, Region = "B", Center = { 665, 40, -520 }, Radius = 30 },
+	{ BossId = "CorrosionEngine", Tier = 2, Region = "C", Center = { 835, 40, -600 }, Radius = 30 },
 	-- Tier 3 Crystal Expanse
-	{ BossId = "Tier3Boss", Tier = 3, Region = "C", Center = { -835, 16, -300 }, Radius = 44 },
-	{ BossId = "FacetStalker", Tier = 3, Region = "B", Center = { -665, 16, -520 }, Radius = 30 },
-	{ BossId = "ResonantColossus", Tier = 3, Region = "C", Center = { -835, 16, -600 }, Radius = 30 },
+	{ BossId = "Tier3Boss", Tier = 3, Region = "C", Center = { -835, 64, -300 }, Radius = 44 },
+	{ BossId = "FacetStalker", Tier = 3, Region = "B", Center = { -665, 64, -520 }, Radius = 30 },
+	{ BossId = "ResonantColossus", Tier = 3, Region = "C", Center = { -835, 64, -600 }, Radius = 30 },
 	-- Tier 4 Forbidden Summit
 	{ BossId = "Tier4Boss", Tier = 4, Region = "C", Center = { 0, 120, -1180 }, Radius = 44 },
 	{ BossId = "RimeclawAlpha", Tier = 4, Region = "B", Center = { -250, 100, -1030 }, Radius = 30 },
@@ -188,10 +192,10 @@ WorldConfig.BossArenas = {
 WorldConfig.Connections = {
 	{ Id = "Hub_T1_North", From = "Hub", To = 1, Kind = "Open", Position = { 0, 0, -150 } },
 	{ Id = "Hub_T1_East", From = "Hub", To = 1, Kind = "Open", Position = { 150, 0, 0 } },
-	{ Id = "Hub_T1_South", From = "Hub", To = 1, Kind = "Open", Position = { 0, 0, 150 } },
+	{ Id = "Hub_T1_South", From = "Hub", To = 1, Kind = "Open", Position = { -150, 0, 235 } },
 	{ Id = "Hub_T1_West", From = "Hub", To = 1, Kind = "Open", Position = { -150, 0, 0 } },
-	{ Id = "T1_T2_Gate", From = 1, To = 2, Kind = "Gate", Position = { 420, 16, -540 } },
-	{ Id = "T2_T3_Ridge", From = 2, To = 3, Kind = "Gate", Position = { -420, 16, -690 } },
+	{ Id = "T1_T2_Gate", From = 1, To = 2, Kind = "Gate", Position = { 420, 40, -540 } },
+	{ Id = "T2_T3_Ridge", From = 2, To = 3, Kind = "Gate", Position = { -420, 64, -690 } },
 	{ Id = "T3_T4_Path", From = 3, To = 4, Kind = "Gate", Position = { -490, 80, -852 } },
 	{ Id = "T2_T4_Alt", From = 2, To = 4, Kind = "AltGate", Position = { 400, 80, -880 }, Future = true },
 	{ Id = "Cave_T1_Main", From = 1, To = "Cave", Kind = "Cave", Position = { 240, 0, -270 } },
@@ -290,7 +294,7 @@ WorldConfig.EnemyGroups = {
 		Region = "A",
 		EnemyId = "ToxicSlime",
 		Count = 2,
-		Area = { Min = { -280, 0, 170 }, Max = { 280, 0, 280 } },
+		Area = { Min = { -280, 0, 170 }, Max = { -171, 0, 280 } },
 	},
 	{
 		Tier = 1,
@@ -523,10 +527,10 @@ WorldConfig.Guardians = {
 		EnemyId = "CorruptedGuardian",
 		Position = { -250, 16, -590 },
 	},
-	{ GuardId = "T2_InnerGuardian", Tier = 2, Region = "B", EnemyId = "FurnaceSentry", Position = { 665, 16, -40 } },
-	{ GuardId = "T2_DeepGuardian", Tier = 2, Region = "C", EnemyId = "FurnaceSentry", Position = { 835, 16, 20 } },
-	{ GuardId = "T3_InnerGuardian", Tier = 3, Region = "B", EnemyId = "CrystalWarden", Position = { -665, 16, -40 } },
-	{ GuardId = "T3_DeepGuardian", Tier = 3, Region = "C", EnemyId = "CrystalWarden", Position = { -835, 16, 20 } },
+	{ GuardId = "T2_InnerGuardian", Tier = 2, Region = "B", EnemyId = "FurnaceSentry", Position = { 665, 40, -40 } },
+	{ GuardId = "T2_DeepGuardian", Tier = 2, Region = "C", EnemyId = "FurnaceSentry", Position = { 835, 40, 20 } },
+	{ GuardId = "T3_InnerGuardian", Tier = 3, Region = "B", EnemyId = "CrystalWarden", Position = { -665, 64, -40 } },
+	{ GuardId = "T3_DeepGuardian", Tier = 3, Region = "C", EnemyId = "CrystalWarden", Position = { -835, 64, 20 } },
 	{ GuardId = "T4_OuterGuardian", Tier = 4, Region = "A", EnemyId = "ApexSentinel", Position = { 250, 80, -900 } },
 	{ GuardId = "T4_DeepGuardian", Tier = 4, Region = "C", EnemyId = "ApexSentinel", Position = { -280, 120, -1180 } },
 } :: { any }
@@ -553,10 +557,10 @@ WorldConfig.CapsuleRegions = {
 	parkour tops and corners you only find by exploring. They belong to their region's pool.
 ]]
 WorldConfig.HiddenCapsuleSites = {
-	{ Tier = 2, Region = "B", Position = { 708, 56, -143 }, Luck = 2.5 }, -- top of the smokestack climb
-	{ Tier = 2, Region = "C", Position = { 905, 16, 85 }, Luck = 2 }, -- behind the far slag heaps
-	{ Tier = 3, Region = "B", Position = { -682, 56, -153 }, Luck = 2.75 }, -- top of the crystal spire
-	{ Tier = 3, Region = "B", Position = { -750, 2, 40 }, Luck = 2.25 }, -- canyon floor, south end
+	{ Tier = 2, Region = "B", Position = { 708, 80, -143 }, Luck = 2.5 }, -- top of the smokestack climb
+	{ Tier = 2, Region = "C", Position = { 905, 40, 85 }, Luck = 2 }, -- behind the far slag heaps
+	{ Tier = 3, Region = "B", Position = { -682, 104, -153 }, Luck = 2.75 }, -- top of the crystal spire
+	{ Tier = 3, Region = "B", Position = { -750, 50, 40 }, Luck = 2.25 }, -- canyon floor, south end
 	{ Tier = 4, Region = "B", Position = { -52, 140, -983 }, Luck = 3 }, -- top of the frost ledges
 	{ Tier = 4, Region = "C", Position = { 380, 120, -1235 }, Luck = 2.5 }, -- far corner behind the complex
 } :: { { Tier: number, Region: string, Position: Vec, Luck: number } }
@@ -579,8 +583,8 @@ WorldConfig.Hazards = {
 		Kind = "Pool",
 		Style = "Acid",
 		Damage = 10,
-		Min = { 495, 16, -330 },
-		Max = { 530, 16, -300 },
+		Min = { 495, 40, -330 },
+		Max = { 530, 40, -300 },
 	},
 	{
 		Id = "T2_AcidPool2",
@@ -588,8 +592,8 @@ WorldConfig.Hazards = {
 		Kind = "Pool",
 		Style = "Acid",
 		Damage = 14,
-		Min = { 630, 16, -380 },
-		Max = { 675, 16, -345 },
+		Min = { 630, 40, -380 },
+		Max = { 675, 40, -345 },
 	},
 	{
 		Id = "T2_AcidPool3",
@@ -597,8 +601,8 @@ WorldConfig.Hazards = {
 		Kind = "Pool",
 		Style = "Acid",
 		Damage = 14,
-		Min = { 690, 16, -120 },
-		Max = { 725, 16, -90 },
+		Min = { 690, 40, -120 },
+		Max = { 725, 40, -90 },
 	},
 	{
 		Id = "T2_AcidPool4",
@@ -606,8 +610,8 @@ WorldConfig.Hazards = {
 		Kind = "Pool",
 		Style = "Acid",
 		Damage = 18,
-		Min = { 780, 16, -470 },
-		Max = { 820, 16, -430 },
+		Min = { 780, 40, -470 },
+		Max = { 820, 40, -430 },
 	},
 	{
 		Id = "T2_Vent1",
@@ -619,8 +623,8 @@ WorldConfig.Hazards = {
 		Active = 2.5,
 		Warning = 1.5,
 		Offset = 0,
-		Min = { 490, 16, -470 },
-		Max = { 570, 16, -462 },
+		Min = { 490, 40, -470 },
+		Max = { 570, 40, -462 },
 	},
 	{
 		Id = "T2_Vent2",
@@ -632,8 +636,8 @@ WorldConfig.Hazards = {
 		Active = 2.5,
 		Warning = 1.5,
 		Offset = 4,
-		Min = { 610, 16, -250 },
-		Max = { 740, 16, -242 },
+		Min = { 610, 40, -250 },
+		Max = { 740, 40, -242 },
 	},
 	{
 		Id = "T2_Vent3",
@@ -645,8 +649,8 @@ WorldConfig.Hazards = {
 		Active = 2.5,
 		Warning = 1.5,
 		Offset = 2,
-		Min = { 770, 16, -150 },
-		Max = { 900, 16, -142 },
+		Min = { 770, 40, -150 },
+		Max = { 900, 40, -142 },
 	},
 	-- Tier 3: crystal pulse fields (timed)
 	{
@@ -659,8 +663,8 @@ WorldConfig.Hazards = {
 		Active = 2,
 		Warning = 1.5,
 		Offset = 0,
-		Min = { -545, 16, -420 },
-		Max = { -505, 16, -380 },
+		Min = { -545, 64, -420 },
+		Max = { -505, 64, -380 },
 	},
 	{
 		Id = "T3_Pulse2",
@@ -672,8 +676,8 @@ WorldConfig.Hazards = {
 		Active = 2,
 		Warning = 1.5,
 		Offset = 3.5,
-		Min = { -705, 16, -300 },
-		Max = { -655, 16, -260 },
+		Min = { -705, 64, -300 },
+		Max = { -655, 64, -260 },
 	},
 	{
 		Id = "T3_Pulse3",
@@ -685,8 +689,8 @@ WorldConfig.Hazards = {
 		Active = 2,
 		Warning = 1.5,
 		Offset = 1,
-		Min = { -880, 16, -480 },
-		Max = { -790, 16, -470 },
+		Min = { -880, 64, -480 },
+		Max = { -790, 64, -470 },
 	},
 	-- Tier 4: storm vents that sweep the terraces (timed)
 	{
@@ -735,8 +739,8 @@ WorldConfig.Hazards = {
 	at the listed z positions and climbed out of by the ramp at the south end.
 ]]
 WorldConfig.Canyons = {
-	{ X = -580, Width = 22, Floor = 2, Min = -640, Max = 60, Bridges = { -560, -330, -80 } },
-	{ X = -750, Width = 22, Floor = 2, Min = -640, Max = 60, Bridges = { -480, -220, 10 } },
+	{ X = -580, Width = 22, Floor = 50, Min = -640, Max = 60, Bridges = { -560, -330, -80 } },
+	{ X = -750, Width = 22, Floor = 50, Min = -640, Max = 60, Bridges = { -480, -220, 10 } },
 } :: { any }
 
 --[[
@@ -744,18 +748,18 @@ WorldConfig.Canyons = {
 	QuestConfig (chapter "Field Reports"). Positions are on the generated ground.
 ]]
 WorldConfig.SurfaceNpcs = {
-	{ NpcId = "FieldToxicologist", Position = { 500, 16, -585 } },
-	{ NpcId = "CrystalResearcher", Position = { -485, 16, -640 } },
+	{ NpcId = "FieldToxicologist", Position = { 500, 40, -585 } },
+	{ NpcId = "CrystalResearcher", Position = { -485, 64, -640 } },
 	{ NpcId = "ProjectArchivist", Position = { -480, 80, -905 } },
 } :: { { NpcId: string, Position: Vec } }
 
 -- Quest objects in the open world (QuestConfig.Objects).
 WorldConfig.SurfaceObjects = {
-	{ ObjectId = "T2_Sample_Valve", Position = { 790, 16, 60 } },
-	{ ObjectId = "T2_Beacon_Log", Position = { 711, 51.5, -152 } },
-	{ ObjectId = "T3_Pylon_1", Position = { -520, 16, -150 } },
-	{ ObjectId = "T3_Pylon_2", Position = { -545, 16, -110 } },
-	{ ObjectId = "T3_Pylon_3", Position = { -495, 16, -110 } },
+	{ ObjectId = "T2_Sample_Valve", Position = { 790, 40, 60 } },
+	{ ObjectId = "T2_Beacon_Log", Position = { 711, 75.5, -152 } },
+	{ ObjectId = "T3_Pylon_1", Position = { -520, 64, -150 } },
+	{ ObjectId = "T3_Pylon_2", Position = { -545, 64, -110 } },
+	{ ObjectId = "T3_Pylon_3", Position = { -495, 64, -110 } },
 	{ ObjectId = "T4_Log_1", Position = { 180, 120, -1150 } },
 	{ ObjectId = "T4_Log_2", Position = { -180, 120, -1150 } },
 } :: { { ObjectId: string, Position: Vec } }

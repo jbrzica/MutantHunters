@@ -8,7 +8,7 @@
 	    owners: assignment checks and sets ownership in one step with no yielding.
 	  - The owner's name is shown on the sign above the door, and the player gets the attribute
 	    "LabIndex" so their client can highlight it.
-	  - Owners spawn inside their lab.
+	  - Owners arrive on the promenade in generated worlds, then respawn inside their lab.
 	  - Doors: closed = only the owner may be inside; open = anyone may visit.
 	    The door part blocks walking, but exploiters can walk through walls, so the SERVER also
 	    checks positions and teleports unauthorized players out (this is the real protection).
@@ -87,7 +87,7 @@ local function sweepLab(index: number)
 	end
 end
 
-local function moveToLab(player: Player, character: Model)
+local function placeHunter(player: Player, character: Model, arrival: boolean)
 	local index = ownerToLab[player]
 	if not index then
 		return
@@ -99,7 +99,15 @@ local function moveToLab(player: Player, character: Model)
 	task.wait() -- let Roblox finish placing the character at the hub spawn first
 	local refs = MapService:GetLab(index)
 	if refs and character.Parent and ownerToLab[player] == index then
-		character:PivotTo(refs.Spawn.CFrame + Vector3.new(0, 4, 0))
+		if arrival then
+			-- Four lanes keep simultaneous arrivals from stacking up on one point.
+			local lane = (index - 1) % 4
+			local row = math.floor((index - 1) / 4)
+			character:PivotTo(MapService:GetRefs().HubSpawn.CFrame * CFrame.new((lane - 1.5) * 3, 3, row * 4))
+			character:SetAttribute("CampusArrival", true)
+		else
+			character:PivotTo(refs.Spawn.CFrame + Vector3.new(0, 4, 0))
+		end
 		ZoneService:Refresh(player)
 	end
 end
@@ -132,8 +140,11 @@ local function assign(player: Player)
 
 	local cleaner = Cleaner.new()
 	cleaners[player] = cleaner
+	local arrival = MapService:GetRefs().Mode == "Generated"
 	cleaner:Add(player.CharacterAdded:Connect(function(character)
-		moveToLab(player, character)
+		local first = arrival
+		arrival = false
+		placeHunter(player, character, first)
 	end))
 	BaseService.LabAssigned:Fire(player, index)
 end

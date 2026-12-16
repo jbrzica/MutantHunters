@@ -28,6 +28,7 @@ local BiomeConfig = require(Shared.Config.BiomeConfig)
 local WorldLogic = require(Shared.Logic.WorldLogic)
 local CombatConfig = require(Shared.Config.CombatConfig)
 
+local Flora = require(script.Parent.CampusFlora)
 local Kit = require(script.Parent.HubKit)
 local Build = require(script.Parent.Build)
 local Markers = require(script.Parent.Markers)
@@ -149,7 +150,8 @@ local function groundY(x: number, z: number): number
 	end
 	local ridge = WorldConfig.ExtraZones[1]
 	if inBoxXZ(ridge, x, z) then
-		return 16
+		return WorldConfig.Tiers[2].Surface.A
+			+ (420 - x) / 840 * (WorldConfig.Tiers[3].Surface.A - WorldConfig.Tiers[2].Surface.A)
 	end
 	for regionIndex = #WorldConfig.RegionOrder, 1, -1 do
 		local region = WorldConfig.RegionOrder[regionIndex]
@@ -173,17 +175,18 @@ local function buildStall(parent: Instance, position: Vector3, title: string, co
 	local model = Instance.new("Model")
 	model.Name = stationId
 	model.Parent = parent
+	local facing = CFrame.lookAt(position, position + Vector3.new(position.X, 0, position.Z - 48))
 	local counter = Build.part({
 		Name = "Counter",
 		Size = Vector3.new(14, 4, 4),
-		Position = position + Vector3.new(0, 2, 0),
+		CFrame = facing * CFrame.new(0, 2, 0),
 		Color = color,
 		Material = Enum.Material.Metal,
 		Parent = model,
 	})
 	counter:SetAttribute("StationId", stationId)
 	game:GetService("CollectionService"):AddTag(counter, Tags.Station)
-	Kit.kiosk(model, position, title, color)
+	Kit.kiosk(model, facing, title, color)
 end
 
 local function buildHub(world: Instance)
@@ -205,6 +208,9 @@ local function buildHub(world: Instance)
 	local segment = half - exitHalf
 	for _, side in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 		local nx, nz = side[1], side[2]
+		if nz == 1 then
+			continue
+		end
 		for _, sign in { -1, 1 } do
 			local along = sign * (exitHalf + segment / 2)
 			local pos = Vector3.new(
@@ -260,16 +266,18 @@ local function buildHub(world: Instance)
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "HubSpawn"
 	spawn.Anchored = true
-	spawn.Size = Vector3.new(12, 1, 12)
-	spawn.Position = v(layout.SpawnPosition) + Vector3.new(0, 0.5, 0)
+	spawn.Size = Vector3.new(12, 0.2, 12)
+	spawn.Position = v(layout.SpawnPosition) + Vector3.new(0, 0.1, 0)
 	spawn.Color = Color3.fromRGB(80, 200, 255)
-	spawn.Material = Enum.Material.Neon
+	spawn.Material = Enum.Material.Metal
+	spawn.Transparency = 1
 	spawn.Duration = 0 -- no forcefield: safety comes from the safe zone
 	spawn.Neutral = true
 	spawn.Parent = hubFolder
 	game:GetService("CollectionService"):AddTag(spawn, Tags.HubSpawn)
 
 	Kit.plaza(hubFolder)
+	Kit.gardens(hubFolder)
 	local shops = folder("Shops", hubFolder)
 	for _, station in layout.Stations do
 		buildStall(shops, v(station.Position), station.Title, Build.rgb(station.Color), station.Id)
@@ -780,17 +788,13 @@ local function buildVegetation(t1Folder: Instance)
 				})
 				if region ~= "C" then
 					local canopy = rng:NextNumber(9, 15)
-					Build.part({
-						Name = "Canopy",
-						Shape = Enum.PartType.Ball,
-						Size = Vector3.new(canopy, canopy, canopy),
-						Position = p + Vector3.new(0, height + canopy * 0.3, 0),
-						Color = Color3.fromHSV(rng:NextNumber(0.2, 0.3), 0.6, rng:NextNumber(0.35, 0.55)),
-						Material = Enum.Material.Grass,
-						CanCollide = false,
-						CanQuery = false,
-						Parent = trees,
-					})
+					Flora.crown(
+						trees,
+						CFrame.new(p + Vector3.new(0, height, 0)),
+						canopy,
+						Color3.fromHSV(rng:NextNumber(0.2, 0.3), 0.6, rng:NextNumber(0.35, 0.55)),
+						false
+					)
 				end
 			end
 			table.insert(avoid, p)
@@ -1015,7 +1019,7 @@ local function buildCaveDecor(parent: Instance, room: any)
 			})
 		end
 	elseif landmark == "GlowingNests" then
-		for i = 1, 4 do
+		for _ = 1, 4 do
 			Build.disc(
 				"Nest",
 				base + Vector3.new(rng:NextNumber(-14, 14), 0.3, rng:NextNumber(-12, 12)),
@@ -1067,7 +1071,7 @@ local function buildCaveDecor(parent: Instance, room: any)
 			Parent = parent,
 		})
 	elseif landmark == "CandleCell" then
-		for i = 1, 6 do
+		for _ = 1, 6 do
 			Build.part({
 				Name = "Candle",
 				Size = Vector3.new(0.6, 1.5, 0.6),
@@ -1090,7 +1094,7 @@ local function buildCaveDecor(parent: Instance, room: any)
 			})
 		end
 	elseif landmark == "ResearchCamp" or landmark == "CollapsedCrates" then
-		for i = 1, 4 do
+		for _ = 1, 4 do
 			Build.part({
 				Name = "Crate",
 				Size = Vector3.new(4, 4, 4),
@@ -1102,7 +1106,7 @@ local function buildCaveDecor(parent: Instance, room: any)
 			})
 		end
 	elseif landmark == "DrippingStone" then
-		for i = 1, 5 do
+		for _ = 1, 5 do
 			Build.part({
 				Name = "Stalactite",
 				Size = Vector3.new(2, 6, 2),
@@ -1438,6 +1442,18 @@ end
 -- Builds Workspace.World. Returns it. `terrainAllowed` = the place's terrain was empty.
 function WorldGenerator.generate(terrainAllowed: boolean): Model
 	writeTerrain = terrainAllowed
+	local sun = game:GetService("Lighting")
+	sun.GlobalShadows = true
+	sun.ShadowSoftness = 0.28
+	sun.OutdoorAmbient = Color3.fromRGB(143, 149, 165)
+	sun.Ambient = Color3.fromRGB(103, 108, 124)
+	sun.EnvironmentDiffuseScale = 0.42
+	sun.EnvironmentSpecularScale = 0.35
+	sun.Brightness = 2.35
+	sun.ClockTime = 14.7
+	sun.GeographicLatitude = 28
+	sun.ExposureCompensation = 0.08
+
 	avoid = {}
 	clearAreas = {}
 	local world = Instance.new("Model")
@@ -1445,14 +1461,17 @@ function WorldGenerator.generate(terrainAllowed: boolean): Model
 	world:SetAttribute("MH_Generated", true)
 	world.Parent = workspace
 	buildHub(world)
+	Flora.horizon(world)
 	local biomes = folder("Biomes", world)
 	local t1 = folder("Tier1", biomes)
 	local zones = WorldLogic.buildZones(MapLayout.HubZone, WorldConfig, CaveConfig)
 	buildTier1Terrain()
 	-- Replace grass only on newly generated terrain, below the paved district.
-	fillBox(Vector3.new(-148, -8, -148), Vector3.new(148, 4, 148), Enum.Material.Air)
+	fillBox(Vector3.new(-148, -8, -148), Vector3.new(148, 4, 212), Enum.Material.Air)
+	fillBox(Vector3.new(-150, -16, 206), Vector3.new(150, 0, 300), Enum.Material.LeafyGrass)
 	buildCave(world) -- before scatter: cave entrances and courses are avoid points
 	buildTier1Features(t1)
+	keepClear(Vector3.new(380, 16, -540), 60)
 	reserveGameplaySpots() -- before the Tier 2-4 scenery, so props never land on arenas or NPCs
 	TierWorld.build({
 		fillBox = fillBox,

@@ -66,6 +66,58 @@ function UIKit.getScreen(): ScreenGui
 	return gui
 end
 
+-- Panels and the field HUD are separate rendering layers. Observe actual panel visibility
+-- (including server-opened dialogs and X closes) rather than guessing from input toggles.
+local hudScreen: ScreenGui? = nil
+function UIKit.hud(): ScreenGui
+	if hudScreen then
+		return hudScreen
+	end
+	local panels = UIKit.getScreen()
+	local hud = Instance.new("ScreenGui")
+	hud.Name = "HunterHUD"
+	hud.ResetOnSpawn = false
+	hud.DisplayOrder = -1
+	hud.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	hud.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	hud.Parent = panels.Parent
+	hudScreen = hud
+	local windows = {
+		Arena = true,
+		Panel = true,
+		Journal = true,
+		Settings = true,
+		DevPanel = true,
+		Store = true,
+		Codex = true,
+		Dialogue = true,
+		Rankings = true,
+	} :: { [string]: boolean }
+	local function sync()
+		for _, w in panels:GetChildren() do
+			if w:IsA("GuiObject") and windows[w.Name] and w.Visible then
+				hud.Enabled = false
+				return
+			end
+		end
+		hud.Enabled = true
+	end
+	local function watch(w: Instance)
+		if w:IsA("GuiObject") then
+			w:GetPropertyChangedSignal("Visible"):Connect(sync)
+		end
+		sync()
+	end
+	panels.ChildAdded:Connect(function(w)
+		task.defer(watch, w)
+	end)
+	panels.ChildRemoved:Connect(sync)
+	for _, w in panels:GetChildren() do
+		watch(w)
+	end
+	return hud
+end
+
 function UIKit.corner(parent: GuiObject, radius: number?)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, radius or 8)
@@ -136,7 +188,7 @@ function UIKit.window(name: string, titleText: string, parent: Instance): (Frame
 	UIKit.label({
 		Name = "Title",
 		Size = UDim2.new(0.8, 0, 0, 30),
-		Position = UDim2.new(0, 12, 0, 8),
+		Position = UDim2.fromOffset(12, 8),
 		Text = titleText,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Font = UIKit.Fonts.Title,
@@ -146,7 +198,7 @@ function UIKit.window(name: string, titleText: string, parent: Instance): (Frame
 	UIKit.button({
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
-		Size = UDim2.new(0, 34, 0, 30),
+		Size = UDim2.fromOffset(34, 30),
 		Position = UDim2.new(1, -8, 0, 8),
 		Text = "X",
 		BackgroundColor3 = UIKit.Colors.Gray,
@@ -157,7 +209,7 @@ function UIKit.window(name: string, titleText: string, parent: Instance): (Frame
 	local body = UIKit.frame({
 		Name = "Body",
 		Size = UDim2.new(1, -24, 1, -54),
-		Position = UDim2.new(0, 12, 0, 46),
+		Position = UDim2.fromOffset(12, 46),
 		BackgroundTransparency = 1,
 		Parent = panel,
 	})

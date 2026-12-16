@@ -65,16 +65,64 @@ end
 
 return function(t)
 	t.describe("World regions and zones", function()
-		t.it("hub is safe and surrounded by Tier 1 Outer on ALL sides (including behind it)", function()
+		t.it("southern gardens are safe, the forest arcs from west through north to east", function()
 			t.expect(zoneAt({ 0, 3, 0 }).Name).toBe("Hub")
-			for _, p in { { 0, 3, -200 }, { 200, 3, 0 }, { 0, 3, 200 }, { -200, 3, 0 } } do
+			t.expect(zoneAt({0,3,200}).Safe).toBeTruthy()
+ t.expect(zoneAt({0,3,290}).Safe).toBeTruthy()
+ for _, p in { { 0, 3, -200 }, { 200, 3, 0 }, { -180, 3, 235 }, { -200, 3, 0 } } do
 				local z = zoneAt(p)
 				t.expect(z.Tier).toBe(1)
 				t.expect(z.Region).toBe("A")
 				t.expect(z.Safe).toBeFalsy()
 			end
 		end)
-		t.it("Tier 1 gets harder going outward/north: A near the hub, B further, C deepest", function()
+		t.it("each station is clear of the lab facades and the street contains no placeholder kiosks",function()
+ t.expect(#MapLayout.Hub.Stations).toBe(5)
+ for _,station in MapLayout.Hub.Stations do
+  for i=1,16 do
+   local c=MapLayout.GetLabPlacement(i)
+   local x=math.abs(c[1]-station.Position[1])
+   local z=math.abs(c[3]-station.Position[3])
+   t.expect(x>=28 or z>=28).toBeTruthy()
+  end
+ end
+end)
+t.it("each lab has a separate approach from its door down to the road",function()
+ for i=1,16 do
+  local c,yaw=MapLayout.GetLabPlacement(i)
+  for step=19,26+math.ceil(c[2]*2.15) do
+   local x,z=c[1]+step*math.sin(yaw),c[3]+step*math.cos(yaw)
+   for j=1,16 do
+    if j~=i then
+     local other=MapLayout.GetLabPlacement(j)
+     t.expect(math.abs(other[1]-x)>22 or math.abs(other[3]-z)>22).toBeTruthy()
+    end
+   end
+  end
+ end
+end)
+t.it("plateau content follows the ascent, including parkour and hazards",function()
+ local levels=WorldConfig.Tiers
+ t.expect(levels[1].Surface.C<levels[2].Surface.A).toBeTruthy()
+ t.expect(levels[2].Surface.C<levels[3].Surface.A).toBeTruthy()
+ t.expect(levels[3].Surface.C<levels[4].Surface.A).toBeTruthy()
+ for _,list in {WorldConfig.Guardians,WorldConfig.BossArenas,WorldConfig.Hazards} do
+  for _,site in list do
+   if site.Tier==2 or site.Tier==3 then
+    local point=site.Position or site.Center or site.Min
+    t.expect(point[2]).toBe(levels[site.Tier].Surface.A)
+   end
+  end
+ end
+ for _,course in CaveConfig.SurfaceCourses do
+  local tier=tonumber(string.match(course.CourseId,"^PK_T(%d)"))
+  if tier==2 or tier==3 then
+   t.expect(course.Checkpoints[1][2]-levels[tier].Surface.B).toBe(4)
+   t.expect(course.Checkpoints[#course.Checkpoints][2]-levels[tier].Surface.B).toBe(40)
+  end
+ end
+end)
+t.it("Tier 1 gets harder going outward/north: A near the hub, B further, C deepest", function()
 			t.expect(zoneAt({ 0, 3, -250 }).Region).toBe("A")
 			t.expect(zoneAt({ 0, 3, -380 }).Region).toBe("B")
 			t.expect(zoneAt({ -380, 3, 0 }).Region).toBe("B")
@@ -430,14 +478,14 @@ return function(t)
 			end
 		end)
 		t.it("the route Tier 1 -> 2 -> ridge -> 3 -> trail -> 4 is a chain of zones", function()
-			t.expect(zoneAt({ 440, 19, -540 }).Tier).toBe(2) -- just past the Tier 1 east gate
-			t.expect(zoneAt({ 0, 19, -690 }).Name).toBe("NorthernRidge")
-			t.expect(zoneAt({ -440, 19, -680 }).Tier).toBe(3) -- west end of the ridge
-			t.expect(zoneAt({ -490, 40, -780 }).Name).toBe("SummitTrail")
+			t.expect(zoneAt({ 440, 43, -540 }).Tier).toBe(2) -- just past the Tier 1 east gate
+			t.expect(zoneAt({ 0, 55, -690 }).Name).toBe("NorthernRidge")
+			t.expect(zoneAt({ -440, 67, -680 }).Tier).toBe(3) -- west end of the ridge
+			t.expect(zoneAt({ -490, 76, -780 }).Name).toBe("SummitTrail")
 			t.expect(zoneAt({ -490, 83, -880 }).Tier).toBe(4) -- top of the trail
 			-- the ridge needs Tier 2, the trail Tier 3: neither is a free skip
-			t.expect(zoneAt({ 0, 19, -690 }).Tier).toBe(2)
-			t.expect(zoneAt({ -490, 40, -780 }).Tier).toBe(3)
+			t.expect(zoneAt({ 0, 55, -690 }).Tier).toBe(2)
+			t.expect(zoneAt({ -490, 76, -780 }).Tier).toBe(3)
 		end)
 		t.it("canyons stay inside Tier 3 and miss arenas and guardians", function()
 			for _, canyon in WorldConfig.Canyons do
