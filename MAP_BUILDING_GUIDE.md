@@ -123,7 +123,7 @@ Types: `string`, `number`, `boolean`. "Required" means the server stops without 
 
 ## 9. Gates, safe zones, bosses and shortcuts
 
-* Hub safe zone = `MapLayout.HubZone` box (300 × 300 around the origin). Labs are safe. Build hub walls with exits on all four sides and a wall inside each exit to block line of sight.
+* The generated safe zone follows `MapLayout.HubZone` from x = -150 to 150 and z = -150 to 300. The north, east and west gates have interior baffles. The south garden path turns west toward the radio tower. The 16 lab plots now use individual elevations and door directions. Check the matching approaches with `tools/studio_campus_check.luau` in a generated Play session.
 * Tier gates: build a visible gate at each `WorldConfig.Connections` position. The real gate is the server's zone check, so a gap in your wall cannot skip it.
 * Boss arena: a flat floor at least `radius × 2` across (Rot King 88 studs), a wall ring with an entrance, and room to dodge the red slam circles.
 * Shortcut ends: a flat area at least 8 × 8 studs.

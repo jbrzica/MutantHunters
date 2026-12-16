@@ -6,9 +6,9 @@ Source of truth for progress. Legend:
 * ⬜ not built
 * ❌ blocked by something outside the repo (dashboard ids, live services)
 
-**No feature on this branch has run in Roblox Studio.** Roblox Studio is not available in the
-environment where this was built. Every 🟡 and every ✅ still needs the Studio checklist in
-docs/TEST_REPORT.md. A successful Rojo build is not proof of working gameplay.
+**Campus update, 2026-12-16.** The `feature/hub-visual-overhaul` branch has since run in local Studio.
+See `DEVELOPMENT_LOG.md` for exactly which controls, models and paths were checked with mock data.
+The foundation checklist and tooling below record the earlier baseline. Live-service and multiplayer checks remain open.
 
 Branch `feature/full-game-foundation`, stacked on `feature/world-progression-v03` (b3f1454), which is
 stacked on v0.2 `claude/friendly-cray-85b282` (9c0a86b). Nothing is merged; `main` is untouched.

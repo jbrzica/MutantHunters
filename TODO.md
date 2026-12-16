@@ -2,7 +2,15 @@
 
 Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers · **P2** = before public release · **P3** = later.
 
-## P0: final-design Studio session (nothing after Stage A has run in Studio)
+## Campus redesign, 2026-12-16
+
+- [x] Generate a terraced campus, three forest approaches, garden trail, higher terrain and connecting ramps.
+- [x] Add the institute, arena portal, animated displays, lab galleries, field suit and compact controls.
+- [x] Check the exported place in solo Studio with mock data, including the 38 routes in `tools/studio_campus_check.luau`.
+- [ ] Run a multi-client session for simultaneous arrivals, visitor access and ownership. Check small touch devices, gamepad fallback and frame times at full capacity.
+- [ ] Review the remaining Studio asset warning (203785492) on another installation. The literal ID is absent from the source and exported place.
+
+## P0: remaining final-design Studio checks
 - [ ] Stage G events: use the DEV panel to start each of the 5 events; check banner/TRACK, spawns, Exiled Signal prompt, Toxic Night lighting is restored, rewards arrive once, and everything is cleaned up at the end.
 - [ ] Stage G tutorial: a new player sees objective 1, steps advance, SKIP and Restart work and survive a rejoin.
 - [ ] Stage G settings/store/theme: windows fit on the smallest phone; store items say "Not available yet"; reduced motion removes the hit flash.

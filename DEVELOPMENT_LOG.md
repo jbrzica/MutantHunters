@@ -2,6 +2,24 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-16 — Terraced research campus
+
+### What changed
+* Extended the existing generated map on `feature/hub-visual-overhaul`. No save migration, new dependencies or paid assets. Kept the gameplay services, zone unlock checks, lab ownership and five interactive counters.
+* The generated arrival is on the promenade. A brief shoulder view frames the animated helix, first lab and arena. Respawns use the assigned lab. The owner marker and local door now find labs in `Runtime.PlayerBases`.
+* Added the southern gardens, a westbound radio trail, three forest approaches, and ascending terrain with adapted landmarks, canyons, routes, hazards and parkour. The decorative horizon echoes the concept, while the actual industrial region remains east and the crystal region west.
+* Added field-suit cosmetics, a new Spore Blaster appearance, six lab displays, two animated specimens, a five-slot HUD, MENU, and a compact RANKS panel sorted by level on the current server. The arena leaderboard is independent.
+* Project assets are generated from the source at Play. The default place opens with a bare edit view. A pre-existing authored World still takes priority in Auto mode.
+
+### Checks performed
+* 359 Luau tests passed. Luau LSP analysis of src returned no errors. Selene and StyLua checked the changed gameplay sources.
+* Opened the Rojo export in desktop Studio and used MCP in solo Play with MockStore. The 22 services started. Counted 16 complete labs, 5 station markers, 8 display anchors, 128 enemy and 129 capsule spawn markers.
+* Ran `tools/studio_campus_check.luau` in the server context. All 38 routes succeeded with a 2-stud radius, 5-stud high agent and jumping disabled. Also sampled Terrain on 14 paths and fixed overhanging rock at both canyon exits. A route result measures geometry only.
+* Clicked MENU, RANKS, close, and slot two to equip and unequip. Activated the arena prompt and observed the arena panel. Verified the camera offset resets, the owner door is passable, death respawns the player at the lab, and ReducedMotion pauses the helix.
+* Built and posed all 84 species-stage combinations in Studio, checked cosmetic collision flags and inspected real screenshots. Observed the 70-part field outfit on R15. A synthetic classic rig passed a repeat-fit and weld check. No full R6 playthrough.
+* The isolated MCP module context could not read the running MapService cache. Counts above were measured directly from live tagged instances. The Studio log also reports a content type mismatch for asset 203785492 during startup. The literal ID is absent from the source and the exported place.
+* Open checks include multiplayer ownership, a complete progression playthrough, phones, gamepads and performance at capacity. No live data, upload or publishing. The optional Lune smoke suite was not run.
+
 ## 2026-12-16: Final design, Stage H: codex, zone atmosphere, final docs and morning handoff
 Last stage of the FINAL MASTER PROMPT run. Start with docs/MORNING_HANDOFF.md.
 

@@ -1,4 +1,4 @@
-# World Design (v0.3, tiers 2-4 added in Stage E)
+# World Design (terraced campus)
 
 How the Mutant Hunters world fits together: topology, connections, height, the hub and its 16 labs, the cave, the reserved areas, extraction and where the world will grow.
 
@@ -14,7 +14,7 @@ Directions used in every doc and config: **-Z = north** ("up" on the developer s
 
 ```
                  [Reserved: CentralUpper]          [Reserved: UpperRight]
-                        TIER 4  (furthest north, y 60-600, floating islands)
+                        TIER 4  (furthest north, terraces at 80, 100, 120)
                           ^                ^
               T3_T4_Path  |                |  T2_T4_Alt (FUTURE, locked; same gate rules)
                           |                |
@@ -22,28 +22,28 @@ Directions used in every doc and config: **-Z = north** ("up" on the developer s
    (west, x<-420)         ^  T2_T3_Ridge     ^   (east, x>420)
                           |                  | T1_T2_Gate
                           +---- TIER 1 ------+
-                               (ring around the hub: C deep north, B middle, A around the hub)
+                               (C deep north, B middle, A on three sides)
                                     HUB (16 labs, safe)
                           CAVE NETWORK under Tier 1 (4 layers)
 ```
 
-| Area | Where | Bounds (min, max) | Built in v0.3 |
+| Area | Where | Bounds (min, max) | Generated world |
 |---|---|---|---|
-| Hub | lower centre | (-150, -20, -150) to (150, 250, 150) | yes |
-| Tier 1 Contaminated Forest | all around the hub | x -420..420, z -620..300 | yes |
-| Tier 2 | east | x 420..920 | landmarks + closed gate only |
-| Tier 3 | west | x -920..-420 | landmarks + closed gate only |
-| Tier 4 | furthest north and highest (y 60-600) | z -1250..-850 | floating islands + giant crystal, visible from T1 |
+| Hub | lower centre | (-150, -20, -150) to (150, 250, 300) | yes |
+| Tier 1 Contaminated Forest | north, east and west of the hub | x -420..420, z -620..300 | yes |
+| Tier 2 | east | x 420..920 | industrial plateau |
+| Tier 3 | west | x -920..-420 | crystal canyons |
+| Tier 4 | furthest north and highest (y 60-600) | z -1250..-850 | snow terraces and giant crystal |
 | Cave network | under Tier 1, y -18 to -215 | 4 layers | yes |
 
 ### World graph (`WorldConfig.Connections`)
 
 | Id | Kind | From → To | Status |
 |---|---|---|---|
-| Hub_T1_North / East / South / West | Open | Hub → T1 | 4 separate exits, one per hub side |
-| T1_T2_Gate | Gate | T1 → T2 | closed: Tier 2 not implemented |
-| T2_T3_Ridge | Gate | T2 → T3 (Northern Ridge) | closed |
-| T3_T4_Path | Gate | T3 → T4 | closed |
+| Hub_T1_North / East / South / West | Open | Hub → T1 | north, east, west and the westbound garden trail |
+| T1_T2_Gate | Gate | T1 → T2 | ascend from the deep plateau |
+| T2_T3_Ridge | Gate | T2 → T3 (Northern Ridge) | check destination unlock |
+| T3_T4_Path | Gate | T3 → T4 | check destination unlock |
 | T2_T4_Alt | AltGate | T2 → T4 | FUTURE, locked |
 | Cave_T1_Main | Cave | T1 → Cave | open (entrance at (240, 0, -270), region A) |
 | Cave_T1_Sinkhole | Cave | T1 → Cave | open, hidden (behind the waterfall area, (-240, 0, -140)) |
@@ -56,28 +56,29 @@ Directions used in every doc and config: **-Z = north** ("up" on the developer s
 
 * Hub and T1 Outer/Inner: y = 0.
 * T1 Deep plateau (region C): y = 16, reached by three ramps (west trail, central bridge, east ravine). The Rot King arena is on the plateau.
-* T4: y 60+ (floating islands and a giant crystal), visible from Tier 1 as the long-term goal.
+* T2 rises to 40 from the east road at z = -540. The ridge climbs west to T3 at 64. Each crystal canyon drops to 50.
+* The summit trail at x = -490 leads north to the first terrace at 80. The next two terraces are at 100 and 120.
+* Distant scenery on the north wall frames the arrival view. The panorama puts the factory on the left and crystals on the right. Follow the marked paths to the actual playable areas in the east and west.
 * Cave: layer 1 floor y -50, layer 2 -95, layer 3 -140 (collapse pit -165), layer 4 -190.
 
 ## The hub
 
-* 300 × 300 studs, walls 12 studs high, **one exit in the middle of every side** (28 studs wide).
-* A **baffle wall** 55 studs inside each exit blocks straight lines of sight from outside deep into the hub (no ranged sniping into the plaza). The lane between the labs and the baffle stays open.
-* A neon **safe line** and signs on each exit ("SAFE HUB - No PvP inside" outside, "TIER 1 ... DANGER" inside).
-* No PvP and no NPC damage in the hub (enemies never target players in safe zones and never enter them).
-* **16 labs** on the perimeter, 4 per side, doors facing the plaza. Labs 1-4 north, 5-8 east, 9-12 south, 13-16 west. Plot size 40, building 36.
-* **Stations are grouped.** Gear on the west of the plaza (Weapons & Armor, Backpacks, Enchantments), economy on the east (Scientists, Sell Station, Leaderboards). The Quest Center (north-west) and Mutant Index (south-east) are reserved plots with a sign.
+* The 300 × 300 plaza leads to safe gardens in the south. The safe zone extends to z = 300. Three 28-stud gates and their baffles lead into the forest. The radio trail runs west through x = -150 at z = 235.
+* Each player arrives on the promenade facing the Institute. Respawning places the player in their assigned lab. The generated view releases its shoulder offset as the player moves, zooms or turns.
+* **16 labs** occupy staggered plots and terraces from y = 0 to 12. Each building is 36 studs wide. Use `MapLayout.GetLabPlacement` for the center and door direction. The runtime labs live under `Workspace.Runtime.PlayerBases`.
+* Gear, Backpacks and Enchantments are in the west. Scientists and Sell Station are in the east. The portal opens the arena panel. MENU provides the journal and codex. RANKS sorts current players by level and shows coins. Arena rating is separate.
+* The institute, animated creatures in the gardens and lab windows, and field suit are visual. The existing server services still own inventory, research, currency, combat and progression.
 * Visitors can't steal: labs keep the v0.2 rules (owner-only deposit pad, door control, only the owner's capsules are stored).
 
 ## Tier 1 regions
 
 | Region | Name | Where | Recommended levels | Ground |
 |---|---|---|---|---|
-| A | Outer Forest | the ring right around the hub | 1-3 | grass |
+| A | Outer Forest | west, north and east of the campus | 1-3 | grass |
 | B | Inner Forest | north band + west/east strips | 4-7 | leafy grass, giant mushrooms |
 | C | Deep Forest | the northern plateau, z -620..-460 | 8-10 | mud, crystals |
 
-Region A surrounds the hub on **all** sides, including behind it (south). Difficulty grows going north and outward. Zones are checked C, then B, then A, so the deeper box wins where they touch. Scaling is in ZONE_BALANCE.md.
+The central southern approach belongs to the safe gardens. Region A runs along both sides of those gardens. Difficulty grows going north and outward. Zones are checked C, then B, then A, so the deeper box wins where they touch. Scaling is in ZONE_BALANCE.md.
 
 Landmarks on the surface: the **Radio Tower** (south-west, quest parkour), the **Waterfall** (west, near the hidden sinkhole), the **Central Bridge** over the river, the **Spore Matriarch** clearing (region B, west), the **Rot King arena** (region C, centre north) and two **guardian plinths** (B east, C west).
 
