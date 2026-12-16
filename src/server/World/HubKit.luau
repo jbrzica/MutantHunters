@@ -39,7 +39,7 @@ local function reactor(parent: Instance)
 	drum(p, o * cf(0, 3.95, 0), 34.6, 0.38, ivory)
 	drum(p, o * cf(0, 4.6, 0), 25, 1.2, steel, metal, true)
 	drum(p, o * cf(0, 24, 0), 18, 38, rgb(44, 238, 199), Enum.Material.Glass, true).Transparency = 0.58
-	drum(p, o * cf(0, 24, 0), 15, 37, rgb(21, 218, 191), neon).Transparency = 0.68
+	drum(p, o * cf(0, 24, 0), 16, 37, rgb(41, 234, 172), neon).Transparency = 0.57
 	for _, y in { 5.5, 42 } do
 		drum(p, o * cf(0, y, 0), 22, 1.6, steel, metal)
 		drum(p, o * cf(0, y + 1, 0), 20, 0.35, aqua, neon)
@@ -74,20 +74,33 @@ local function reactor(parent: Instance)
 	end
 	for i = 0, 47 do
 		for _, side in { -1, 1 } do
-			rod(p, strand(i, side), strand(i + 1, side), 0.6, rgb(170, 255, 220), neon)
+			rod(p, strand(i, side), strand(i + 1, side), 0.74, rgb(188, 255, 221), neon)
 		end
 		if i % 2 == 0 then
 			rod(p, strand(i, 1), strand(i, -1), 0.23, aqua, neon)
 		end
+	end
+	for j = 1, 28 do
+		local y = 8 + (j * 7.38) % 32
+		local fleck = o * rot(0, j * 2.39, 0) * cf(0, y, 7.15)
+		local glint = part(p, "Plasma", fleck, v(0.19, 0.28 + j % 3 * 0.15, 0.19), rgb(185, 255, 209), neon)
+		glint.Shape = Enum.PartType.Ball
 	end
 	for i = 0, 1 do
 		local f = o * rot(0, i * math.pi, 0)
 		stairs(p, f * cf(0, 0, 16.6), 11, 8)
 		part(p, "AccessBay", f * cf(0, 8.5, 10.5), v(9, 8.5, 4), steel, metal, true)
 		for _, s in { -1, 1 } do
-			part(p, "Seal", f * cf(s * 1.72, 8.3, 12.65), v(3.3, 7.5, 0.4), teal, metal)
+			part(p, "Seal", f * cf(s * 1.72, 8.3, 12.65), v(3.3, 7.5, 0.4), rgb(38, 155, 153), metal)
 			part(p, "Rib", f * cf(s * 3.65, 8.3, 12.85), v(0.28, 6, 0.25), aqua, neon)
 			part(p, "Handle", f * cf(s * 0.45, 8, 12.95), v(0.3, 2, 0.4), dark)
+		end
+		for _, sign in { -1, 1 } do
+			local garden = f * rot(0, sign * 0.71, 0) * cf(0, 4.35, 15)
+			part(p, "Planter", garden, v(7, 1.3, 4), ivory, metal)
+			Flora.tuft(p, garden * cf(1, 0.66, 0), 2.6, i + 1, true)
+			Flora.tuft(p, garden * cf(-1, 0.66, 0), 2, i + 3, true)
+			Flora.vine(p, garden * cf(0, 0.6, 2.1), 1.25)
 		end
 		part(p, "Nameplate", f * cf(0, 16, 13.3), v(18, 5, 1.05), dark)
 		badge(p, f * cf(0, 16, 13.97), size(15, 4.4), "MUTANT\nHUNTERS", ivory, dark)
@@ -111,7 +124,7 @@ end
 
 local function portal(parent: Instance)
 	local p = group(parent, "Arena Gate")
-	local o = cf(42, 0, -42) * rot(0, -0.55, 0)
+	local o = cf(46, 0, -41) * rot(0, -0.55, 0)
 	local mid = o * cf(0, 11, 0)
 	drum(p, o * cf(0, 1.34, 0), 29, 2.2, steel, metal, true)
 	drum(p, o * cf(0, 2.5, 0), 29.3, 0.24, ivory)
@@ -144,6 +157,16 @@ local function portal(parent: Instance)
 	end
 end
 
+-- The client builds displays only while they are in view of the campus. They have no owner,
+-- inventory, hitbox or server-side simulation, and do not count as lab assignments.
+local function specimen(p: Instance, origin: CFrame, species: string, scale: number)
+	local anchor = part(p, "SpecimenAnchor", origin, v(0.1, 0.1, 0.1), slate)
+	anchor.Transparency = 1
+	anchor:SetAttribute("Specimen", species)
+	anchor:SetAttribute("DisplayScale", scale)
+	anchor:AddTag("MH_CampusDisplay")
+end
+
 local function exhibit(parent: Instance, x: number, z: number, id: string, angle: number)
 	local p = group(parent, "Discovery_" .. id)
 	local o = cf(x, 0, z)
@@ -152,17 +175,15 @@ local function exhibit(parent: Instance, x: number, z: number, id: string, angle
 	drum(p, o * cf(0, 2, 0), 12, 0.2, rgb(93, 126, 60), Enum.Material.Grass)
 	local f = o * rot(0, angle, 0)
 	part(p, "Outcrop", f * cf(0, 2.3, 0), v(6.3, 1.5, 7.2), rgb(115, 106, 100), Enum.Material.Rock, true)
-	local animal = Creatures.build(id, { Stage = 3, Scale = 1.57 })
-	animal:PivotTo(f * cf(0, 3.05, 0))
-	animal.Parent = p
+	specimen(p, f * cf(0, 3.05, 0), id, if id == "STORMREND" then 1.53 else 2.12)
 	for i = 1, 8 do
 		local a = o * rot(0, i * math.pi / 4, 0)
 		Flora.tuft(p, a * cf(0, 2.1, 5), 1.4, i, true)
 		part(p, "RailPost", a * cf(0, 2.6, 6.52), v(0.24, 2.5, 0.24), steel)
 		rod(p, a * v(0, 3.75, 6.52), a * rot(0, math.pi / 4, 0) * v(0, 3.75, 6.52), 0.19, slate, metal)
 	end
-	local terminal = o * rot(0, -0.7, 0) * cf(0, 2.2, 7)
-	part(p, "Terminal", terminal, v(3.9, 4, 1.4), slate, metal)
+	local terminal = o * rot(0, -0.7, 0) * cf(0, 1.65, 7)
+	part(p, "Terminal", terminal, v(3.9, 2.95, 1.4), slate, metal)
 	badge(p, terminal * cf(0, 0.65, 0.78), size(3.65, 1.45), string.upper(Creatures.stageName(id, 3)), aqua)
 	part(p, "Indicator", terminal * cf(0, -0.5, 0.75), v(2.2, 0.1, 0.15), aqua, neon)
 end
@@ -231,14 +252,13 @@ function Kit.plaza(parent: Instance)
 			cf(-28, 0, 56),
 			cf(24, 0, -19),
 			cf(29, 0, 56),
-			cf(-29, 0, -43),
-			cf(-56, 0, -63),
+			cf(-68, 0, -51),
 			cf(78, 0, -70),
 			cf(82, 0, 11),
-			cf(-67, 0, -18),
+			cf(-72, 0, -14),
 			cf(24, 0, 81),
 			cf(-22, 0, 85),
-			cf(-91, 0, -65),
+			cf(-92, 0, -65),
 			cf(17, 0, -58),
 			cf(86, 0, 114),
 			cf(-92, 0, 132),
@@ -247,8 +267,8 @@ function Kit.plaza(parent: Instance)
 		Flora.planter(parent, o, i, i ~= 2 and i ~= 4)
 	end
 	Grounds.plant(parent)
-	exhibit(parent, 19, 12, "VOLTKIT", 2.13)
-	exhibit(parent, 24, 27, "PEBBLEHORN", 1.94)
+	exhibit(parent, 16, 13, "STORMREND", 2.1)
+	exhibit(parent, 22, 27, "PEBBLEHORN", 2.26)
 	reactor(parent)
 	portal(parent)
 end
@@ -307,28 +327,66 @@ function Kit.lab(p: Instance, o: CFrame, s: number, h: number)
 	Grounds.sides(p, o)
 	local r = s / 2
 	local id = tonumber(p:GetAttribute("LabIndex")) or 1
-	local alt = if id % 2 == 0 then 4 else 0
+	local alt = if id % 2 == 0 or id == 1 then 4 else 0
 	local roof = o * cf(0, h, 0)
 	part(p, "Roof", roof * cf(0, 0.5, 0), v(s + 2, 1, s + 2), steel, metal, true)
 	part(p, "Crown", roof * cf(0, 1.4, -2), v(s - 3, 1, s - 5), ivory)
 	part(p, "Canopy", roof * cf(0, -0.6, r + 1), v(s + 1, 1, 5), slate, metal)
 	part(p, "Guide", roof * cf(0, -1.2, r + 3.45), v(s - 2, 0.25, 0.25), aqua, neon)
 	local top = roof * cf(0, 2, 1)
+	local exhibits: { [number]: string } = {
+		[1] = "VOLTKIT",
+		[2] = "LUMIFIN",
+		[3] = "CINDERJAW",
+		[8] = "APEX_RAPTOR",
+		[9] = "VINESHELL",
+		[12] = "PEBBLEHORN",
+	}
+	local species = exhibits[id]
 	local height = 9 + alt
-	part(p, "Penthouse", top * cf(0, height / 2, -1), v(28, height, 24), steel, metal)
+	local recess = if species then 4.5 else 0
+	part(p, "Penthouse", top * cf(0, height / 2, -1 - recess / 2), v(28, height, 24 - recess), steel, metal)
 	part(
 		p,
 		"UpperGlass",
-		top * cf(0, height / 2, 11.1),
+		top * cf(0, height / 2, 11.1 - recess),
 		v(24, height - 1, 0.38),
 		rgb(29, 106, 135),
 		Enum.Material.Glass
 	)
-	part(p, "Eave", top * cf(0, height, 0), v(27, 1.4, 26), ivory)
+	part(p, "Eave", top * cf(0, height, 0), v(27, 1.4, if species then 30 else 26), ivory)
 	part(p, "LabBand", top * cf(0, height - 1, 12), v(23, 0.32, 0.5), aqua, neon)
-	badge(p, top * cf(0, height, 13.2), size(12, 2.85), string.format("LAB  %02d", id))
+	badge(p, top * cf(0, height, if species then 15.36 else 13.2), size(12, 2.85), string.format("LAB  %02d", id))
+	if species then
+		specimen(
+			p,
+			top * cf(0, 0.6, 11.02) * rot(0, if id % 2 == 1 then -1.96 else 1.96, 0),
+			species,
+			if height > 10 then 2.25 else 1.63
+		)
+		part(
+			p,
+			"Vivarium",
+			top * cf(0, height / 2, 15.2),
+			v(24, height - 0.8, 0.16),
+			rgb(95, 230, 240),
+			Enum.Material.Glass
+		).Transparency =
+			0.82
+		part(p, "Backdrop", top * cf(0, height / 2, 6.97), v(21, height - 2, 0.15), rgb(39, 155, 188), neon).Transparency =
+			0.63
+		part(p, "Habitat", top * cf(0, 0, 10), v(24, 1, 7), steel)
+		for _, sign in { -1, 1 } do
+			part(p, "Light", top * cf(sign * 7, height - 0.84, 12), v(6, 0.42, 0.7), aqua, neon)
+			Flora.tuft(p, top * cf(sign * 8.6, 0.48, 12), 3.12, id, true)
+			Flora.vine(p, top * cf(sign * 11, 0, 15.7), 1.75)
+		end
+	end
 	for j = -1, 1 do
-		part(p, "Mullion", top * cf(j * 6, height / 2, 11.46), v(0.42, height, 0.6), dark)
+		if species and j == 0 then
+			continue
+		end
+		part(p, "Mullion", top * cf(j * (if species then 11 else 6), height / 2, 11.46), v(0.42, height, 0.6), dark)
 	end
 	part(p, "Balcony", top * cf(0, 0, 12.7), v(29, 0.6, 6), slate, metal)
 	part(p, "Railing", top * cf(0, 1.65, 15), v(28, 0.18, 0.22), steel)

@@ -130,6 +130,12 @@ function Suit.fit(character: Model)
 			shell(leg, "LegBand", cf(0, -q.Y * 0.16, 0), v(q.X + 0.075, 0.16 * scale, q.Z + 0.1), trim)
 			shell(leg, "Pocket", cf(s * (q.X * 0.5 + 0.09), 0.12, -0.1), v(0.23, 0.48, 0.56) * scale, cloth)
 		end
+		local foot = character:FindFirstChild(name .. "Foot")
+		if foot and foot:IsA("BasePart") then
+			local q = foot.Size
+			shell(foot, "Hiker", cf(0, 0.035, 0), q + v(0.05, 0.08, 0.08), graphite)
+			shell(foot, "Sole", cf(0, -q.Y * 0.4, 0), v(q.X + 0.07, 0.13 * scale, q.Z + 0.11), trim)
+		end
 		if shin then
 			local q = shin.Size
 			local h = if shin == leg then q.Y * 0.35 else q.Y
@@ -174,7 +180,7 @@ function Suit.fit(character: Model)
 		pack("Gauge", cf(s * 0.74, 0.21, 0.47), v(0.08, 0.27, 0.055), cyan, neon)
 		pack("Tab", cf(s * 0.61, 0.66, 0.5), v(0.195, 0.17, 0.14), gold)
 	end
-	local canister = cf(-0.48, -0.77, 0.69) * rot(0, 0, -0.18)
+	local canister = cf(-0.59, -0.72, 0.77) * rot(0, 0, -0.18)
 	local function ring(y: number, h: number, d: number, col: Color3, mat: Enum.Material): Part
 		return pack(
 			"Sample",
@@ -186,7 +192,21 @@ function Suit.fit(character: Model)
 		)
 	end
 	ring(0, 0.8, 0.68, cyan, Enum.Material.Glass).Transparency = 0.47
-	ring(0, 0.61, 0.38, cyan, neon)
+	ring(0, 0.61, 0.49, rgb(27, 139, 145), metal)
+	pack(
+		"Embryo",
+		canister * cf(0, 0.025, 0.26) * rot(0, 0, -0.46),
+		v(0.26, 0.32, 0.13),
+		cyan,
+		neon,
+		Enum.PartType.Ball
+	)
+	pack("Tail", canister * cf(0.12, -0.119, 0.26) * rot(0, 0, 0.79), v(0.066, 0.23, 0.055), cyan, neon)
+	for _, s in { -1, 1 } do
+		pack("Latch", cf(s * 0.47, -0.44, 0.535), v(0.2, 0.32, 0.11), trim, metal)
+		pack("Grip", cf(s * 0.32, 0.94, 0.23), v(0.11, 0.24, 0.1), graphite, metal)
+	end
+	pack("Handle", cf(0, 1.05, 0.23), v(0.74, 0.1, 0.1), trim, metal)
 	for _, s in { -1, 1 } do
 		ring(0.42 * s, 0.18, 0.77, trim, metal)
 		ring(0.315 * s, 0.047, 0.74, cyan, neon)

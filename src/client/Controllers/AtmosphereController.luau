@@ -60,13 +60,14 @@ function AtmosphereController.Start()
 		-- A single initial viewpoint, never a camera lock or a respawn override.
 		for _ = 1, 50 do
 			if character:GetAttribute("CampusArrival") then
+				task.wait(0.28) -- allow Roblox to attach its default camera to the new humanoid
 				local camera = workspace.CurrentCamera
 				local root = character:FindFirstChild("HumanoidRootPart")
 				if camera and root and root:IsA("BasePart") and player.Character == character then
 					local point = root.Position
 					if (point - Vector3.new(0, 3, 46)).Magnitude < 12 then
 						camera.CFrame =
-							CFrame.lookAt(point + Vector3.new(1.6, 2.1, 10.8), point + Vector3.new(1.6, 3.8, -42))
+							CFrame.lookAt(point + Vector3.new(1.6, 2.45, 11.6), point + Vector3.new(1.6, 9.2, -42))
 					end
 				end
 				return

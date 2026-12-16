@@ -190,14 +190,14 @@ export type AtmosphereInfo = {
 }
 BiomeConfig.Atmosphere = {
 	[0] = {
-		Density = 0.19,
-		Haze = 0.85,
+		Density = 0.265,
+		Haze = 1.36,
 		Glare = 0.09,
 		Color = { 199, 210, 214 },
 		Decay = { 106, 112, 125 },
 		Tint = { 255, 249, 246 },
 		Saturation = 0.12,
-		Contrast = 0.045,
+		Contrast = 0.018,
 	},
 	[1] = {
 		Density = 0.33,

@@ -327,9 +327,9 @@ local function buildTier1Terrain()
 		local length = math.sqrt(rise * rise + run * run) + 6
 		local cf = CFrame.new(x, rise / 2 - 3, -460 + run / 2) * CFrame.Angles(angle, 0, 0)
 		fillOriented(cf, Vector3.new(24, 6, length), Enum.Material.Ground)
+		keepClear(Vector3.new(x, 0, -430), 35)
 	end
-	-- Boundary mountains (the playable edge). Tiers 2-4 are not built yet, so the edge is closed;
-	-- the gate structures show where the future routes go.
+	-- The east gate is cut through the boundary by TierWorld once both plateaux exist.
 	local b = t1.Bounds
 	local thick = 40
 	fillBox(
@@ -365,6 +365,11 @@ local function buildTier1Terrain()
 			else rng:NextNumber(b.Min[3], b.Max[3])
 		fillBall(Vector3.new(px, WALL_HEIGHT - 5, pz), rng:NextNumber(25, 45), Enum.Material.Rock)
 	end
+	-- A walkable forest track in the same terrain as the forest floor. Breaks at the bridge.
+	for z = -360, -160, 16 do
+		local offset = math.sin(z / 31) * 2
+		fillBox(Vector3.new(-6 + offset, -5, z - 8), Vector3.new(6 + offset, 0, z + 8), Enum.Material.Ground)
+	end
 	-- Contaminated river across the Inner forest (north band), crossed by the central bridge and two fords
 	fillBox(Vector3.new(b.Min[1], -6, -392), Vector3.new(b.Max[1], 0, -372), Enum.Material.Air)
 	fillBox(Vector3.new(b.Min[1], -6, -392), Vector3.new(b.Max[1], -1.5, -372), Enum.Material.Water)
@@ -388,6 +393,7 @@ local function buildTier1Features(t1Folder: Instance)
 		Material = Enum.Material.WoodPlanks,
 		Parent = paths,
 	})
+	Flora.trail(paths)
 	-- Path markings for the extraction routes
 	for _, route in WorldConfig.ExtractionRoutes do
 		local points = route.Waypoints
@@ -469,6 +475,9 @@ local function buildTier1Features(t1Folder: Instance)
 	})
 	keepClear(Vector3.new(-200, 0, 230), 24) -- radio tower climb
 	keepClear(Vector3.new(-400, 0, -96), 26) -- waterfall + secret climb
+	for z = -370, -150, 18 do
+		keepClear(Vector3.new(0, 0, z), 13)
+	end
 	keepClear(Vector3.new(0, 0, -382), 22) -- central bridge
 end
 
@@ -723,7 +732,7 @@ local function buildVegetation(t1Folder: Instance)
 	local b = WorldConfig.Tiers[1].Bounds
 	local placed, tries = 0, 0
 	local hub = MapLayout.HubZone
-	while placed < 130 and tries < 4000 do
+	while placed < 222 and tries < 4000 do
 		tries += 1
 		local x = rng:NextNumber(b.Min[1] + 12, b.Max[1] - 12)
 		local z = rng:NextNumber(b.Min[3] + 12, b.Max[3] - 12)
@@ -775,7 +784,7 @@ local function buildVegetation(t1Folder: Instance)
 					Parent = trees,
 				})
 			else
-				local height = rng:NextNumber(12, 22)
+				local height = rng:NextNumber(14, 30)
 				local width = rng:NextNumber(1.6, 2.6)
 				Build.part({
 					Name = "Trunk",
@@ -787,14 +796,19 @@ local function buildVegetation(t1Folder: Instance)
 					Parent = trees,
 				})
 				if region ~= "C" then
-					local canopy = rng:NextNumber(9, 15)
+					local canopy = rng:NextNumber(15, 25)
 					Flora.crown(
 						trees,
 						CFrame.new(p + Vector3.new(0, height, 0)),
 						canopy,
-						Color3.fromHSV(rng:NextNumber(0.2, 0.3), 0.6, rng:NextNumber(0.35, 0.55)),
-						false
+						Color3.fromHSV(rng:NextNumber(0.17, 0.34), 0.63, rng:NextNumber(0.4, 0.69)),
+						placed % 4 == 0
 					)
+				else
+					Flora.fir(trees, CFrame.new(p), height * 1.4)
+				end
+				if placed % 2 == 0 then
+					Flora.tuft(trees, CFrame.new(p + Vector3.new(2, 0, 1)), 2.8, placed, placed % 4 == 0)
 				end
 			end
 			table.insert(avoid, p)
@@ -1445,14 +1459,14 @@ function WorldGenerator.generate(terrainAllowed: boolean): Model
 	local sun = game:GetService("Lighting")
 	sun.GlobalShadows = true
 	sun.ShadowSoftness = 0.28
-	sun.OutdoorAmbient = Color3.fromRGB(143, 149, 165)
-	sun.Ambient = Color3.fromRGB(103, 108, 124)
+	sun.OutdoorAmbient = Color3.fromRGB(159, 164, 183)
+	sun.Ambient = Color3.fromRGB(126, 128, 148)
 	sun.EnvironmentDiffuseScale = 0.42
 	sun.EnvironmentSpecularScale = 0.35
-	sun.Brightness = 2.35
+	sun.Brightness = 2.64
 	sun.ClockTime = 14.7
 	sun.GeographicLatitude = 28
-	sun.ExposureCompensation = 0.08
+	sun.ExposureCompensation = 0.23
 
 	avoid = {}
 	clearAreas = {}

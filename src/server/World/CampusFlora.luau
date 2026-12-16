@@ -21,7 +21,7 @@ function Flora.crown(p: Instance, o: CFrame, width: number, shade: Color3, rich:
 		local reach = if i == layers then 0 else width * (0.55 - 0.31 * t)
 		local height = width * (t * 0.43 - 0.1)
 		local d = width * (0.69 + 0.14 * math.cos(3 * i))
-		if rich and i <= 4 then
+		if (rich and i <= 4) or (not rich and i <= 2) then
 			rod(p, branch * v(0, -width * 0.4, 0), branch * v(0, height, reach), width * 0.08, bark, Enum.Material.Wood)
 		end
 		local b = part(
@@ -40,7 +40,7 @@ function Flora.tree(p: Instance, o: CFrame, height: number, shade: Color3)
 	local top = f * v(1.6, height, 0)
 	rod(p, f.Position, f * v(0, height * 0.44, 0), height * 0.14, bark, Enum.Material.Wood)
 	rod(p, f * v(0, height * 0.4, 0), top, height * 0.105, bark, Enum.Material.Wood)
-	Flora.crown(p, cf(top), height * 0.87, shade, true)
+	Flora.crown(p, cf(top), height * 1.03, shade, true)
 end
 
 function Flora.tuft(p: Instance, o: CFrame, k: number, seed: number, flower: boolean)
@@ -116,7 +116,7 @@ local function slope(p: Instance, o: CFrame, w: number, h: number, depth: number
 	end
 end
 
-local function fir(p: Instance, o: CFrame, h: number)
+function Flora.fir(p: Instance, o: CFrame, h: number)
 	rod(p, o.Position, o * v(0, h * 0.8, 0), h * 0.085, bark)
 	for j = 0, 2 do
 		local d = h * (0.55 - 0.105 * j)
@@ -162,20 +162,63 @@ local function geode(p: Instance, o: CFrame)
 	end
 end
 
+function Flora.trail(paths: Instance)
+	local p = group(paths, "Survey Trail")
+	for _, s in { -1, 1 } do
+		local rail = cf(s * 6.92, 2.64, -382)
+		part(p, "Rail", rail, v(0.42, 0.44, 36), bark, Enum.Material.Wood)
+		part(p, "Guide", rail * cf(-0.2 * s, 0, 0), v(0.08, 0.18, 36), aqua, neon)
+		for i = -2, 2 do
+			local post = cf(6.88 * s, 1.3, -382 + i * 8.6)
+			part(p, "Timber", post, v(0.75, 4.2, 0.75), bark, Enum.Material.Wood)
+			part(p, "Band", post * cf(0, 1.53, 0), v(0.82, 0.38, 0.82), gold)
+		end
+		for i = 0, 8 do
+			local pos = cf(s * (9 + math.sin(1.7 * i)), 0, -171 - 22 * i)
+			Flora.tuft(p, pos, 2.7, i + 4, true)
+			if i % 3 == 0 then
+				part(p, "Waymarker", pos * cf(0, 2.12, 0), v(1.1, 4.7, 1.1), slate, metal)
+				part(p, "Beam", pos * cf(0, 4.15, 0), v(1.25, 0.54, 1.25), aqua, neon)
+				part(p, "Cap", pos * cf(0, 4.62, 0), v(1.4, 0.46, 1.4), gold)
+			end
+		end
+	end
+end
+
 function Flora.horizon(world: Instance)
 	local p = group(world, "NorthernRange")
 	for i = -4, 4 do
 		local h = if i == 2 then 360 else 145 + math.abs(math.sin(i * 1.73)) * 98
 		local f = cf(i * 85, 50, -651)
-		slope(p, f, 117, h, 12, rgb(73, 98, 141), 0.34)
-		slope(p, f * cf(-26, 0, 9), 67, h * 0.72, 9, rgb(85, 106, 138), 0.24)
-		slope(p, f * cf(15, 0, 16), 57, h * 0.58, 6, rgb(66, 90, 110), 0.09)
+		slope(p, f, if i == 2 then 216 else 146, h, 12, rgb(88, 123, 168), 0.38)
+		slope(p, f * cf(-26, 0, 9), 98, h * 0.8, 9, rgb(87, 124, 164), 0.32)
+		slope(p, f * cf(15, 0, 16), 96, h * 0.64, 6, rgb(74, 109, 136), 0.14)
 		for j = 0, 3 do
 			local y = 70 + math.sin(i * 1.87 + j * 0.64) * 28
 			local base = f * cf(j * 22 - 34, y * 0.5, 24)
 			part(p, "Foothill", base * rot(0.02, 0.07, 0.07), v(31, y, 12), rgb(74, 114, 80), Enum.Material.Rock)
-			fir(p, base * cf(0, y * 0.5 - 5, 0), 28 + 7 * math.cos(j * i))
+			Flora.fir(p, base * cf(0, y * 0.5 - 5, 0), 28 + 7 * math.cos(j * i))
 		end
+	end
+	-- Snow shelves interrupt the straight edges of the peak. The falls descend to
+	-- the rock boundary, behind the playable forest and in front of the ridge path.
+	for i = -3, 3 do
+		local f = cf(170 + i * 25, 145, -636)
+		local h = 218 - math.abs(i) * 23 + 12 * math.sin(1.65 * i)
+		slope(p, f, 65, h, 6, rgb(97, 129, 169), 0.27 + 0.06 * math.cos(1.4 * i))
+	end
+	for i = 0, 6 do
+		local h = 105 + 8 * math.cos(i * 1.6)
+		local flow = cf(205 + i * 6, 71 + h * 0.5, -620) * rot(0, 0, 0.024 * math.sin(i))
+		part(
+			p,
+			"Waterfall",
+			flow,
+			v(8, h, 3),
+			if i % 2 == 0 then rgb(115, 192, 226) else rgb(168, 222, 247),
+			Enum.Material.Ice
+		)
+		part(p, "Spray", flow * cf(-2, 0, 1.61), v(0.76, h, 0.4), ivory, neon).Transparency = 0.36
 	end
 	local summit = cf(170, 409, -651)
 	drum(p, summit * cf(0, 12, 0), 12, 30, steel, metal)
@@ -183,16 +226,16 @@ function Flora.horizon(world: Instance)
 	A.rim(p, summit * cf(0, 20, 0), 26, 1, 1, 16, aqua, neon)
 	-- Visible frontier installations above the passes. Real routes wind around the cliffs.
 	for _, s in { -1, 1 } do
-		local f = cf(s * 320, 62, -646)
+		local f = cf(s * 329, 62, -646)
 		for i = -3, 3 do
-			local h = 141 + math.cos(i * 2.7) * 16
+			local h = 132 + math.cos(i * 2.7) * 11
 			local foot = f * cf(i * 32, h * 0.5, 0)
 			part(
 				p,
 				"Terrace",
 				foot * rot(0.05, 0.06, 0.05),
 				v(38, h, 21),
-				if s < 0 then rgb(115, 81, 69) else rgb(88, 74, 118),
+				if s < 0 then rgb(154, 105, 80) else rgb(122, 94, 155),
 				Enum.Material.Rock
 			)
 			part(
@@ -214,9 +257,9 @@ function Flora.horizon(world: Instance)
 			if (i ~= 6 or s > 0) and (i ~= 0 or s < 0) then
 				local f = cf(437 * s, 45, z) * rot(0, -s * math.pi / 2, 0)
 				local height = 65 + 47 * math.sin(i * 2.1) ^ 2
-				slope(p, f, 70, height, 17, rgb(84, 101, 108), 0)
+				slope(p, f, 104, height, 17, rgb(84, 101, 108), 0)
 				if i % 2 == 0 then
-					fir(p, f * cf(0, height * 0.72, 12), 29)
+					Flora.fir(p, f * cf(-22, height * 0.48, 6), 29)
 				end
 			end
 		end

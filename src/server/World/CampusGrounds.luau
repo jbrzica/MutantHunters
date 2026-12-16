@@ -97,7 +97,7 @@ function Grounds.plant(parent: Instance)
 			part(p, "Bollard", f * cf(0, 1.85, 0), v(0.55, 3.2, 0.55), slate)
 			part(p, "Beacon", f * cf(0, 3.22, 0), v(0.61, 0.44, 0.61), aqua, neon)
 		end
-		for i = 0, 3 do
+		for i = 0, 2 do
 			local f = cf(s * (24 + i * 12), 0, -71 + (i % 2) * 4)
 			Flora.tree(p, f, 18 + i * 2, rgb(93, 143, 54))
 		end
@@ -106,7 +106,7 @@ function Grounds.plant(parent: Instance)
 	Flora.tree(p, cf(22, 0, 45), 21, rgb(69, 135, 75))
 	causeway(p, v(-61, 20, -90), v(96, 20, -90))
 
-	ranger(p, cf(13, 0, 5) * rot(0, -0.65, 0), ivory)
-	ranger(p, cf(-31, 0, 15) * rot(0, 1.35, 0), rgb(230, 144, 46))
+	ranger(p, cf(11, 0, 4) * rot(0, -0.65, 0), ivory)
+	ranger(p, cf(-18, 0, 8) * rot(0, 1.35, 0), rgb(230, 144, 46))
 end
 return Grounds

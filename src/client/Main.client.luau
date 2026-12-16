@@ -23,6 +23,7 @@ local ORDER = {
 	"LabController",
 	"JournalController",
 	"CompanionController",
+	"CampusDisplayController",
 	"ArenaController",
 	"BossBarController",
 	"EventController",

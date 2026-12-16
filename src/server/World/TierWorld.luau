@@ -305,7 +305,17 @@ local function tier3(ctx: Context, parent: Instance)
 	wall(ctx, x1 - 20, z1 - 20, trail.Min[1] - 20, z1) -- north, open where the trail starts
 	for _ = 1, 16 do
 		local p = Vector3.new(ctx.rng:NextNumber(x1, x2 - 60), ctx.wallHeight - 8, z2 + 8)
-		ctx.fillBall(p, ctx.rng:NextNumber(18, 28), Enum.Material.Slate)
+		local r = ctx.rng:NextNumber(18, 28)
+		-- A boulder can overhang the end of the ramp even after its footprint has been cut.
+		local atExit = false
+		for _, canyon in WorldConfig.Canyons do
+			if math.abs(canyon.X - p.X) < r + canyon.Width + 6 then
+				atExit = true
+			end
+		end
+		if not atExit then
+			ctx.fillBall(p, r, Enum.Material.Slate)
+		end
 	end
 	local deco = ctx.folder("Scenery", parent)
 	-- Canyons with research bridges; a ramp out at the south end of each

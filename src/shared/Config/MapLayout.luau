@@ -45,32 +45,32 @@ MapLayout.Hub = {
 		{
 			Id = "WeaponShop",
 			Title = "GEAR",
-			Position = { -23, 0, 25 },
+			Position = { -27, 0, 22 },
 			Panel = "Shop",
 			Color = { 200, 120, 40 },
 		},
 		{
 			Id = "BackpackShop",
 			Title = "BACKPACKS",
-			Position = { -49, 0, 1 },
+			Position = { -55, 0, 13 },
 			Panel = "Gear",
 			Color = { 90, 160, 220 },
 		},
 		{
 			Id = "EnchantStation",
 			Title = "ENCHANTMENTS",
-			Position = { -48, 0, -28 },
+			Position = { -81, 0, -34 },
 			Panel = "Gear",
 			Color = { 170, 90, 230 },
 		},
 		{
 			Id = "ScientistStation",
 			Title = "SCIENTISTS",
-			Position = { 56, 0, -15 },
+			Position = { 69, 0, -19 },
 			Panel = "Scientists",
 			Color = { 80, 200, 220 },
 		},
-		{ Id = "SellStation", Title = "SELL STATION", Position = { 57, 0, 19 }, Panel = nil, Color = { 230, 200, 50 } },
+		{ Id = "SellStation", Title = "SELL STATION", Position = { 55, 0, 21 }, Panel = nil, Color = { 230, 200, 50 } },
 	} :: { { Id: string, Title: string, Position: Vec, Panel: string?, Color: { number } } },
 }
 
@@ -85,9 +85,9 @@ MapLayout.Lab = {
 }
 -- X, terrace elevation, Z, quarter turns. Grouped by approach rather than by a square grid.
 local plots = {
-	{ -65, 0, 49, 1 },
+	{ -43, 4, -45, 0 },
 	{ -118, 9, 52, 2 },
-	{ -85, 5, -45, 1 },
+	{ -65, 0, 49, 1 },
 	{ -76, 0, -94, 0 },
 	{ -118, 12, -92, 0 },
 	{ -37, 9, -126, 0 },
