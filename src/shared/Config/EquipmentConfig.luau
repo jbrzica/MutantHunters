@@ -162,7 +162,7 @@ EquipmentConfig.Backpacks = {
 		Grade = "Standard",
 		Capacity = 6,
 		EnchantSlots = 1,
-		Cost = 45000,
+		Cost = 15000,
 		Requirements = { MinLevel = 21, BossKey = "Tier2Boss" },
 		Color = { 150, 150, 170 },
 	},
@@ -172,7 +172,7 @@ EquipmentConfig.Backpacks = {
 		Grade = "Standard",
 		Capacity = 7,
 		EnchantSlots = 1,
-		Cost = 90000,
+		Cost = 28000,
 		Requirements = { MinLevel = 24, BossKey = "Tier2Boss" },
 		Color = { 130, 130, 160 },
 	},
@@ -182,7 +182,7 @@ EquipmentConfig.Backpacks = {
 		Grade = "Standard",
 		Capacity = 8,
 		EnchantSlots = 1,
-		Cost = 160000,
+		Cost = 48000,
 		Requirements = { MinLevel = 27, BossKey = "Tier2Boss" },
 		Color = { 110, 110, 150 },
 	},
@@ -192,7 +192,7 @@ EquipmentConfig.Backpacks = {
 		Grade = "Elite",
 		Capacity = 9,
 		EnchantSlots = 1,
-		Cost = 850000,
+		Cost = 255000,
 		Requirements = { MinLevel = 28, BossKey = "Tier3Boss" },
 		Color = { 220, 200, 60 },
 	},
@@ -203,7 +203,7 @@ EquipmentConfig.Backpacks = {
 		Grade = "Standard",
 		Capacity = 8,
 		EnchantSlots = 1,
-		Cost = 350000,
+		Cost = 63000,
 		Requirements = { MinLevel = 31, BossKey = "Tier3Boss" },
 		Color = { 90, 30, 140 },
 	},
@@ -213,7 +213,7 @@ EquipmentConfig.Backpacks = {
 		Grade = "Standard",
 		Capacity = 9,
 		EnchantSlots = 1,
-		Cost = 700000,
+		Cost = 126000,
 		Requirements = { MinLevel = 34, BossKey = "Tier3Boss" },
 		Color = { 110, 40, 170 },
 	},
@@ -223,7 +223,7 @@ EquipmentConfig.Backpacks = {
 		Grade = "Standard",
 		Capacity = 10,
 		EnchantSlots = 1,
-		Cost = 1400000,
+		Cost = 250000,
 		Requirements = { MinLevel = 38, BossKey = "Tier3Boss" },
 		Color = { 140, 60, 220 },
 	},
@@ -283,7 +283,7 @@ EquipmentConfig.Carriers = {
 		DisplayName = "Prism Lattice",
 		Tier = 3,
 		Capacity = 6,
-		Cost = 35000,
+		Cost = 10000,
 		Requirements = { MinLevel = 21, BossKey = "Tier2Boss" },
 		Color = { 150, 110, 230 },
 	},
@@ -291,7 +291,7 @@ EquipmentConfig.Carriers = {
 		DisplayName = "Resonance Cradle",
 		Tier = 3,
 		Capacity = 7,
-		Cost = 65000,
+		Cost = 20000,
 		Requirements = { MinLevel = 24, BossKey = "Tier2Boss" },
 		Color = { 170, 130, 250 },
 	},
@@ -299,7 +299,7 @@ EquipmentConfig.Carriers = {
 		DisplayName = "Crystal Vault",
 		Tier = 3,
 		Capacity = 8,
-		Cost = 110000,
+		Cost = 34000,
 		Requirements = { MinLevel = 27, BossKey = "Tier2Boss" },
 		Color = { 190, 150, 255 },
 	},
@@ -307,7 +307,7 @@ EquipmentConfig.Carriers = {
 		DisplayName = "Summit Array",
 		Tier = 4,
 		Capacity = 9,
-		Cost = 300000,
+		Cost = 54000,
 		Requirements = { MinLevel = 31, BossKey = "Tier3Boss" },
 		Color = { 230, 230, 240 },
 	},
@@ -315,7 +315,7 @@ EquipmentConfig.Carriers = {
 		DisplayName = "Null Nexus",
 		Tier = 4,
 		Capacity = 10,
-		Cost = 650000,
+		Cost = 117000,
 		Requirements = { MinLevel = 35, BossKey = "Tier3Boss" },
 		Color = { 240, 90, 220 },
 	},
@@ -357,9 +357,8 @@ EquipmentConfig.BackpackOrder = {
 } :: { string }
 
 --[[
-	Overlapping progression catalog for the OTHER equipment categories.
-	These are representative definitions so the rule can be designed and tested now. Only entries
-	with Implemented = true exist in the game; the others are placeholders for future tiers.
+	Overlapping progression catalog for scientists (representative definitions; Implemented = true
+	entries exist in the game). Weapons and armor are checked from CombatConfig directly.
 
 	What "Power" means per category (one number that is easy to compare):
 	  MeleeWeapons / RangedWeapons : base DPS at weapon level 1 (Damage / Cooldown)
@@ -368,51 +367,15 @@ EquipmentConfig.BackpackOrder = {
 	Implemented entries are cross-checked against CombatConfig / ScientistConfig by the tests.
 ]]
 EquipmentConfig.CatalogPowerMeaning = {
-	MeleeWeapons = "Base DPS at level 1",
-	RangedWeapons = "Base DPS at level 1",
-	Armor = "Effective health at player level 1",
+	MeleeWeapons = "Base DPS at level 1 (built from CombatConfig.Weapons)",
+	RangedWeapons = "Base DPS at level 1 (built from CombatConfig.Weapons)",
+	Armor = "Effective health at player level 1 (built from CombatConfig.Armor)",
 	Scientists = "Research speed at level 1",
 }
 
+-- Weapons and armor are real items now: their overlap entries come straight from CombatConfig
+-- (EquipmentProgression.weaponEntries / armorEntries), so only scientists are listed here.
 EquipmentConfig.Catalog = {
-	MeleeWeapons = {
-		{ Id = "ToxicMachete", Tier = 1, Grade = "Standard", Power = 30, Implemented = true },
-		{ Id = "T1_EliteRotCleaver", Tier = 1, Grade = "Elite", Power = 45, Implemented = false },
-		{ Id = "T2_SerratedAxe", Tier = 2, Grade = "Standard", Power = 40, Implemented = false },
-		{ Id = "T2_ChainBlade", Tier = 2, Grade = "Standard", Power = 55, Implemented = false },
-		{ Id = "T2_EliteToxicScythe", Tier = 2, Grade = "Elite", Power = 85, Implemented = false },
-		{ Id = "T3_ShockBaton", Tier = 3, Grade = "Standard", Power = 75, Implemented = false },
-		{ Id = "T3_PlasmaBlade", Tier = 3, Grade = "Standard", Power = 110, Implemented = false },
-		{ Id = "T3_EliteContainmentSaber", Tier = 3, Grade = "Elite", Power = 160, Implemented = false },
-		{ Id = "T4_VoidEdge", Tier = 4, Grade = "Standard", Power = 140, Implemented = false },
-		{ Id = "T4_RiftReaper", Tier = 4, Grade = "Standard", Power = 200, Implemented = false },
-	},
-	RangedWeapons = {
-		{ Id = "SporeBlaster", Tier = 1, Grade = "Standard", Power = 22, Implemented = true },
-		{ Id = "T1_EliteSporeCannon", Tier = 1, Grade = "Elite", Power = 34, Implemented = false },
-		{ Id = "T2_AcidRepeater", Tier = 2, Grade = "Standard", Power = 30, Implemented = false },
-		{ Id = "T2_SludgeLauncher", Tier = 2, Grade = "Standard", Power = 42, Implemented = false },
-		{ Id = "T2_EliteCorrosionRifle", Tier = 2, Grade = "Elite", Power = 64, Implemented = false },
-		{ Id = "T3_TaserRifle", Tier = 3, Grade = "Standard", Power = 56, Implemented = false },
-		{ Id = "T3_PulseCarbine", Tier = 3, Grade = "Standard", Power = 82, Implemented = false },
-		{ Id = "T3_EliteRailgun", Tier = 3, Grade = "Elite", Power = 120, Implemented = false },
-		{ Id = "T4_VoidLance", Tier = 4, Grade = "Standard", Power = 105, Implemented = false },
-		{ Id = "T4_SingularityGun", Tier = 4, Grade = "Standard", Power = 150, Implemented = false },
-	},
-	Armor = {
-		-- "None" is not listed: it is the absence of armor, not a progression item.
-		{ Id = "ScrapVest", Tier = 1, Grade = "Standard", Power = 133.3, Implemented = true },
-		{ Id = "HazmatSuit", Tier = 1, Grade = "Standard", Power = 187.5, Implemented = true },
-		{ Id = "T1_EliteRotPlate", Tier = 1, Grade = "Elite", Power = 230, Implemented = false },
-		{ Id = "T2_HazardRig", Tier = 2, Grade = "Standard", Power = 210, Implemented = false },
-		{ Id = "T2_LeadLinedSuit", Tier = 2, Grade = "Standard", Power = 280, Implemented = false },
-		{ Id = "T2_EliteToxinWard", Tier = 2, Grade = "Elite", Power = 380, Implemented = false },
-		{ Id = "T3_RiotShell", Tier = 3, Grade = "Standard", Power = 340, Implemented = false },
-		{ Id = "T3_PowerFrame", Tier = 3, Grade = "Standard", Power = 470, Implemented = false },
-		{ Id = "T3_EliteContainmentArmor", Tier = 3, Grade = "Elite", Power = 640, Implemented = false },
-		{ Id = "T4_VoidWeave", Tier = 4, Grade = "Standard", Power = 580, Implemented = false },
-		{ Id = "T4_RiftAegis", Tier = 4, Grade = "Standard", Power = 820, Implemented = false },
-	},
 	Scientists = {
 		-- Tier 1 scientists are the existing coin hires (Common/Uncommon). Higher tiers are future.
 		{ Id = "Common", Tier = 1, Grade = "Standard", Power = 1.0, Implemented = true },

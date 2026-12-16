@@ -114,4 +114,27 @@ function EquipmentProgression.backpackEntries(equipmentConfig: any): { Entry }
 	return entries
 end
 
+-- Weapons of one Kind ("Melee" / "Ranged") from CombatConfig.Weapons (Power = DPS at level 1).
+function EquipmentProgression.weaponEntries(combatConfig: any, kind: string): { Entry }
+	local entries: { Entry } = {}
+	for id, w in combatConfig.Weapons do
+		if w.Kind == kind then
+			table.insert(entries, { Id = id, Tier = w.Tier, Grade = w.Grade, Power = w.Damage / w.Cooldown })
+		end
+	end
+	return entries
+end
+
+-- Armor from CombatConfig.Armor (Power = effective health of a level-1 player). "None" is skipped.
+function EquipmentProgression.armorEntries(combatConfig: any): { Entry }
+	local entries: { Entry } = {}
+	for id, a in combatConfig.Armor do
+		if id ~= "None" then
+			local power = (combatConfig.BaseHealth + a.BonusHealth) / (1 - a.DamageReduction)
+			table.insert(entries, { Id = id, Tier = a.Tier, Grade = a.Grade, Power = power })
+		end
+	end
+	return entries
+end
+
 return EquipmentProgression

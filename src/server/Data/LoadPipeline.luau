@@ -35,9 +35,11 @@ function LoadPipeline.run(data: any, deps: any, createDefault: () -> any): (any,
 		data.PendingV4 = nil
 	end
 	fixes.Carrier = d.CarrierLogic.repair(data, d.EquipmentConfig)
+	fixes.Gear = d.GearLogic.repair(data, d.CombatConfig)
 	local mutantFixes = 0
 	for _, mutant in data.Mutants do
 		mutantFixes += d.MutantLogic.repairV4(mutant, d.SpeciesConfig, d.MutantConfig.Growth)
+		mutantFixes += d.MutantLogic.syncBaseIncome(mutant, d.RarityConfig, d.BiomeConfig)
 	end
 	fixes.Mutant = mutantFixes
 	fixes.Team = d.TeamLogic.repair(data, d.BackpackLogic.getCapacity(data, d.EquipmentConfig))

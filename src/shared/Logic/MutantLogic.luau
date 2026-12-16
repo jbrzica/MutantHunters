@@ -197,6 +197,25 @@ function MutantLogic.repairV4(mutant: any, speciesConfig: any, growth: any): num
 	return fixes
 end
 
+--[[
+	BaseIncome is derived data (rarity base income x tier value multiplier) that is also saved on the
+	mutant. When the economy is retuned, the load pipeline calls this so every saved mutant follows
+	the current numbers. Returns 1 if it changed the value, else 0.
+]]
+function MutantLogic.syncBaseIncome(mutant: any, rarityConfig: any, biomeConfig: any): number
+	local rarityInfo = rarityConfig.Rarities[mutant.Rarity]
+	local tierInfo = biomeConfig.Tiers[mutant.Tier]
+	if not rarityInfo or not tierInfo then
+		return 0
+	end
+	local expected = rarityInfo.BaseIncome * tierInfo.ValueMultiplier
+	if mutant.BaseIncome ~= expected then
+		mutant.BaseIncome = expected
+		return 1
+	end
+	return 0
+end
+
 -- Coins per second this mutant earns while placed.
 -- Includes mutation, the species production trait and level/stage growth (all bounded).
 function MutantLogic.getIncome(mutant: Mutant, mutantConfig: any): number

@@ -147,11 +147,11 @@ local function process(player: Player)
 		RemoteService:Notify(
 			player,
 			string.format(
-				"Research complete: %s%s %s (+%s/s), %s!",
+				"Research complete: %s%s %s (+%s/min), %s!",
 				mutationText,
 				rarityInfo.DisplayName,
 				mutant.Species,
-				Format.abbreviate(income),
+				Format.abbreviate(income * 60),
 				where
 			),
 			"Success"

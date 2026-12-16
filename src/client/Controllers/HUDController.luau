@@ -77,7 +77,7 @@ local function buildStats(screen: ScreenGui)
 		Position = UDim2.fromScale(0, 0.3),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = C.Muted,
-		Text = "+0/s",
+		Text = "+0/min",
 		Parent = box,
 	})
 	levelLabel = UIKit.label({
@@ -343,8 +343,8 @@ local function refreshIncomeLine()
 		return
 	end
 	incomeLabel.Text = string.format(
-		"+%s/s   Rating %d   Bag %d/%d",
-		Format.abbreviate(snapshot.IncomePerSecond),
+		"+%s/min   Rating %d   Bag %d/%d",
+		Format.abbreviate(snapshot.IncomePerSecond * 60),
 		snapshot.Rating,
 		attributeNumber("CarriedCount", 0),
 		attributeNumber("CarryCapacity", snapshot.CarryCapacity or 1)

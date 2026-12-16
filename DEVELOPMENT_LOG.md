@@ -2,6 +2,35 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-16: Final design, Stages C, F and D: companions, ranked arena, gear catalog and economy retune
+
+Branch `feature/full-game-foundation`. Not merged, no PR.
+
+### Stage C: mutant team in combat, evolution, lab income
+* `CompanionService` deploys the backpack team when PvE combat starts and recalls it when combat ends or the hunter enters parkour. One 0.5 s server loop serves all players (nearest enemy, damage through `CombatService:DamageEnemy`, heal pulses, tank guard, support boost). Contributions have diminishing returns (`CompanionLogic`, 0.82^k) so 10 slots are not 10x damage; role diversity adds up to +20%.
+* Client: `CompanionController` renders the team locally (LOD caps, formation behind the hunter); `Shared/Art/CreatureAnimator` animates the procedural creatures (attack/hit/reveal/recall clips via `workspace:BulkMoveTo`).
+* Team UI (team/unteam, train, evolve, favourite, sell), evolution catalysts (`MaterialConfig`: Adaptation Gel, Apex Core), offline lab income capped at 90 min.
+
+### Stage F: ranked 1v1 mutant arena (the only PvP)
+* Pure rules: `BattleLogic` (3 mutants per side, normalized role stats, energy 3/+1/max 5, affinity x1.2/x0.85, 25-turn limit) and `RankLogic` (Iron..Titanium IV-I, Overlord, Dominion/Apex caps, hidden MMR, RP clamps, Gold floor, anti-farm, 8-week seasons, exactly-once results). `tools/arena_sim.luau` balance run: species win rates 39-63%.
+* `ArenaService`: practice vs bot, same-server ranked queue, turn deadlines, forfeit/abort on leave, BindToClose aborts, season roll and title claims, OrderedDataStore leaderboard. **Cross-server matchmaking is not implemented** (`CrossServerEnabled = false`), see docs/ARENA.md.
+* `ArenaController` (K key / HUD button): lobby with team picker (owned, discovered, loaners), queue, battle screen (viewport, HP, energy, timer, moves, switches, log), result screen.
+
+### Stage D: gear catalog and economy retune
+* **30 weapons** (`CombatConfig.Weapons`): Blade / Striker / Maul and Rapid / Bolter / Launcher in every tier plus elite overflow items; levels 1-5 (+15%), upgrades to level 3+ need the tier's material (Bark Resin, Slag Plate, Prism Shard, Zero Isotope, dropped by that tier's enemies). Two weapon slots (`Equipment.EquippedMelee/EquippedRanged`, unreleased v4 shape, repaired by `GearLogic.repair`).
+* **15 armors**: Light / Balanced / Heavy per tier + elites, Defense with `damage x 100 / (100 + Defense)`, armor speed bonus/penalty, 80% total reduction cap, minimum 1 damage, whole-number damage.
+* **Consumables**: Field/Nano Medkit, Adrenal Shot (+15% damage) and Shell Tonic (+10% reduction) boosts (PvE only, server attributes).
+* `GearLogic` (pure): level + boss gates, upgrade cost, sell rules (starter and equipped gear protected), slot validation, load repair (old level-10 weapons clamped to 5 with a coin refund).
+* Shop UI: tier filter, DPS/HP comparison against the equipped item, lock reasons, two-click sell confirm. `Shared/Art/WeaponArt` gives every archetype its own silhouette.
+* **Economy retune** driven by the new `tools/economy_sim.luau` (see BALANCING.md): lab income cut ~60x and compressed, mutation multipliers 1-3, saved mutants resynced on load, T1 enemy coins 10-30 and HP x2.5, player HP +12/level, XP curve calibrated so tiers take 4 / 6 / 11 / 25 h, T3/T4 prices x0.3 / x0.18.
+
+### Verified (outside Roblox only)
+* `luau tests/run.luau`: **303 passed, 0 failed** (new: Arena.spec, Companion.spec, Gear.spec).
+* `luau-lsp analyze` (Roblox definitions): 0 errors. `stylua --check`: clean. `rojo build`: OK.
+* Lune: `tools/map_smoke_test.luau` 0 failures, `tools/animator_smoke.luau` 84 rigs 0 failures, `tools/weapon_smoke.luau` 30 weapons 0 failures.
+* `luau tools/economy_sim.luau`, `luau tools/arena_sim.luau`, `luau tools/balance_report.luau` (0 overlap violations).
+* **NOT RUN, requires Roblox Studio**: companion deploy/recall and animation, arena remotes/UI/leaderboard/leave paths, weapon hold angle (`WeaponArt` TIP/Grip), equip/sell flows, boosts, armor speed, all kill times in live play.
+
 ## 2026-12-16: Final design, Stage A: PvE-only world, data v4, capsule carrier, mutant team
 
 Branch `feature/full-game-foundation` (from v0.3 `b3f1454`). Implements the final master prompt, which replaces older design decisions. Not merged, no PR.

@@ -357,6 +357,8 @@ function SnapshotBuilder.build(data: any): Types.Snapshot
 		EquippedArmor = data.Equipment.EquippedArmor,
 		OwnedArmor = table.clone(data.Equipment.OwnedArmor),
 		WeaponLevels = table.clone(data.Equipment.WeaponLevels),
+		EquippedMelee = data.Equipment.EquippedMelee,
+		EquippedRanged = data.Equipment.EquippedRanged,
 		Consumables = table.clone(data.Inventory.Consumables),
 		Loot = table.clone(data.Inventory.Loot),
 		DefeatedBosses = table.clone(data.DefeatedBosses),

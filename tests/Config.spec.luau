@@ -31,7 +31,9 @@ return function(t)
 			t.expect(BiomeConfig.Tiers[4].ValueMultiplier).toBe(10)
 		end)
 		t.it("mutation multipliers match the design", function()
-			local expected = { Normal = 1, Golden = 2, Toxic = 3, Frozen = 4, Glitch = 6, Void = 10, Celestial = 20 }
+			-- compressed in Stage D so one lucky roll does not outweigh progression
+			local expected =
+				{ Normal = 1, Golden = 1.25, Toxic = 1.5, Frozen = 1.75, Glitch = 2, Void = 2.5, Celestial = 3 }
 			for id, mult in expected do
 				t.expect(MutantConfig.Mutations[id].IncomeMultiplier).toBe(mult)
 			end

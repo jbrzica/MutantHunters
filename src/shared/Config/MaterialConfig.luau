@@ -31,6 +31,31 @@ MaterialConfig.Materials =
 			MaxStack = 999,
 			Color = { 255, 178, 40 },
 		},
+		-- Weapon upgrade materials, one per tier (CombatConfig.UpgradeMaterial). They drop in that tier's zone.
+		BarkResin = {
+			DisplayName = "Bark Resin",
+			Description = "Upgrades Tier 1 weapons to level 3+.",
+			MaxStack = 999,
+			Color = { 160, 110, 60 },
+		},
+		SlagPlate = {
+			DisplayName = "Slag Plate",
+			Description = "Upgrades Tier 2 weapons to level 3+.",
+			MaxStack = 999,
+			Color = { 220, 120, 50 },
+		},
+		PrismShard = {
+			DisplayName = "Prism Shard",
+			Description = "Upgrades Tier 3 weapons to level 3+.",
+			MaxStack = 999,
+			Color = { 150, 200, 255 },
+		},
+		ZeroIsotope = {
+			DisplayName = "Zero Isotope",
+			Description = "Upgrades Tier 4 weapons to level 3+.",
+			MaxStack = 999,
+			Color = { 240, 90, 220 },
+		},
 	} :: { [string]: { DisplayName: string, Description: string, MaxStack: number, Color: { number } } }
 
 MaterialConfig.Drops = {
@@ -44,5 +69,12 @@ MaterialConfig.Drops = {
 		{ ItemId = "ApexCore", Chance = 0.5, Min = 1, Max = 1 },
 	},
 } :: { [string]: { { ItemId: string, Chance: number, Min: number, Max: number } } }
+
+-- Weapon upgrade material drops: the material of the enemy's tier (CombatConfig.UpgradeMaterial[tier]).
+MaterialConfig.TierDrops = {
+	Normal = { Chance = 0.08, Min = 1, Max = 1 },
+	Elite = { Chance = 0.5, Min = 1, Max = 2 },
+	Boss = { Chance = 1, Min = 3, Max = 5 },
+} :: { [string]: { Chance: number, Min: number, Max: number } }
 
 return MaterialConfig

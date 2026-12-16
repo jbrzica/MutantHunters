@@ -25,6 +25,7 @@ local EggConfig = require(Shared.Config.EggConfig)
 local EggLogic = require(Shared.Logic.EggLogic)
 local SpeciesConfig = require(Shared.Config.SpeciesConfig)
 local CreatureFactory = require(Shared.Art.CreatureFactory)
+local WeaponArt = require(Shared.Art.WeaponArt)
 local Build = require(script.Parent.Build)
 
 local ModelFactory = {}
@@ -153,11 +154,11 @@ function ModelFactory.createMutant(mutant: any): Model
 		local label = Build.billboard(
 			root,
 			string.format(
-				"%s  Lv %d\n%s  +%s/s",
+				"%s  Lv %d\n%s  +%s/min",
 				CreatureFactory.stageName(mutant.SpeciesId, mutant.Stage or 1),
 				mutant.Level or 1,
 				rarityInfo.DisplayName,
-				Format.abbreviate(MutantLogic.getIncome(mutant, MutantConfig))
+				Format.abbreviate(MutantLogic.getIncome(mutant, MutantConfig) * 60)
 			),
 			height + 1.5,
 			200,
@@ -242,11 +243,11 @@ function ModelFactory.createMutant(mutant: any): Model
 	local label = Build.billboard(
 		body,
 		string.format(
-			"%s%s\n%s  +%s/s",
+			"%s%s\n%s  +%s/min",
 			mutationText,
 			mutant.Species,
 			rarityInfo.DisplayName,
-			Format.abbreviate(income)
+			Format.abbreviate(income * 60)
 		),
 		3 * scale,
 		200,
@@ -405,39 +406,12 @@ function ModelFactory.createNpc(npcId: string, displayName: string, standAt: CFr
 	return model, torso
 end
 
+-- Weapon tools come from Shared/Art/WeaponArt (one silhouette per archetype).
 function ModelFactory.createWeaponTool(weaponId: string): Tool
 	local info = CombatConfig.Weapons[weaponId]
 	assert(info, "Unknown weapon " .. weaponId)
-	local tool = Instance.new("Tool")
-	tool.Name = info.DisplayName
-	tool.ToolTip = info.DisplayName
-	tool.CanBeDropped = false
-	tool.RequiresHandle = true
+	local tool = WeaponArt.build(info)
 	tool:SetAttribute("WeaponId", weaponId)
-	local handle: Part
-	if info.Kind == "Melee" then
-		handle = Build.part({
-			Name = "Handle",
-			Size = Vector3.new(0.4, 0.4, 4),
-			Color = Build.rgb(info.Color),
-			Material = Enum.Material.Neon,
-			Anchored = false,
-			CanCollide = false,
-		})
-		tool.Grip = CFrame.new(0, 0, -1.4) * CFrame.Angles(math.rad(-90), 0, 0)
-	else
-		handle = Build.part({
-			Name = "Handle",
-			Size = Vector3.new(0.6, 0.9, 2.4),
-			Color = Build.rgb(info.Color),
-			Material = Enum.Material.Metal,
-			Anchored = false,
-			CanCollide = false,
-		})
-		tool.Grip = CFrame.new(0, -0.2, 0.4)
-	end
-	handle.Massless = true
-	handle.Parent = tool
 	return tool
 end
 

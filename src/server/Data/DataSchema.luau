@@ -27,7 +27,9 @@ export type PlayerData = {
 	Equipment: {
 		OwnedArmor: { [string]: boolean },
 		EquippedArmor: string,
-		WeaponLevels: { [string]: number },
+		WeaponLevels: { [string]: number }, -- owned weapons -> upgrade level (1-5)
+		EquippedMelee: string?, -- v4 weapon slots (GearLogic.repair keeps them valid)
+		EquippedRanged: string?,
 		OwnedBackpacks: { [string]: boolean }, -- v2 (v4: backpack = mutant team loadout)
 		EquippedBackpack: string, -- v2
 		OwnedCarriers: { [string]: boolean }, -- v4 capsule carriers
@@ -101,6 +103,8 @@ function DataSchema.createDefault(starter: any, makeId: () -> string, now: numbe
 			OwnedArmor = { None = true },
 			EquippedArmor = "None",
 			WeaponLevels = weaponLevels,
+			EquippedMelee = starter.StarterWeapons[1],
+			EquippedRanged = starter.StarterWeapons[2],
 			OwnedBackpacks = { [starter.StarterBackpack] = true },
 			EquippedBackpack = starter.StarterBackpack,
 			OwnedCarriers = { [starter.StarterCarrier] = true },

@@ -143,7 +143,16 @@ local function giveRewards(player: Player, state: EnemyState)
 		-- Evolution catalysts (earned only by playing).
 		local kind = if state.IsBoss then "Boss" elseif info.Elite or info.Guardian then "Elite" else "Normal"
 		local found = {}
-		for materialId, count in LootRoller.roll(MaterialConfig.Drops[kind], random01) do
+		local drops = table.clone(MaterialConfig.Drops[kind])
+		local tierMaterial = CombatConfig.UpgradeMaterial[state.Tier]
+		local tierDrop = MaterialConfig.TierDrops[kind]
+		if tierMaterial and tierDrop then
+			table.insert(
+				drops,
+				{ ItemId = tierMaterial, Chance = tierDrop.Chance, Min = tierDrop.Min, Max = tierDrop.Max }
+			)
+		end
+		for materialId, count in LootRoller.roll(drops, random01) do
 			local material = MaterialConfig.Materials[materialId]
 			if material then
 				data.Materials[materialId] = math.min(material.MaxStack, (data.Materials[materialId] or 0) + count)

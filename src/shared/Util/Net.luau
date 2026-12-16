@@ -31,6 +31,8 @@ Net.ToServer = {
 	"HireScientist", -- ()
 	"BuyItem", -- (itemId: string)
 	"EquipArmor", -- (armorId: string)
+	"EquipWeapon", -- (weaponId: string) puts an owned weapon in its slot (Melee / Ranged)
+	"SellGear", -- (kind: "Weapon" | "Armor", itemId: string) sells unequipped, non-starter gear
 	"UpgradeWeapon", -- (weaponId: string)
 	"UseConsumable", -- (itemId: string)
 	"Attack", -- (weaponId: string, aimDirection: Vector3)

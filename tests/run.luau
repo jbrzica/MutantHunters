@@ -28,6 +28,7 @@ local specs = {
 	require("./ProfileStore.spec"),
 	require("./V4.spec"),
 	require("./Companion.spec"),
+	require("./Gear.spec"),
 	require("./Arena.spec"),
 }
 

@@ -2,6 +2,14 @@
 
 Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers · **P2** = before public release · **P3** = later.
 
+## P0: final-design Studio session (nothing after Stage A has run in Studio)
+- [ ] Companions: team deploys on combat, attacks/heals, recalls on combat end and parkour; check server load with 16 players x 10 slots.
+- [ ] Arena: practice match end to end; 2-player ranked match; leave before/after turn 2; RP change once; leaderboard write (needs API access to DataStores in Studio).
+- [ ] Weapons: every archetype is held correctly (flip `WeaponArt` TIP / Tool.Grip if backwards); equip/sell/upgrade with materials at the shop.
+- [ ] Armor speed and Defense, boosts (Adrenal Shot / Shell Tonic) out in the field only.
+- [ ] Kill times vs BALANCING.md (normal 4-10 s, elite 15-35 s, T1 boss 60-150 s) and adjust `CombatConfig`.
+- [ ] Lab income per minute display and offline income on rejoin.
+
 ## P0: v0.3 Studio session (nothing from v0.3 has run in Studio)
 - [ ] Press Play on an empty place (MapMode Auto → Generated): no start-up errors, `[MapBuilder]` reports no problems, Output says `Server started with 16 services`.
 - [ ] Set **Max Players = 16** for the place in the Creator Dashboard.

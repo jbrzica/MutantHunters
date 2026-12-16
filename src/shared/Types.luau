@@ -155,6 +155,8 @@ export type Snapshot = {
 	EquippedArmor: string,
 	OwnedArmor: { [string]: boolean },
 	WeaponLevels: { [string]: number },
+	EquippedMelee: string?,
+	EquippedRanged: string?,
 	Consumables: { [string]: number },
 	Loot: { [string]: number },
 	DefeatedBosses: { [string]: boolean },

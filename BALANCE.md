@@ -1,4 +1,6 @@
-# Balance
+# Balance (v0.1-v0.3 notes)
+
+> **Superseded for the final design by [BALANCING.md](BALANCING.md)** (Stage D retune: lab income, rarity income curve, enemy rewards, gear catalog, XP curve). The tables below describe the older numbers and are kept for history.
 
 All numbers live in `src/shared/Config/`. Print current tables with `luau tools/balance_report.luau`. The values below were produced by that script; if you change configs, rerun it.
 

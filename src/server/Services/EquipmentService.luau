@@ -135,9 +135,10 @@ function EquipmentService:ApplyMovement(player: Player)
 	if not data or not humanoid or humanoid.Health <= 0 then
 		return
 	end
+	local armor = CombatMath.getArmor(data.Equipment.EquippedArmor, CombatConfig)
 	humanoid.WalkSpeed = CombatMath.walkSpeed(
 		CombatConfig.BaseWalkSpeed,
-		Loadout.bonuses(data).MoveSpeed,
+		Loadout.bonuses(data).MoveSpeed + (armor.MoveBonus or 0), -- light armor is faster, heavy slower
 		CombatStateService:GetCarriedCount(player) > 0,
 		GameConfig.CarryWalkSpeedMultiplier
 	)

@@ -24,8 +24,8 @@ EconomyConfig.LabMutantSlots = 8 -- mutants that can be placed (earning) at once
 EconomyConfig.MaxStoredCapsules = 6 -- capsules waiting for research
 EconomyConfig.MaxMutants = 150 -- total mutants owned (placed + stored)
 
--- Selling a mutant pays its income per second * this many seconds.
-EconomyConfig.MutantSellIncomeSeconds = 300
+-- Selling a mutant pays its income per second * this many seconds (1 hour of its lab income).
+EconomyConfig.MutantSellIncomeSeconds = 3600
 
 -- Sellable loot items (dropped by enemies). Sold at the Sell Station in the hub.
 EconomyConfig.LootItems = {

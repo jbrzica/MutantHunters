@@ -36,6 +36,7 @@ local Validate = require(Shared.Util.Validate)
 local Cleaner = require(Shared.Util.Cleaner)
 
 local Loadout = require(script.Parent.Parent.Util.Loadout)
+local Boosts = require(script.Parent.Parent.Util.Boosts)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local RemoteService = require(script.Parent.RemoteService)
 local ZoneService = require(script.Parent.ZoneService)
@@ -68,6 +69,35 @@ local function getAlive(player: Player): (Model?, Humanoid?, BasePart?)
 end
 
 -- Recalculates max health from level + armor + Vitality enchantment. fullHeal = true sets health to max.
+--[[
+	Puts the two equipped weapons (melee + ranged slot) in the player's Backpack, replacing any weapon
+	tools already there or held. Called on spawn and after an equip change (InventoryService, only in
+	safe zones and never in combat).
+]]
+function CombatService:GiveWeaponTools(player: Player)
+	local data = PlayerDataService:GetData(player)
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not data or not backpack then
+		return
+	end
+	local containers: { Instance } = { backpack }
+	if player.Character then
+		table.insert(containers, player.Character)
+	end
+	for _, container in containers do
+		for _, child in container:GetChildren() do
+			if child:IsA("Tool") and child:GetAttribute("WeaponId") then
+				child:Destroy()
+			end
+		end
+	end
+	for _, weaponId in { data.Equipment.EquippedMelee, data.Equipment.EquippedRanged } do
+		if CombatConfig.Weapons[weaponId] and data.Equipment.WeaponLevels[weaponId] then
+			ModelFactory.createWeaponTool(weaponId).Parent = backpack
+		end
+	end
+end
+
 function CombatService:RefreshMaxHealth(player: Player, fullHeal: boolean)
 	local data = PlayerDataService:GetData(player)
 	local _, humanoid = getAlive(player)
@@ -94,7 +124,8 @@ function CombatService:DamagePlayer(victim: Player, amount: number): number
 	if ZoneService:IsInSafeZone(victim) then
 		return 0
 	end
-	local bonusReduction = Loadout.bonuses(data).Armor -- Plating enchantment
+	-- Plating enchantment + Shell Tonic boost (both capped inside CombatMath.totalReduction)
+	local bonusReduction = Loadout.bonuses(data).Armor + Boosts.get(victim, "Defense")
 	-- Deployed tank mutants absorb part of the hit (CompanionService sets this server-side attribute).
 	local guard = victim:GetAttribute("CompanionGuard")
 	if type(guard) == "number" and guard > 0 then
@@ -244,6 +275,10 @@ local function onAttack(player: Player, weaponId: any, aimInput: any)
 		RemoteService:Reject(player, "Attack", "weapon not owned")
 		return
 	end
+	if weaponId ~= data.Equipment.EquippedMelee and weaponId ~= data.Equipment.EquippedRanged then
+		RemoteService:Reject(player, "Attack", "weapon not in a slot")
+		return
+	end
 	local character, _humanoid, root = getAlive(player)
 	if not character or not root then
 		return
@@ -292,7 +327,8 @@ local function onAttack(player: Player, weaponId: any, aimInput: any)
 		return -- PvE only: other hunters are never damaged
 	end
 	if CollectionService:HasTag(model, ModelFactory.Tags.Enemy) then
-		local pveDamage = damage * (1 + Loadout.bonuses(data).PvEDamage) -- Hunter enchantment
+		-- Hunter enchantment + Adrenal Shot boost
+		local pveDamage = damage * (1 + Loadout.bonuses(data).PvEDamage + Boosts.get(player, "Damage"))
 		local boost = player:GetAttribute("CompanionBoost") -- deployed support mutants (server attribute)
 		if type(boost) == "number" and boost > 0 then
 			pveDamage *= 1 + math.clamp(boost, 0, 0.5)
@@ -335,11 +371,7 @@ local function setupCharacter(player: Player, character: Model)
 	local data = PlayerDataService:GetData(player)
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	if data and backpack then
-		for _, weaponId in CombatConfig.StarterWeapons do
-			if data.Equipment.WeaponLevels[weaponId] then
-				ModelFactory.createWeaponTool(weaponId).Parent = backpack
-			end
-		end
+		CombatService:GiveWeaponTools(player)
 	end
 	cleaner:Add(humanoid.Died:Connect(function()
 		onDied(player)

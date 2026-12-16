@@ -123,9 +123,9 @@ return function(t)
 			t.expect(inner.Xp).toBe(math.floor(base.Xp * 1.7 + 0.5))
 			local twice = WorldLogic.scaleEnemy(inner, "C", WorldConfig)
 			t.expect(twice.MaxHealth).toBe(inner.MaxHealth) -- no double multiplication
-			t.expect(base.MaxHealth).toBe(70) -- the config table itself is never changed
+			t.expect(base.MaxHealth).toBe(175) -- the config table itself is never changed
 			local deep = WorldLogic.scaleEnemy(base, "C", WorldConfig)
-			t.expect(deep.MaxHealth).toBe(210)
+			t.expect(deep.MaxHealth).toBe(525)
 			t.expect(deep.Damage).toBeNear(base.Damage * 2.3, 0.05)
 		end)
 		t.it("guardians and bosses are never region-scaled", function()
