@@ -30,6 +30,7 @@ local specs = {
 	require("./Companion.spec"),
 	require("./Gear.spec"),
 	require("./Arena.spec"),
+	require("./Boss.spec"),
 }
 
 for _, spec in specs do

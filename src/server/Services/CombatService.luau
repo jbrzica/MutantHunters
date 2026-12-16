@@ -153,6 +153,14 @@ function CombatService:DamageEnemy(model: Model, attacker: Player, amount: numbe
 	if not humanoid or humanoid.Health <= 0 then
 		return 0
 	end
+	-- Boss shields / recovery windows: EnemyService sets this server-only attribute (0..2).
+	local taken = model:GetAttribute("DamageTaken")
+	if type(taken) == "number" then
+		amount *= math.clamp(taken, 0, 2)
+		if amount <= 0 then
+			return 0
+		end
+	end
 	local dealt = math.min(humanoid.Health, amount)
 	humanoid.Health = math.max(0, humanoid.Health - amount)
 	CombatStateService:TagCombat(attacker)

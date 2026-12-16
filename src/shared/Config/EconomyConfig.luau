@@ -31,7 +31,20 @@ EconomyConfig.MutantSellIncomeSeconds = 3600
 EconomyConfig.LootItems = {
 	MutantGoo = { DisplayName = "Mutant Goo", SellPrice = 8, MaxStack = 999 },
 	SporeGland = { DisplayName = "Spore Gland", SellPrice = 25, MaxStack = 999 },
-	RotKingCrown = { DisplayName = "Rot King Crown Shard", SellPrice = 400, MaxStack = 999 },
+	-- id kept from v0.2 (saved in inventories); the Tier 1 boss is now the Brambleback Warden
+	RotKingCrown = { DisplayName = "Brambleback Crest", SellPrice = 400, MaxStack = 999 },
+	-- Tier 2-4 drops (Stage E). Sell prices follow the tier value multiplier (1 / 2.5 / 5 / 10).
+	SlagCore = { DisplayName = "Slag Core", SellPrice = 20, MaxStack = 999 },
+	PrismDust = { DisplayName = "Prism Dust", SellPrice = 40, MaxStack = 999 },
+	NullFiber = { DisplayName = "Null Fiber", SellPrice = 80, MaxStack = 999 },
+	FurnaceHeart = { DisplayName = "Furnace Heart", SellPrice = 1000, MaxStack = 999 },
+	RevenantFacet = { DisplayName = "Revenant Facet", SellPrice = 2000, MaxStack = 999 },
+	ZeroCoreFragment = { DisplayName = "ZERO Core Fragment", SellPrice = 4000, MaxStack = 999 },
+	-- Salvage relics: rare drops from elites and guardians, worth a lot at the Sell Station.
+	RustedSampleCase = { DisplayName = "Rusted Sample Case", SellPrice = 300, MaxStack = 99 },
+	ContainmentBadge = { DisplayName = "Containment Badge", SellPrice = 800, MaxStack = 99 },
+	ResonantLens = { DisplayName = "Resonant Lens", SellPrice = 1800, MaxStack = 99 },
+	ZeroDogtag = { DisplayName = "Project ZERO Dogtag", SellPrice = 4000, MaxStack = 99 },
 } :: { [string]: { DisplayName: string, SellPrice: number, MaxStack: number } }
 
 return EconomyConfig

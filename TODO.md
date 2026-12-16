@@ -3,6 +3,9 @@
 Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers · **P2** = before public release · **P3** = later.
 
 ## P0: final-design Studio session (nothing after Stage A has run in Studio)
+- [ ] Stage E bosses: fight each of the 4 bosses solo and with 2 players; every telegraph shows >= 1 s before damage, safe lanes/gaps are reachable, shields drop when the nodes die, adds despawn on reset; co-op HP multiplier appears on the boss bar.
+- [ ] Stage E enemies: chargers dash along the telegraph, ranged enemies don't shoot through walls, nodes don't move; silhouettes look right (adjust `ModelFactory` decoration offsets).
+- [ ] Stage E world: walk T1->T2 gate, T2->T3 ridge, T3 canyon bridges, T3->T4 summit trail and the T4 terrace ramps; hazards warn then hurt; nothing spawns inside terrain.
 - [ ] Companions: team deploys on combat, attacks/heals, recalls on combat end and parkour; check server load with 16 players x 10 slots.
 - [ ] Arena: practice match end to end; 2-player ranked match; leave before/after turn 2; RP change once; leaderboard write (needs API access to DataStores in Studio).
 - [ ] Weapons: every archetype is held correctly (flip `WeaponArt` TIP / Tool.Grip if backwards); equip/sell/upgrade with materials at the shop.
@@ -53,7 +56,7 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [ ] Studio debug panel (give coins/level, spawn capsule of rarity X), only when `RunService:IsStudio()`.
 
 ## P2
-- [ ] Tier 2 gameplay content (v0.3 builds it closed: `WorldConfig.Tiers[2].Built = false`). Needs regions, enemies, boss, capsule regions; the sealed cave blast door can become an alternative route (CAVE_DESIGN.md §6). Tiers 3–4 likewise.
+- [x] Tier 2-4 gameplay content (Stage E: regions, enemies, minibosses, bosses, capsule regions, hazards, field quests). Still open: the sealed cave blast door as an alternative T2 route (CAVE_DESIGN.md §6).
 - [ ] MonetizationService (MarketplaceService `ProcessReceipt` with idempotent receipt handling saved in player data; cosmetics first). Must not bypass progression gates.
 - [ ] Analytics events (AnalyticsService) for the core loop funnel.
 - [ ] Server-side movement sanity beyond carriers (general speed/teleport detection, fly detection).

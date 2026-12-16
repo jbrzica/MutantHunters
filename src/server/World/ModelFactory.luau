@@ -266,6 +266,396 @@ end
 -- Enemies
 ---------------------------------------------------------------------------------------------------
 
+-- One decorative enemy part, welded to the root. Decorations never collide, never block raycasts
+-- and are massless, so they don't change how the Humanoid moves or how hits are detected (the Body
+-- ball stays the hitbox). `at` is relative to the root (forward is -Z).
+local function deco(
+	model: Model,
+	root: BasePart,
+	shape: Enum.PartType,
+	size: Vector3,
+	at: CFrame,
+	color: Color3,
+	material: Enum.Material?,
+	transparency: number?
+): Part
+	local p = Build.part({
+		Name = "Deco",
+		Shape = shape,
+		Size = size,
+		Color = color,
+		Material = material or Enum.Material.SmoothPlastic,
+		Transparency = transparency or 0,
+		Anchored = false,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		Parent = model,
+	})
+	p.Massless = true
+	p.CFrame = root.CFrame * at
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = root
+	w.Part1 = p
+	w.Parent = p
+	return p
+end
+
+local BLOCK = Enum.PartType.Block
+local BALL = Enum.PartType.Ball
+local CYL = Enum.PartType.Cylinder
+local GLOW = Color3.fromRGB(255, 190, 60) -- amber accent shared by all "lab-made" looks
+
+local function ang(x: number, y: number, z: number): CFrame
+	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
+end
+
+--[[
+	Silhouette per CombatConfig `Look`. Each look is a few primitive parts so enemies of different
+	behaviours read differently at a distance (a Charger looks like a four-legged runner, a Ranged
+	enemy has a glowing sac and a nozzle, etc.). "Blob" and unknown looks add nothing.
+	All shapes are original primitives built here; no meshes or asset ids.
+]]
+local function decorate(model: Model, root: BasePart, look: string, size: Vector3, color: Color3)
+	local dark = color:Lerp(Color3.new(0, 0, 0), 0.4)
+	local light = color:Lerp(Color3.new(1, 1, 1), 0.35)
+	local x, y, z = size.X, size.Y, size.Z
+	if look == "Crawler" then
+		-- six splayed legs and two mandibles
+		for i = -1, 1 do
+			for _, side in { -1, 1 } do
+				deco(
+					model,
+					root,
+					BLOCK,
+					Vector3.new(x * 0.7, y * 0.1, y * 0.1),
+					CFrame.new(side * x * 0.55, -y * 0.3, i * z * 0.3) * ang(0, i * 20 * side, side * -30),
+					dark
+				)
+			end
+		end
+		for _, side in { -1, 1 } do
+			deco(
+				model,
+				root,
+				BLOCK,
+				Vector3.new(x * 0.08, y * 0.08, z * 0.35),
+				CFrame.new(side * x * 0.15, -y * 0.05, -z * 0.65) * ang(0, side * -25, 0),
+				light
+			)
+		end
+	elseif look == "Quadruped" then
+		-- four legs, a snout, ears and a tail: reads as a runner (used by Chargers)
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				deco(
+					model,
+					root,
+					CYL,
+					Vector3.new(y * 0.6, x * 0.18, x * 0.18),
+					CFrame.new(sx * x * 0.3, -y * 0.45, sz * z * 0.28) * ang(0, 0, 90),
+					dark
+				)
+			end
+			deco(
+				model,
+				root,
+				BLOCK,
+				Vector3.new(x * 0.1, y * 0.3, x * 0.14),
+				CFrame.new(sx * x * 0.15, y * 0.6, -z * 0.4) * ang(-15, 0, sx * -15),
+				dark
+			)
+		end
+		deco(model, root, BLOCK, Vector3.new(x * 0.3, y * 0.22, z * 0.3), CFrame.new(0, y * 0.2, -z * 0.7), dark)
+		deco(
+			model,
+			root,
+			BLOCK,
+			Vector3.new(x * 0.1, x * 0.1, z * 0.55),
+			CFrame.new(0, y * 0.15, z * 0.65) * ang(25, 0, 0),
+			dark
+		)
+	elseif look == "Spitter" then
+		-- a glowing venom sac on the back and a nozzle in front: reads as "shoots from range"
+		deco(
+			model,
+			root,
+			BALL,
+			Vector3.one * (x * 0.55),
+			CFrame.new(0, y * 0.45, z * 0.15),
+			Color3.fromRGB(160, 255, 70),
+			Enum.Material.Neon,
+			0.15
+		)
+		deco(
+			model,
+			root,
+			CYL,
+			Vector3.new(z * 0.45, x * 0.18, x * 0.18),
+			CFrame.new(0, y * 0.1, -z * 0.65) * ang(0, 90, 0),
+			dark,
+			Enum.Material.Metal
+		)
+	elseif look == "Brute" then
+		-- huge shoulders and hanging fists
+		for _, side in { -1, 1 } do
+			deco(
+				model,
+				root,
+				BALL,
+				Vector3.one * (x * 0.5),
+				CFrame.new(side * x * 0.5, y * 0.3, 0),
+				dark,
+				Enum.Material.Slate
+			)
+			deco(
+				model,
+				root,
+				BLOCK,
+				Vector3.new(x * 0.22, y * 0.7, x * 0.22),
+				CFrame.new(side * x * 0.62, -y * 0.15, -z * 0.1),
+				dark
+			)
+			deco(model, root, BALL, Vector3.one * (x * 0.32), CFrame.new(side * x * 0.62, -y * 0.5, -z * 0.12), light)
+		end
+		deco(
+			model,
+			root,
+			BLOCK,
+			Vector3.new(x * 0.5, y * 0.08, z * 0.08),
+			CFrame.new(0, y * 0.25, -z * 0.5),
+			GLOW,
+			Enum.Material.Neon
+		)
+	elseif look == "Floater" then
+		-- a halo ring and hanging tendrils; the body is glassy
+		for i = 1, 8 do
+			local a = i / 8 * math.pi * 2
+			deco(
+				model,
+				root,
+				BLOCK,
+				Vector3.new(x * 0.12, x * 0.06, x * 0.42),
+				CFrame.new(math.cos(a) * x * 0.65, -y * 0.1, math.sin(a) * x * 0.65) * CFrame.Angles(0, -a, 0),
+				GLOW,
+				Enum.Material.Neon
+			)
+		end
+		for i = 1, 4 do
+			local a = i / 4 * math.pi * 2 + 0.4
+			deco(
+				model,
+				root,
+				BLOCK,
+				Vector3.new(x * 0.07, y * 0.8, x * 0.07),
+				CFrame.new(math.cos(a) * x * 0.25, -y * 0.7, math.sin(a) * x * 0.25)
+					* ang(math.cos(a) * 12, 0, math.sin(a) * 12),
+				light,
+				Enum.Material.Glass,
+				0.2
+			)
+		end
+	elseif look == "Sentinel" then
+		-- armored machine: visor band, side plates and an antenna
+		deco(
+			model,
+			root,
+			BLOCK,
+			Vector3.new(x * 0.7, y * 0.12, z * 0.1),
+			CFrame.new(0, y * 0.2, -z * 0.48),
+			GLOW,
+			Enum.Material.Neon
+		)
+		for _, side in { -1, 1 } do
+			deco(
+				model,
+				root,
+				BLOCK,
+				Vector3.new(x * 0.12, y * 0.7, z * 0.7),
+				CFrame.new(side * x * 0.5, 0, 0),
+				dark,
+				Enum.Material.Metal
+			)
+		end
+		deco(
+			model,
+			root,
+			CYL,
+			Vector3.new(y * 0.6, x * 0.05, x * 0.05),
+			CFrame.new(x * 0.2, y * 0.75, z * 0.1) * ang(0, 0, 90),
+			dark,
+			Enum.Material.Metal
+		)
+		deco(
+			model,
+			root,
+			BALL,
+			Vector3.one * (x * 0.1),
+			CFrame.new(x * 0.2, y * 1.05, z * 0.1),
+			GLOW,
+			Enum.Material.Neon
+		)
+	elseif look == "Crystal" then
+		-- glass crystals growing out of the back
+		for i = 1, 5 do
+			local a = i / 5 * math.pi * 2
+			local h = y * (0.5 + (i % 3) * 0.2)
+			deco(
+				model,
+				root,
+				BLOCK,
+				Vector3.new(x * 0.16, h, x * 0.16),
+				CFrame.new(math.cos(a) * x * 0.22, y * 0.4 + h * 0.3, math.sin(a) * z * 0.22)
+					* ang(math.sin(a) * 25, a * 57, math.cos(a) * 25),
+				light,
+				Enum.Material.Glass,
+				0.15
+			)
+		end
+	elseif look == "Warden" then
+		-- bark plates, forked horns and a glowing heartwood chest (the T1 boss)
+		for i = 1, 4 do
+			deco(
+				model,
+				root,
+				BALL,
+				Vector3.new(x * 0.9, y * 0.25, z * 0.35),
+				CFrame.new(0, y * 0.35, (i - 2.5) * z * 0.22) * ang(-8, 0, 0),
+				dark,
+				Enum.Material.Wood
+			)
+		end
+		for _, side in { -1, 1 } do
+			deco(
+				model,
+				root,
+				BLOCK,
+				Vector3.new(x * 0.08, y * 0.6, x * 0.08),
+				CFrame.new(side * x * 0.22, y * 0.75, -z * 0.35) * ang(-20, 0, side * -25),
+				Color3.fromRGB(90, 70, 50),
+				Enum.Material.Wood
+			)
+			deco(
+				model,
+				root,
+				BLOCK,
+				Vector3.new(x * 0.06, y * 0.3, x * 0.06),
+				CFrame.new(side * x * 0.36, y * 0.95, -z * 0.38) * ang(-20, 0, side * -60),
+				Color3.fromRGB(90, 70, 50),
+				Enum.Material.Wood
+			)
+		end
+		deco(
+			model,
+			root,
+			BALL,
+			Vector3.one * (x * 0.3),
+			CFrame.new(0, -y * 0.05, -z * 0.45),
+			Color3.fromRGB(150, 255, 60),
+			Enum.Material.Neon
+		)
+	elseif look == "Reptile" then
+		-- spines along the back and a long tail (the T2 boss)
+		for i = 1, 5 do
+			deco(
+				model,
+				root,
+				BLOCK,
+				Vector3.new(x * 0.06, y * (0.45 - math.abs(i - 3) * 0.08), z * 0.12),
+				CFrame.new(0, y * 0.5, (i - 3) * z * 0.18),
+				GLOW,
+				Enum.Material.Neon
+			)
+		end
+		for i = 1, 3 do
+			local s = 1 - i * 0.22
+			deco(
+				model,
+				root,
+				BALL,
+				Vector3.new(x * 0.4 * s, y * 0.35 * s, z * 0.4),
+				CFrame.new(0, -y * 0.05 - i * y * 0.05, z * 0.45 + i * z * 0.3),
+				dark,
+				Enum.Material.Slate
+			)
+		end
+		deco(
+			model,
+			root,
+			BLOCK,
+			Vector3.new(x * 0.5, y * 0.15, z * 0.3),
+			CFrame.new(0, -y * 0.15, -z * 0.6),
+			Color3.fromRGB(255, 110, 40),
+			Enum.Material.Neon
+		)
+	elseif look == "Revenant" then
+		-- a prism core and floating shards around it (the T3 boss)
+		deco(
+			model,
+			root,
+			BLOCK,
+			Vector3.one * (x * 0.35),
+			CFrame.new(0, 0, -z * 0.2) * ang(45, 45, 0),
+			GLOW,
+			Enum.Material.Neon
+		)
+		for i = 1, 6 do
+			local a = i / 6 * math.pi * 2
+			deco(
+				model,
+				root,
+				BLOCK,
+				Vector3.new(x * 0.14, y * 0.55, x * 0.14),
+				CFrame.new(math.cos(a) * x * 0.75, math.sin(a * 2) * y * 0.2, math.sin(a) * z * 0.75)
+					* ang(0, a * 57, 20),
+				light,
+				Enum.Material.Glass,
+				0.1
+			)
+		end
+	elseif look == "Apex" then
+		-- the final designate: metal shell, blade fins and neon seams (the T4 boss)
+		for _, side in { -1, 1 } do
+			deco(
+				model,
+				root,
+				BLOCK,
+				Vector3.new(x * 0.1, y * 0.9, z * 0.5),
+				CFrame.new(side * x * 0.55, y * 0.3, z * 0.1) * ang(0, 0, side * -20),
+				dark,
+				Enum.Material.Metal
+			)
+			deco(
+				model,
+				root,
+				BLOCK,
+				Vector3.new(x * 0.04, y * 0.8, z * 0.04),
+				CFrame.new(side * x * 0.6, y * 0.3, -z * 0.15) * ang(0, 0, side * -20),
+				Color3.fromRGB(80, 220, 255),
+				Enum.Material.Neon
+			)
+		end
+		deco(
+			model,
+			root,
+			BLOCK,
+			Vector3.new(x * 0.9, y * 0.06, z * 0.06),
+			CFrame.new(0, 0, -z * 0.5),
+			Color3.fromRGB(80, 220, 255),
+			Enum.Material.Neon
+		)
+		deco(
+			model,
+			root,
+			BALL,
+			Vector3.one * (x * 0.25),
+			CFrame.new(0, y * 0.55, -z * 0.1),
+			Color3.fromRGB(80, 220, 255),
+			Enum.Material.Neon
+		)
+	end
+end
+
 --[[
 	Builds a simple Humanoid NPC: an invisible HumanoidRootPart plus a visible body welded to it.
 	The Humanoid floats the root part HipHeight studs above the ground (no legs needed).
@@ -328,7 +718,15 @@ function ModelFactory.createEnemy(enemyId: string, info: any, isBoss: boolean): 
 		weld.Part1 = part
 		weld.Parent = part
 	end
-	if isBoss then
+	local look = info.Look or "Blob"
+	decorate(model, root, look, size, Build.rgb(info.Color))
+	if look == "Crystal" or look == "Revenant" or look == "Floater" then
+		body.Material = Enum.Material.Glass
+		body.Transparency = 0.15
+	elseif look == "Sentinel" or look == "Apex" then
+		body.Material = Enum.Material.Metal
+	end
+	if isBoss and (look == "Blob") then
 		local crown = Build.part({
 			Name = "Crown",
 			Size = Vector3.new(size.X * 0.5, 1.2, size.X * 0.5),

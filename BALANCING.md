@@ -1,9 +1,9 @@
-# Balancing (final design, Stage D)
+# Balancing (final design, Stages D-E)
 
 Every number lives in `src/shared/Config/`. The economy model is `tools/economy_sim.luau`
 (`luau tools/economy_sim.luau`); it reads the real configs and prints its assumptions. **It is a model,
 not a measurement**: routes, deaths, 16-player competition and skill will move every number.
-Re-run it after changing any config and update this page. Numbers below are from the Stage D run.
+Re-run it after changing any config and update this page. Numbers below are from the Stage E run.
 
 ## What changed in Stage D and why
 | Change | Before | After | Why |
@@ -25,17 +25,20 @@ Re-run it after changing any config and update this page. Numbers below are from
 | Tier | Levels | Hours (target) | Normal kill | Active coins/h | Lab at tier end | Coins in tier vs gear plan |
 |---|---|---|---|---|---|---|
 | 1 | 1-10 | 4.0 (4) | 4.7 s | 6.1K | 2.7K/h | 29K vs 13.5K (217%) |
-| 2 | 11-20 | 6.0 (6) | 4.6 s | 13.0K | 5.2K/h | 94K vs 105K (90%) |
-| 3 | 21-30 | 10.9 (11) | 4.0 s | 27.1K | 19.9K/h | 404K vs 315K (128%) |
-| 4 | 31-40 | 24.9 (25) | 3.6 s | 55.3K | 65K/h | 2.19M vs 1.41M (155%) |
+| 2 | 11-20 | 5.7 (6) | 4.5 s | 14.5K | 5.0K/h | ~98K vs 105K (~95%) |
+| 3 | 21-30 | 10.4 (11) | 3.8 s | 29.3K | 18.7K/h | ~400K vs 315K (~127%) |
+| 4 | 31-40 | 24.8 (25) | 3.6 s | 56.9K | 65K/h | ~2.2M vs 1.41M (~156%) |
 
-Cumulative: 4.0 h / 10.0 h / 20.9 h / 45.8 h (targets 4 / 10 / 21-22 / ~46).
+Cumulative: 4.0 h / 9.7 h / 20.1 h / 44.9 h (targets 4 / 10 / 21 / ~46). Numbers are from the Stage E run.
 "Gear plan" = every standard carrier and backpack of the tier, the best melee + ranged weapon upgraded to
 level 3, and the balanced armor. Surplus goes to elite overflow items, lab upgrades, scientists and evolution.
 
-**Tiers 2-4 have no enemies or quests in the configs yet** (Stage E adds them): the sim scales the T1 enemy
-averages (HP x2.1 / 4.2 / 8.2, XP x2.2 / 4.8 / 9.6, coins by the tier value 2.5 / 5 / 10) and counts no
-quest income there. The T2-T4 rows are therefore the most uncertain.
+**Stage E:** tiers 2-4 now have real enemies (3 ordinary archetypes, an elite and a capsule guardian each)
+and 3 field quests each, so the sim uses the real T2-T4 averages instead of scaling tier 1. Boss adds and
+shield nodes (`Add = true`, `Behavior = "Node"`) are left out of the averages: they give no rewards.
+A quest without a `Tier` field counts in the tier whose level band contains its required level.
+Known tight spot: in tier 2 the coins earned only just cover the gear plan (the Slag Harness, 12K, is
+bought right at the end of the band). That is intended pressure, but watch it in playtests.
 
 ## Scenarios
 * **First 15 minutes** (machete only, 100 starting coins): ~9 s per kill on a region mix (~4.5 s in region A),
@@ -77,4 +80,5 @@ weapon level 2.5-3, team level 6/10/14/18 at Rare rarity, 5-6 elites/h, 0.3-0.4 
 ## Verified / not verified
 * Verified: `luau tools/economy_sim.luau` and `luau tests/run.luau` (all pass) on the configs in this commit.
 * **NOT RUN, requires Roblox Studio**: real kill times, enemy pathing, how long routes take, whether the
-  boss fights feel like 60-150 s, and every number above in live play.
+  boss fights feel like 60-150 s (boss HP: Brambleback Warden 6.5K, Furnace Maw 13K, Prism Revenant 25K,
+  ZERO Designate 48K; +60% boss HP per extra active contributor, at most 5 counted, so x3.4 max), and every number above in live play.

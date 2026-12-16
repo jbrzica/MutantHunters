@@ -89,7 +89,7 @@ local function enemyAverages(tier)
 	local hp, xp, coins, n = 0, 0, 0, 0
 	local usedTier = tier
 	for _, e in CombatConfig.Enemies do
-		if (e.Tier or 1) == tier and not e.Guardian and not e.Elite then
+		if (e.Tier or 1) == tier and not e.Guardian and not e.Elite and not e.Add and e.Behavior ~= "Node" then
 			hp += e.MaxHealth
 			xp += e.Xp
 			coins += e.Coins
@@ -101,7 +101,7 @@ local function enemyAverages(tier)
 		scaled = true
 		usedTier = 1
 		for _, e in CombatConfig.Enemies do
-			if (e.Tier or 1) == 1 and not e.Guardian and not e.Elite then
+			if (e.Tier or 1) == 1 and not e.Guardian and not e.Elite and not e.Add and e.Behavior ~= "Node" then
 				hp += e.MaxHealth
 				xp += e.Xp
 				coins += e.Coins
@@ -226,10 +226,24 @@ function MutantLogicIncome(mutant)
 		* g.StageIncome[mutant.Stage]
 end
 
+-- A quest's tier: its Tier field, else the progression band of its required level.
+local function questTier(q): number
+	if q.Tier then
+		return q.Tier
+	end
+	local level = q.Requires and q.Requires.Level or 1
+	for t, band in ProgressionConfig.Bands do
+		if level >= band.FromLevel and level <= band.ToLevel then
+			return t
+		end
+	end
+	return 1
+end
+
 local function questTotals(tier)
 	local coins, xp, count = 0, 0, 0
 	for _, q in QuestConfig.Quests or {} do
-		if (q.Tier or 1) == tier and q.Rewards then
+		if questTier(q) == tier and q.Rewards then
 			coins += q.Rewards.Coins or 0
 			xp += q.Rewards.Xp or 0
 			count += 1

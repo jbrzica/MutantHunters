@@ -51,6 +51,15 @@ local function allContentPoints(): { { number } }
 	for _, landmark in CaveConfig.SurfaceLandmarks do
 		table.insert(points, landmark.Position)
 	end
+	for _, list in { WorldConfig.SurfaceNpcs, WorldConfig.SurfaceObjects, WorldConfig.HiddenCapsuleSites } do
+		for _, item in list do
+			table.insert(points, item.Position)
+		end
+	end
+	for _, hazard in WorldConfig.Hazards do
+		table.insert(points, hazard.Min)
+		table.insert(points, hazard.Max)
+	end
 	return points
 end
 
@@ -162,13 +171,17 @@ return function(t)
 				t.expect(CombatConfig.Bosses[a.BossId] ~= nil).toBeTruthy()
 			end
 		end)
-		t.it("only the final tier boss counts for progression; the Rot King stays the Tier 1 boss", function()
-			t.expect(CombatConfig.Bosses.Tier1Boss.DisplayName).toBe("The Rot King")
+		t.it("only the four main tier bosses count for progression (id Tier1Boss kept for saves)", function()
+			t.expect(CombatConfig.Bosses.Tier1Boss.DisplayName).toBe("Brambleback Warden")
 			t.expect(CombatConfig.Bosses.Tier1Boss.BossKey).toBe(BiomeConfig.Tiers[2].RequiredBossKey)
+			local main = {}
+			for tier = 1, 4 do
+				main[BiomeConfig.Tiers[tier].BossKey] = true
+			end
 			for id, boss in CombatConfig.Bosses do
-				if id ~= "Tier1Boss" then
-					t.expect(boss.Progression).toBe(false)
-					t.expect(boss.BossKey ~= BiomeConfig.Tiers[2].RequiredBossKey).toBeTruthy()
+				t.expect(boss.Progression == true).toBe(main[id] == true)
+				if not main[id] then
+					t.expect(main[boss.BossKey] == nil).toBeTruthy()
 				end
 			end
 		end)
@@ -241,7 +254,9 @@ return function(t)
 		t.it("future and unimplemented routes are closed even for max-level players", function()
 			local everything = { Tier1Boss = true, Tier2Boss = true, Tier3Boss = true }
 			t.expect((WorldLogic.canUseConnection(conn("T2_T4_Alt"), 40, everything, BiomeConfig))).toBe(false)
-			t.expect((WorldLogic.canUseConnection(conn("T1_T2_Gate"), 40, everything, BiomeConfig))).toBe(false)
+			-- built tiers open for players who meet the requirements
+			t.expect((WorldLogic.canUseConnection(conn("T1_T2_Gate"), 40, everything, BiomeConfig))).toBe(true)
+			t.expect((WorldLogic.canUseConnection(conn("Cave_T2_Sealed"), 40, everything, BiomeConfig))).toBe(false)
 			t.expect((WorldLogic.canUseConnection(conn("Cave_T1_Main"), 1, {}, BiomeConfig))).toBe(true)
 		end)
 		t.it("pushOutside moves a player just past the nearest edge of a locked zone", function()
@@ -355,6 +370,87 @@ return function(t)
 			t.expect(WorldLogic.canPickupGuarded(reservation, 3, 5)).toBe(false)
 			t.expect(WorldLogic.canPickupGuarded(reservation, 3, 30)).toBe(true)
 			t.expect(WorldLogic.canPickupGuarded(nil, 3, 0)).toBe(true)
+		end)
+	end)
+
+	t.describe("Tiers 2-4 world content (Stage E)", function()
+		local function tierAt(p, lift)
+			local z = zoneAt({ p[1], p[2] + (lift or 3), p[3] })
+			return z
+		end
+		t.it("all tiers are built with a surface height per region", function()
+			for tier = 1, 4 do
+				local info = WorldConfig.Tiers[tier]
+				t.expect(info.Built).toBe(true)
+				for _, region in WorldConfig.RegionOrder do
+					t.expect(type(info.Surface[region])).toBe("number")
+				end
+			end
+		end)
+		t.it("guardians, arenas, hidden sites and hazards sit in their own tier", function()
+			for _, g in WorldConfig.Guardians do
+				local z = tierAt(g.Position)
+				t.expect(z ~= nil and z.Tier == g.Tier and z.Region == g.Region).toBeTruthy()
+			end
+			for _, a in WorldConfig.BossArenas do
+				local z = tierAt(a.Center)
+				t.expect(z ~= nil and z.Tier == a.Tier).toBeTruthy()
+			end
+			for _, site in WorldConfig.HiddenCapsuleSites do
+				local z = tierAt(site.Position)
+				t.expect(z ~= nil and z.Tier == site.Tier).toBeTruthy()
+			end
+			for _, hazard in WorldConfig.Hazards do
+				local mid = {
+					(hazard.Min[1] + hazard.Max[1]) / 2,
+					hazard.Min[2],
+					(hazard.Min[3] + hazard.Max[3]) / 2,
+				}
+				local z = tierAt(mid)
+				t.expect(z ~= nil and z.Tier == hazard.Tier and not z.Safe).toBeTruthy()
+			end
+		end)
+		t.it("enemy group areas lie inside their tier and region", function()
+			for _, g in WorldConfig.EnemyGroups do
+				local surface = WorldConfig.Tiers[g.Tier].Surface[g.Region]
+				for _, corner in { g.Area.Min, g.Area.Max } do
+					local z = zoneAt({ corner[1], surface + 3, corner[3] })
+					t.expect(z ~= nil and z.Tier == g.Tier).toBeTruthy()
+				end
+				t.expect(CombatConfig.Enemies[g.EnemyId] ~= nil).toBeTruthy()
+				t.expect(CombatConfig.Enemies[g.EnemyId].Add).toBeNil()
+			end
+		end)
+		t.it("NPCs and quest objects of the open world are in a tier zone, never in the hub", function()
+			for _, list in { WorldConfig.SurfaceNpcs, WorldConfig.SurfaceObjects } do
+				for _, item in list do
+					local z = tierAt(item.Position)
+					t.expect(z ~= nil and z.Tier ~= nil and z.Tier >= 2).toBeTruthy()
+				end
+			end
+		end)
+		t.it("the route Tier 1 -> 2 -> ridge -> 3 -> trail -> 4 is a chain of zones", function()
+			t.expect(zoneAt({ 440, 19, -540 }).Tier).toBe(2) -- just past the Tier 1 east gate
+			t.expect(zoneAt({ 0, 19, -690 }).Name).toBe("NorthernRidge")
+			t.expect(zoneAt({ -440, 19, -680 }).Tier).toBe(3) -- west end of the ridge
+			t.expect(zoneAt({ -490, 40, -780 }).Name).toBe("SummitTrail")
+			t.expect(zoneAt({ -490, 83, -880 }).Tier).toBe(4) -- top of the trail
+			-- the ridge needs Tier 2, the trail Tier 3: neither is a free skip
+			t.expect(zoneAt({ 0, 19, -690 }).Tier).toBe(2)
+			t.expect(zoneAt({ -490, 40, -780 }).Tier).toBe(3)
+		end)
+		t.it("canyons stay inside Tier 3 and miss arenas and guardians", function()
+			for _, canyon in WorldConfig.Canyons do
+				t.expect(zoneAt({ canyon.X, canyon.Floor + 3, (canyon.Min + canyon.Max) / 2 }).Tier).toBe(3)
+				for _, list in { WorldConfig.BossArenas, WorldConfig.Guardians } do
+					for _, item in list do
+						local p = item.Center or item.Position
+						local r = (item.Radius or 8) + canyon.Width / 2 + 4
+						t.expect(math.abs(p[1] - canyon.X) > r or p[3] < canyon.Min - r or p[3] > canyon.Max + r)
+							.toBeTruthy()
+					end
+				end
+			end
 		end)
 	end)
 

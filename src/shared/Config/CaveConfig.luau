@@ -405,6 +405,12 @@ CaveConfig.ObjectPlacements = {
 CaveConfig.SurfaceLandmarks = {
 	{ LandmarkId = "LM_RadioTower", Position = { -200, 36, 230 }, Radius = 9 }, -- top of the old radio tower
 	{ LandmarkId = "LM_Waterfall", Position = { -395, 0, -100 }, Radius = 26 }, -- pool at the foot of the falls
+	-- Tiers 2-4 (Field Reports quests)
+	{ LandmarkId = "LM_T2_Smokestack", Position = { 700, 16, -150 }, Radius = 24 },
+	{ LandmarkId = "LM_T2_AcidBasin", Position = { 652, 16, -362 }, Radius = 30 },
+	{ LandmarkId = "LM_T3_Spire", Position = { -690, 16, -160 }, Radius = 24 },
+	{ LandmarkId = "LM_T3_Canyon", Position = { -580, 2, -200 }, Radius = 14 }, -- on the canyon floor
+	{ LandmarkId = "LM_T4_Crystal", Position = { 0, 100, -1050 }, Radius = 30 },
 } :: { any }
 
 -- Landmarks for "discover" objectives (an invisible sphere; Radius in studs).
@@ -493,6 +499,52 @@ CaveConfig.SurfaceCourses = {
 			{ -406, 19, -84 },
 			{ -409, 24, -93 },
 			{ -412, 29, -101 },
+		},
+	},
+	-- One climb per tier for the Field Reports quests (a spiral around a landmark).
+	{
+		CourseId = "PK_T2_Smokestack",
+		Platform = { 6, 6 },
+		Checkpoints = {
+			{ 711, 20.0, -150 },
+			{ 707, 24.5, -142 },
+			{ 698, 29.0, -139 },
+			{ 690, 33.5, -144 },
+			{ 690, 38.0, -154 },
+			{ 696, 42.5, -160 },
+			{ 706, 47.0, -160 },
+			{ 711, 51.5, -152 },
+			{ 708, 56.0, -143 },
+		},
+	},
+	{
+		CourseId = "PK_T3_CrystalSpire",
+		Platform = { 6, 6 },
+		Checkpoints = {
+			{ -679, 20.0, -160 },
+			{ -683, 24.5, -152 },
+			{ -692, 29.0, -149 },
+			{ -700, 33.5, -154 },
+			{ -700, 38.0, -164 },
+			{ -694, 42.5, -170 },
+			{ -684, 47.0, -170 },
+			{ -679, 51.5, -162 },
+			{ -682, 56.0, -153 },
+		},
+	},
+	{
+		CourseId = "PK_T4_FrostLedges",
+		Platform = { 6, 6 },
+		Checkpoints = {
+			{ -49, 104.0, -990 },
+			{ -53, 108.5, -982 },
+			{ -62, 113.0, -979 },
+			{ -70, 117.5, -984 },
+			{ -70, 122.0, -994 },
+			{ -64, 126.5, -1000 },
+			{ -54, 131.0, -1000 },
+			{ -49, 135.5, -992 },
+			{ -52, 140.0, -983 },
 		},
 	},
 } :: { any }

@@ -168,6 +168,13 @@ function WorldLogic.scaleEnemy(info: any, region: string?, world: any): any
 	local s = WorldLogic.regionScaling(region, world)
 	copy.MaxHealth = math.floor(info.MaxHealth * s.Health + 0.5)
 	copy.Damage = math.floor(info.Damage * s.Damage * 10 + 0.5) / 10
+	-- Charge and shot damage scale like melee damage (Stage E behaviours)
+	if info.ChargeDamage then
+		copy.ChargeDamage = math.floor(info.ChargeDamage * s.Damage * 10 + 0.5) / 10
+	end
+	if info.ShotDamage then
+		copy.ShotDamage = math.floor(info.ShotDamage * s.Damage * 10 + 0.5) / 10
+	end
 	copy.Xp = math.floor(info.Xp * s.Xp + 0.5)
 	copy.Coins = math.floor(info.Coins * s.Loot + 0.5)
 	copy.AggroRange = info.AggroRange * s.Aggro
@@ -385,6 +392,39 @@ function WorldLogic.roomPoint(room: any, offset: Vec?): Vec
 end
 
 -- Where a placement (Room + Offset, or Surface) is in the world.
+--[[
+	Phase of a timed hazard at time `now` (seconds, any clock shared by the whole server):
+	  "Pool" hazards are always "On".
+	  "Pulse" hazards: the cycle is Period long; the last Active seconds are "On", the Warning seconds
+	  before that are "Warn", the rest is "Off". Offset shifts the cycle so hazards don't sync up.
+]]
+function WorldLogic.hazardPhase(hazard: any, now: number): string
+	if hazard.Kind ~= "Pulse" then
+		return "On"
+	end
+	local period = math.max(1, hazard.Period or 8)
+	local active = math.clamp(hazard.Active or 2, 0, period)
+	local warning = math.clamp(hazard.Warning or 1.5, 0, period - active)
+	local t = (now + (hazard.Offset or 0)) % period
+	if t >= period - active then
+		return "On"
+	elseif t >= period - active - warning then
+		return "Warn"
+	end
+	return "Off"
+end
+
+-- Is a position inside a hazard box (on the ground, up to 6 studs above it)?
+function WorldLogic.inHazard(hazard: any, p: Vec): boolean
+	local min, max = hazard.Min, hazard.Max
+	return p[1] >= min[1]
+		and p[1] <= max[1]
+		and p[3] >= min[3]
+		and p[3] <= max[3]
+		and p[2] >= min[2] - 2
+		and p[2] <= min[2] + 8
+end
+
 function WorldLogic.placementPoint(cave: any, placement: any): Vec?
 	if placement.Surface then
 		return placement.Surface

@@ -1,4 +1,4 @@
-# World Design (v0.3)
+# World Design (v0.3, tiers 2-4 added in Stage E)
 
 How the Mutant Hunters world fits together: topology, connections, height, the hub and its 16 labs, the cave, the reserved areas, extraction and where the world will grow.
 
@@ -106,9 +106,25 @@ Three marked routes from the deep plateau back to the hub (`WorldConfig.Extracti
 
 Targets from the brief: long 35-45 s, short 20-30 s. **Not measured in Studio yet.** Path length along the waypoints at walk speed 16: central bridge ≈ 330 studs ≈ 21 s (inside the target), west trail ≈ 890 studs ≈ 56 s and east ravine ≈ 915 studs ≈ 57 s (both **too long**: shorten them or move their start points before balancing; listed in TODO.md). The cave adds two more ways in and out (main entrance, hidden sinkhole), and the Service Lift shortcut once unlocked (never while carrying, see CAVE_DESIGN.md).
 
+## Tiers 2-4 (Stage E)
+
+Built by `server/World/TierWorld.luau` (terrain) and `WorldGenerator.buildGameplay` (markers), all from
+`WorldConfig`. Greybox only; the owners can replace any of it with an authored map.
+
+| Tier | Zone | Where | Surface (A / B / C) | Landmarks |
+|---|---|---|---|---|
+| 2 | Toxic Wasteland | east of T1, entered through the T1 east gate | 16 / 16 / 16 | slag heaps, 3 smokestacks (the middle one is the parkour climb), acid basin, pipe runs |
+| 3 | Crystal Expanse | west, reached over the northern ridge from T2 | 16 / 16 / 16 | two canyons (x -580 and x -750) with three bridges each, the Crystal Spire climb, resonance pylons |
+| 4 | Forbidden Summit | north mesa, reached by the summit trail from T3 | 80 / 100 / 120 | terraces joined by ramps, the giant crystal, the ZERO complex around the final arena |
+
+Every tier has 3 ordinary enemy archetypes, an elite, a capsule guardian, 2 miniboss arenas, a main boss
+arena, visible capsule regions, 2 hidden capsule sites, a parkour course, a field-research NPC with
+3 quests, and hazards that warn before they hurt (`WorldConfig.Hazards`). Routes between tiers are
+gates checked by `ProgressionService` zone ejection (level + previous tier's boss), as for T1.
+
 ## Expansion plan
 
-* Tiers 2-4 have `Built = false`: bounds, regions, gates and recommended levels already exist in WorldConfig, so building one means adding terrain/markers and setting `BiomeConfig.Tiers[n].Implemented = true`.
-* The cave already has a sealed T2 exit (layer 2 blast door) and a concealed T3 exit (layer 3 vent) for future chapters.
+* All four tiers are built. New content goes into WorldConfig (markers) and TierWorld (terrain).
+* The cave already has a sealed T2 exit (layer 2 blast door) and a concealed T3 exit (layer 3 vent). They stay closed for now.
 * Reserved areas stay empty until the owners decide what goes there.
 * World events (Experimental Capsule Crash) have a loot table (`LootTables.Event`) but no service yet.

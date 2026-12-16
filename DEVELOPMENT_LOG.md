@@ -2,6 +2,39 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-16: Final design, Stage E: tiers 2-4, enemy behaviours, the four bosses
+
+Branch `feature/full-game-foundation`. Not merged, no PR.
+
+### World (generated map)
+* `server/World/TierWorld.luau` builds Toxic Wasteland (T2, east), Crystal Expanse (T3, west, two canyons with bridges) and Forbidden Summit (T4, north mesa on three terraces at y 80 / 100 / 120), plus the T2->T3 ridge and the T3->T4 summit trail. The terrain is greybox, made only from Terrain fills and Parts at runtime in `Workspace.Runtime`.
+* `WorldGenerator.buildGameplay` now places markers for every tier: 13 boss arenas, guardians, enemy groups, capsule regions, 6 hidden ("lucky") capsule sites, 3 field-research NPC camps and quest objects. Gates (`buildConnections`) are force fields that are solid only for players who may not pass. The zone ejection in `ProgressionService` still enforces the gates server-side.
+* 13 environmental hazards (`WorldConfig.Hazards`): acid pools, vent pulses, crystal and frost pulses, with a visible warning phase before damage (`WorldLogic.hazardPhase / inHazard`, ticked every 0.5 s on the server).
+
+### Enemies and bosses
+* T2-T4 each have 3 ordinary archetypes (Melee, Charger, Ranged), an elite, a capsule guardian, 2 minibosses and a main boss (`CombatConfig`, real stats instead of T1 scaling). New behaviours in `EnemyService`: **Charger** (telegraphed dash), **Ranged** (telegraphed shot that needs line of sight; keeps its distance), **Node** (shield pylons).
+* Bosses use a data-driven attack rotation (`BossLogic`, pure and tested): Slam, Rush, Cone, Lanes (safe lanes are never adjacent), Beam, Burst, Sweep (always has gaps) and Adds. Each attack shows a telegraph (`server/World/Telegraph.luau`) for at least 1 s before damage. Phases unlock attacks and speed them up.
+  * **Brambleback Warden** (T1, id `Tier1Boss` kept): slam, rush with a recovery window, sprout adds, and a heartwood shield at 60% / 30% (destroy 2 nodes; the boss takes 15% damage until then).
+  * **Furnace Maw** (T2): cone, vent lanes, slam, adds in phase 2.
+  * **Prism Revenant** (T3): hovers, beam, burst, rotating prism-core shields at 75 / 50 / 25%.
+  * **ZERO Designate** (T4): 3 phases, sweeps with gaps, lanes, rush, phase-target shields at 66% / 33%.
+* Adds and shield nodes give no rewards, never respawn and are removed on boss death or reset.
+* **Co-op scaling**: boss max HP x(1 + 0.6 per extra active contributor), at most 5 counted. It is rescanned every 2 s and keeps the HP fraction. Participation for loot uses the unscaled HP, so a group is not punished.
+* `CombatService:DamageEnemy` respects a `DamageTaken` model attribute (shields, recovery windows).
+* `ModelFactory.createEnemy` gives every `Look` its own primitive silhouette (Crawler, Quadruped, Spitter, Brute, Floater, Sentinel, Crystal, Warden, Reptile, Revenant, Apex). The Body ball stays the only hitbox; decorations are massless and do not collide or block raycasts.
+* `client/Controllers/BossBarController.luau`: a boss bar for the nearest boss within 140 studs (HP, phase x/y, shield state, co-op multiplier). It only reads.
+
+### Quests, loot, economy
+* Chapter CH5 "Field Reports": 3 NPCs and 9 quests (3 per tier), including one parkour climb per tier (`CaveConfig.SurfaceCourses`) and a boss kill per tier. New tier loot materials, boss trophies and relics in `EconomyConfig.LootItems`; enchantment drop entries for every new enemy and boss.
+* `tools/economy_sim.luau` now uses the real T2-T4 enemies, skips adds and nodes, and places quests without a `Tier` field by their required level. Cumulative progression: 4.0 / 9.7 / 20.1 / 44.9 h (targets 4 / 10 / 21 / 46). See BALANCING.md.
+
+### Verified (outside Roblox only)
+* `luau tests/run.luau`: **331 passed, 0 failed** (new: Boss.spec; World/ProgressionTiers/Quest specs extended for tiers 2-4).
+* `luau-lsp analyze` (Roblox definitions): 0 errors. `stylua --check`: clean. `rojo build`: OK.
+* Lune: `tools/map_smoke_test.luau` 0 failures (per tier: >=25 enemy spawns, >=28 capsule spawns, 2 lucky sites for T2+; 13 arenas, 9 guardians, 11 NPCs, 9 courses). `tools/animator_smoke.luau` 84 rigs, 0 failures. `tools/weapon_smoke.luau` 30 weapons, 0 failures.
+* `luau tools/economy_sim.luau`, `luau tools/arena_sim.luau`, `luau tools/balance_report.luau`.
+* **NOT RUN, requires Roblox Studio**: everything that moves. This covers boss attacks and telegraph timing, charger dashes and ranged line of sight in real terrain, hazard damage, shield nodes and the ForceField bubble, co-op rescaling, the enemy silhouettes (the offsets were checked by reading the code only), the boss bar, the generated terrain of tiers 2-4 (walkability of ramps, the canyon bridges, the summit trail), and gate force fields.
+
 ## 2026-12-16: Final design, Stages C, F and D: companions, ranked arena, gear catalog and economy retune
 
 Branch `feature/full-game-foundation`. Not merged, no PR.

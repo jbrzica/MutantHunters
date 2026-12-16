@@ -331,22 +331,54 @@ for _, sp in refs.CapsuleSpawns do
 end
 check("cave capsule spawns", caveCount > 0, caveCount)
 check("enemy spawns", #refs.EnemySpawns > 0, #refs.EnemySpawns)
-check("guardians", #refs.Guardians == 3, #refs.Guardians)
+local WC = requireShim(wrap(game:GetService("ReplicatedStorage").Shared.Config.WorldConfig))
+local CC = requireShim(wrap(game:GetService("ReplicatedStorage").Shared.Config.CaveConfig))
+check("guardians (world + cave)", #refs.Guardians == #WC.Guardians + #CC.Guardians, #refs.Guardians)
 local arenas = 0
 for _ in refs.BossArenas do
 	arenas += 1
 end
-check("4 boss arenas", arenas == 4, arenas)
+check("boss arenas (world + cave)", arenas == #WC.BossArenas + #CC.BossArenas, arenas)
 local npcs = 0
 for _ in refs.Npcs do
 	npcs += 1
 end
-check("8 NPC markers", npcs == 8, npcs)
+check("NPC markers (cave + open world)", npcs == #CC.NpcPlacements + #WC.SurfaceNpcs, npcs)
 local courses = 0
 for _ in refs.Courses do
 	courses += 1
 end
-check("6 parkour courses", courses == 6, courses)
+check("parkour courses", courses == #CC.Courses + #CC.SurfaceCourses, courses)
+-- Stage E: every tier has enemies, capsule spawns (including a lucky hidden one) and quest objects
+for tier = 1, 4 do
+	local enemiesInTier, capsulesInTier, lucky = 0, 0, 0
+	for _, sp in refs.EnemySpawns do
+		if sp.Tier == tier then
+			enemiesInTier += 1
+		end
+	end
+	for _, sp in refs.CapsuleSpawns do
+		if sp.Tier == tier and not sp.Cave then
+			capsulesInTier += 1
+			if sp.Luck > 1 then
+				lucky += 1
+			end
+		end
+	end
+	check("tier " .. tier .. " enemy spawns", enemiesInTier >= 10, enemiesInTier)
+	check("tier " .. tier .. " capsule spawns", capsulesInTier >= 15, capsulesInTier)
+	if tier >= 2 then
+		check("tier " .. tier .. " hidden lucky capsule sites", lucky >= 2, lucky)
+	end
+end
+local objectsOk = true
+for _, object in WC.SurfaceObjects do
+	if not refs.QuestObjects[object.ObjectId] then
+		objectsOk = false
+		print("  missing quest object", object.ObjectId)
+	end
+end
+check("open-world quest objects", objectsOk)
 check("warnings during generated build", #warnings == 0, table.concat(warnings, " | "))
 
 local childCount = #world:GetDescendants()

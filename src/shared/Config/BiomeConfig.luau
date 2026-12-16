@@ -2,7 +2,7 @@
 --[[
 	BiomeConfig
 	===========
-	The four progression tiers (biomes). Only Tier 1 is built in the prototype.
+	The four progression tiers (biomes). All four are built (Stage E); Implemented = false would close a tier.
 
 	Tier access (confirmed design): a player needs the tier's MinLevel (11 / 21 / 31, the first level
 	of that tier's level band, see ProgressionConfig) AND the previous tier's final boss defeated.
@@ -36,7 +36,7 @@ local BiomeConfig = {}
 BiomeConfig.Tiers = {
 	[1] = {
 		Tier = 1,
-		Name = "Contaminated Forest",
+		Name = "Mutant Forest",
 		ValueMultiplier = 1,
 		ResearchTimeMultiplier = 1,
 		MinLevel = 1,
@@ -56,7 +56,7 @@ BiomeConfig.Tiers = {
 		MinLevel = 11,
 		RequiredBossKey = "Tier1Boss",
 		BossKey = "Tier2Boss",
-		Implemented = false,
+		Implemented = true,
 		MaxWorldCapsules = 14,
 		CapsuleSpawnInterval = 6,
 		ZoneName = "Tier2",
@@ -64,13 +64,13 @@ BiomeConfig.Tiers = {
 	},
 	[3] = {
 		Tier = 3,
-		Name = "Underground Facility",
+		Name = "Crystal Expanse",
 		ValueMultiplier = 5,
 		ResearchTimeMultiplier = 1.5,
 		MinLevel = 21,
 		RequiredBossKey = "Tier2Boss",
 		BossKey = "Tier3Boss",
-		Implemented = false,
+		Implemented = true,
 		MaxWorldCapsules = 14,
 		CapsuleSpawnInterval = 6,
 		ZoneName = "Tier3",
@@ -78,13 +78,13 @@ BiomeConfig.Tiers = {
 	},
 	[4] = {
 		Tier = 4,
-		Name = "The Void",
+		Name = "Forbidden Summit",
 		ValueMultiplier = 10,
 		ResearchTimeMultiplier = 2,
 		MinLevel = 31,
 		RequiredBossKey = "Tier3Boss",
 		BossKey = "Tier4Boss",
-		Implemented = false,
+		Implemented = true,
 		MaxWorldCapsules = 14,
 		CapsuleSpawnInterval = 6,
 		ZoneName = "Tier4",
@@ -95,16 +95,15 @@ BiomeConfig.Tiers = {
 BiomeConfig.MaxTier = 4
 
 --[[
-	Planned content per tier (DEFINITIONS ONLY for Tiers 2-4; no worlds are built for them yet).
+	Content per tier (Stage E). Every id here exists in CombatConfig (Config.spec checks it).
 	Every rarity (Common ... Exotic) can appear in every tier; value scales with ValueMultiplier.
-	Ids that do not exist in CombatConfig yet are placeholders (Built = false).
 
-	  RegularEnemies   - common enemies
-	  StrongEnemies    - tougher enemies
-	  CapsuleGuardians - enemies that guard rare capsule spawns
+	  RegularEnemies   - ordinary enemies (at least three archetypes with different behaviours)
+	  StrongEnemies    - elites
+	  CapsuleGuardians - enemies that guard one reserved capsule each
 	  RareCapsuleSpawns- number of special spawn points with extra luck (RareSpawnLuck)
-	  ParkourChallenges- number of parkour routes with a reward capsule at the top
-	  MiniBosses       - optional bosses
+	  ParkourChallenges- number of parkour routes in the tier
+	  MiniBosses       - optional bosses (never needed for tier unlocks)
 	  FinalBoss        - boss key required for the NEXT tier (matches Tiers[t].BossKey)
 ]]
 export type TierContent = {
@@ -121,47 +120,54 @@ export type TierContent = {
 
 BiomeConfig.Content = {
 	[1] = {
-		Built = true, -- regular enemies, one parkour summit and the final boss exist; the rest is planned
-		RegularEnemies = { "SludgeCrawler" },
-		StrongEnemies = { "SporeBrute" }, -- planned
-		CapsuleGuardians = { "MossWarden" }, -- planned
-		RareCapsuleSpawns = 1, -- the parkour summit (luck 2.5)
+		Built = true,
+		RegularEnemies = {
+			"ToxicSlime",
+			"MutantRat",
+			"SporeCreature",
+			"SporeBeast",
+			"RadioactiveStalker",
+			"MutatedWolf",
+		},
+		StrongEnemies = { "EliteSporeBeast", "ExperimentalGolem" },
+		CapsuleGuardians = { "CapsuleGuardian", "CorruptedGuardian" },
+		RareCapsuleSpawns = 1, -- the radio tower summit (luck 2.5)
 		RareSpawnLuck = 2.5,
 		ParkourChallenges = 1,
-		MiniBosses = { "BloatQueen" }, -- planned
+		MiniBosses = { "SporeMatriarch", "ContainmentSentinel" },
 		FinalBoss = "Tier1Boss",
 	},
 	[2] = {
-		Built = false,
-		RegularEnemies = { "AcidSlug", "WastelandRat" },
-		StrongEnemies = { "ToxicHulk" },
-		CapsuleGuardians = { "BarrelGolem" },
-		RareCapsuleSpawns = 3,
+		Built = true,
+		RegularEnemies = { "PipeCrawler", "SlagHound", "AcidSpitter" },
+		StrongEnemies = { "VentBrute" },
+		CapsuleGuardians = { "FurnaceSentry" },
+		RareCapsuleSpawns = 1,
 		RareSpawnLuck = 2.5,
-		ParkourChallenges = 2,
-		MiniBosses = { "SludgeTwins" },
+		ParkourChallenges = 1,
+		MiniBosses = { "SlagMatron", "CorrosionEngine" },
 		FinalBoss = "Tier2Boss",
 	},
 	[3] = {
-		Built = false,
-		RegularEnemies = { "LabDrone", "FailedSpecimen" },
-		StrongEnemies = { "SecurityMech" },
-		CapsuleGuardians = { "ContainmentWarden" },
-		RareCapsuleSpawns = 3,
+		Built = true,
+		RegularEnemies = { "ShardSkitter", "GeodeRam", "PrismSniper" },
+		StrongEnemies = { "LatticeKnight" },
+		CapsuleGuardians = { "CrystalWarden" },
+		RareCapsuleSpawns = 1,
 		RareSpawnLuck = 2.75,
-		ParkourChallenges = 2,
-		MiniBosses = { "ChiefScientistX" },
+		ParkourChallenges = 1,
+		MiniBosses = { "FacetStalker", "ResonantColossus" },
 		FinalBoss = "Tier3Boss",
 	},
 	[4] = {
-		Built = false,
-		RegularEnemies = { "VoidWisp", "RiftStalker" },
-		StrongEnemies = { "VoidColossus" },
-		CapsuleGuardians = { "SingularityKeeper" },
-		RareCapsuleSpawns = 4,
+		Built = true,
+		RegularEnemies = { "SummitHusk", "FrostRaptor", "StormCaster" },
+		StrongEnemies = { "ZeroProwler" },
+		CapsuleGuardians = { "ApexSentinel" },
+		RareCapsuleSpawns = 1,
 		RareSpawnLuck = 3,
-		ParkourChallenges = 3,
-		MiniBosses = { "EchoOfTheRotKing" },
+		ParkourChallenges = 1,
+		MiniBosses = { "RimeclawAlpha", "DesignatePrototype" },
 		FinalBoss = "Tier4Boss",
 	},
 } :: { [number]: TierContent }
