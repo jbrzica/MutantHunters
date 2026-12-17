@@ -177,8 +177,9 @@ function RankLogic.applyResult(arena: any, result: any, now: number, config: any
 		delta = 0 -- repeated matches vs the same opponent: no RP (not a ban, just no reward)
 		reason = "Farm"
 	end
-	local floor = RankLogic.floorFor(arena.Rp, config)
-	arena.Rp = math.max(floor, arena.Rp + delta)
+	local previous = arena.Rp
+	local floor = RankLogic.floorFor(previous, config)
+	arena.Rp = math.max(floor, previous + delta)
 	arena.PeakRp = math.max(arena.PeakRp, arena.Rp)
 	arena.Mmr = RankLogic.newMmr(arena.Mmr, result.OpponentMmr or config.StartMmr, score, config)
 	arena.SeasonMatches = (arena.SeasonMatches or 0) + 1
@@ -207,7 +208,8 @@ function RankLogic.applyResult(arena: any, result: any, now: number, config: any
 			end
 		end
 	end
-	return true, delta, reason
+	-- Report only the change that the player kept after applying the rank floor.
+	return true, arena.Rp - previous, reason
 end
 
 -- Season reward titles earned (cosmetic). Claim is exactly once per season and title.

@@ -8,7 +8,7 @@
 	             from the "Allowed" list the server sends: owned + discovered + free loaners).
 	             Buttons: Practice (vs a bot, no RP) and Ranked (same-server queue).
 	  SEARCHING  waiting for an opponent, with Cancel.
-	  BATTLE     both active mutants in a 3D viewport, HP bars, energy pips, a turn timer, the four
+	  BATTLE     both active mutants in a 3D viewport, HP bars, energy counters, a turn timer, the four
 	             move buttons (energy cost, cooldown), switch buttons and the battle log.
 	  RESULT     Win / Loss / Draw / Aborted and the RP change (ranked only).
 
@@ -29,6 +29,7 @@ local CreatureFactory = require(Shared.Art.CreatureFactory)
 local Client = script.Parent.Parent
 local ClientState = require(Client.ClientState)
 local UIKit = require(Client.UIKit)
+local PreviewCamera = require(Client.PreviewCamera)
 
 local ArenaController = {}
 
@@ -46,6 +47,8 @@ local panel: Frame
 local title: TextLabel
 local body: Frame
 local open = false
+local forfeitButton: TextButton
+local confirmUntil = 0
 
 local summary: any = nil -- last summary from the server
 local queueState = "Idle"
@@ -110,11 +113,20 @@ local function formatDuration(seconds: number): string
 end
 
 local function clearBody()
-	timerLabel = nil
-	viewport = nil
-	viewportKey = ""
+	if timerLabel then
+		timerLabel:Destroy()
+		timerLabel = nil
+	end
+	forfeitButton.Visible = false
+	title.Size = UDim2.new(1, -48, 0, 34)
+	if not battle or battle.Over then
+		viewport = nil
+		viewportKey = ""
+	end
 	for _, child in body:GetChildren() do
-		child:Destroy()
+		if child ~= viewport then
+			child:Destroy()
+		end
 	end
 end
 
@@ -156,8 +168,8 @@ local function drawLobby()
 		Parent = body,
 	})
 	UIKit.button({
-		Size = UDim2.fromScale(0.34, 0.07),
-		Position = UDim2.fromScale(0.66, 0.02),
+		Size = UDim2.fromScale(0.34, 0.14),
+		Position = UDim2.fromScale(0.66, 0),
 		BackgroundColor3 = C.Gray,
 		Text = "Claim season titles",
 		MaxTextSize = 15,
@@ -194,7 +206,7 @@ local function drawLobby()
 
 	-- Species picker
 	local list = Instance.new("ScrollingFrame")
-	list.Size = UDim2.fromScale(1, 0.6)
+	list.Size = UDim2.fromScale(1, 0.54)
 	list.Position = UDim2.fromScale(0, 0.27)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
@@ -237,8 +249,8 @@ local function drawLobby()
 
 	local ready = #picked == BattleConfig.TeamSize
 	UIKit.button({
-		Size = UDim2.fromScale(0.48, 0.1),
-		Position = UDim2.fromScale(0, 0.89),
+		Size = UDim2.fromScale(0.365, 0.16),
+		Position = UDim2.fromScale(0.12, 0.84),
 		BackgroundColor3 = if ready then C.Blue else C.Gray,
 		Text = "Practice (no RP)",
 		Parent = body,
@@ -248,8 +260,8 @@ local function drawLobby()
 		end
 	end)
 	UIKit.button({
-		Size = UDim2.fromScale(0.48, 0.1),
-		Position = UDim2.fromScale(0.52, 0.89),
+		Size = UDim2.fromScale(0.365, 0.16),
+		Position = UDim2.fromScale(0.515, 0.84),
 		BackgroundColor3 = if ready then C.Green else C.Gray,
 		Text = "Ranked",
 		Parent = body,
@@ -268,7 +280,7 @@ local function drawSearching()
 		Parent = body,
 	})
 	UIKit.button({
-		Size = UDim2.fromScale(0.4, 0.1),
+		Size = UDim2.fromScale(0.4, 0.16),
 		Position = UDim2.fromScale(0.3, 0.6),
 		BackgroundColor3 = C.Red,
 		Text = "Cancel",
@@ -309,12 +321,7 @@ local function updateViewport(me: any, foe: any)
 	theirs:PivotTo(CFrame.new(3.2, 0, 0) * CFrame.Angles(0, math.rad(90), 0))
 	mine.Parent = vp
 	theirs.Parent = vp
-	local height = math.max(tonumber(mine:GetAttribute("Height")) or 3, tonumber(theirs:GetAttribute("Height")) or 3)
-	local camera = vp.CurrentCamera
-	if camera then
-		local focus = Vector3.new(0, height * 0.45, 0)
-		camera.CFrame = CFrame.lookAt(focus + Vector3.new(0, height * 0.35 + 0.5, math.max(6.7, height * 1.72)), focus)
-	end
+	PreviewCamera.fit(vp)
 end
 
 local function unitCard(parent: Instance, unit: any, isActive: boolean, pos: UDim2, size: UDim2): Frame
@@ -355,148 +362,138 @@ local function unitCard(parent: Instance, unit: any, isActive: boolean, pos: UDi
 	return card
 end
 
-local function sendAction(kind: string, arg: any)
-	if not battle or battle.Over then
-		return
+local function sendAction(view: any, kind: string, arg: any)
+	-- A tap from an old row must not choose an action for the next turn.
+	if battle == view and not view.Over and not view.Me.Locked then
+		Net.get("ArenaAction"):FireServer(view.Id, view.Turn, kind, arg)
 	end
-	Net.get("ArenaAction"):FireServer(battle.Id, battle.Turn, kind, arg)
+end
+
+local function drawSide(side: any, x: number, label: string)
+	local energy = tonumber(side.Energy) or 0
+	UIKit.label({
+		Size = UDim2.fromScale(0.27, 0.06),
+		Position = UDim2.fromScale(x, 0),
+		Text = string.format(
+			"%s   %d/%d E%s",
+			label,
+			energy,
+			BattleConfig.MaxEnergy,
+			if side.Locked then "   READY" else ""
+		),
+		TextColor3 = if side.Locked then C.Green else C.Text,
+		MaxTextSize = 15,
+		Parent = body,
+	})
+	for i, unit in (side.Units or {}) :: { any } do
+		local card = unitCard(
+			body,
+			unit,
+			i == side.Active,
+			UDim2.fromScale(x, 0.073 + (i - 1) * 0.136),
+			UDim2.fromScale(0.27, 0.124)
+		)
+		if i == side.Active then
+			UIKit.stroke(card, C.Accent)
+		end
+	end
+end
+
+local function drawLog(lines: { string })
+	local log = Instance.new("ScrollingFrame")
+	log.Name = "TurnLog"
+	log.Size = UDim2.fromScale(0.78, 0.143)
+	log.Position = UDim2.fromScale(0.11, 0.484)
+	log.BackgroundTransparency = 1
+	log.BorderSizePixel = 0
+	log.ScrollBarThickness = 4
+	log.ScrollingDirection = Enum.ScrollingDirection.Y
+	log.Parent = body
+	local count = math.max(1, #lines)
+	local function resize()
+		local h = log.AbsoluteSize.Y
+		local lineHeight = math.max(16, math.floor(h / 2))
+		log.CanvasSize = UDim2.fromOffset(0, lineHeight * count)
+		log.CanvasPosition = Vector2.new(0, math.max(0, lineHeight * count - h))
+		for _, line in log:GetChildren() do
+			if line:IsA("TextLabel") then
+				line.Size = UDim2.new(1, -6, 0, lineHeight)
+				line.Position = UDim2.fromOffset(0, (line.LayoutOrder - 1) * lineHeight)
+			end
+		end
+	end
+	for i, line in if #lines > 0 then lines else { "Choose a move or switch to a teammate." } do
+		UIKit.label({
+			Text = line,
+			LayoutOrder = i,
+			MaxTextSize = 15,
+			TextColor3 = if i == count then C.Text else Color3.fromRGB(177, 200, 200),
+			Parent = log,
+		})
+	end
+	log:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+	resize()
 end
 
 local function drawBattle()
 	local view = battle
-	local me = view.Me
-	local foe = view.Foe
-	local myUnit = activeUnit(me)
-	local foeUnit = activeUnit(foe)
-
-	-- Header
-	UIKit.label({
-		Size = UDim2.fromScale(0.7, 0.06),
-		Text = string.format(
-			"%s vs %s (%s)  -  turn %d/%d",
-			tostring(view.Mode),
-			tostring(view.OpponentName),
-			tostring(view.OpponentRank),
-			tonumber(view.Turn) or 0,
-			BattleConfig.MaxTurns
-		),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		MaxTextSize = 16,
-		Parent = body,
-	})
+	local me, foe = view.Me, view.Foe
+	local myUnit, foeUnit = activeUnit(me), activeUnit(foe)
+	local rival = tostring(view.OpponentName)
+	if view.Mode == "Ranked" then
+		rival ..= " (" .. tostring(view.OpponentRank) .. ")"
+	end
+	title.Text = string.format("%s vs %s    %d/%d", tostring(view.Mode), rival, view.Turn, BattleConfig.MaxTurns)
+	title.Size = UDim2.new(0.59, 0, 0, 34)
 	timerLabel = UIKit.label({
-		Size = UDim2.fromScale(0.12, 0.06),
-		Position = UDim2.fromScale(0.7, 0),
+		Name = "TurnClock",
+		Size = UDim2.new(0.1, 0, 0, 34),
+		Position = UDim2.fromScale(0.60, 0),
 		TextColor3 = C.Yellow,
-		MaxTextSize = 18,
-		Parent = body,
+		MaxTextSize = 20,
+		Parent = panel,
 	})
-	UIKit.button({
-		Size = UDim2.fromScale(0.16, 0.06),
-		Position = UDim2.fromScale(0.84, 0),
-		BackgroundColor3 = C.Red,
-		Text = "Forfeit",
-		MaxTextSize = 14,
-		Parent = body,
-	}, function()
-		if battle and not battle.Over then
-			Net.get("ArenaForfeit"):FireServer(battle.Id)
-		end
-	end)
+	forfeitButton.Visible = true
+	forfeitButton.Text = "Forfeit"
+	confirmUntil = 0
 
-	-- Opponent team (top), viewport (middle), my team (below)
-	for i, unit in (foe.Units or {}) :: { any } do
-		unitCard(body, unit, i == foe.Active, UDim2.fromScale((i - 1) * 0.335, 0.07), UDim2.fromScale(0.325, 0.1))
+	drawSide(me, 0, "YOU")
+	drawSide(foe, 0.73, "RIVAL")
+	local vp = viewport
+	if not vp then
+		vp = Instance.new("ViewportFrame")
+		vp.Name = "Duel"
+		vp.Size = UDim2.fromScale(0.433, 0.462)
+		vp.Position = UDim2.fromScale(0.2835, 0)
+		vp.BackgroundColor3 = Color3.fromRGB(26, 43, 52)
+		vp.BorderSizePixel = 0
+		vp.Ambient = Color3.fromRGB(183, 199, 205)
+		vp.LightColor = Color3.fromRGB(255, 245, 230)
+		vp.LightDirection = Vector3.new(-1, -1, -1)
+		vp.Parent = body
+		UIKit.corner(vp, 9)
+		local camera = Instance.new("Camera")
+		camera.FieldOfView = 35
+		camera.Parent = vp
+		vp.CurrentCamera = camera
+		viewport = vp
+		PreviewCamera.watch(vp)
 	end
-	UIKit.label({
-		Size = UDim2.fromScale(0.5, 0.04),
-		Position = UDim2.fromScale(0, 0.175),
-		Text = string.format(
-			"Opponent energy %d/%d%s",
-			foe.Energy or 0,
-			BattleConfig.MaxEnergy,
-			if foe.Locked then "  - locked in" else ""
-		),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = C.Muted,
-		Font = Enum.Font.Gotham,
-		MaxTextSize = 13,
-		Parent = body,
-	})
-	local vp = Instance.new("ViewportFrame")
-	vp.Size = UDim2.fromScale(0.66, 0.3)
-	vp.Position = UDim2.fromScale(0, 0.22)
-	vp.BackgroundColor3 = Color3.fromRGB(18, 24, 30)
-	vp.BorderSizePixel = 0
-	vp.Ambient = Color3.fromRGB(160, 160, 170)
-	vp.LightColor = Color3.fromRGB(255, 245, 230)
-	vp.LightDirection = Vector3.new(-1, -1, -1)
-	vp.Parent = body
-	UIKit.corner(vp, 6)
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = 40
-	camera.Parent = vp
-	vp.CurrentCamera = camera
-	viewport = vp
 	updateViewport(myUnit, foeUnit)
+	drawLog(view.Log or {})
 
-	-- Log (right of the viewport)
-	local lines = view.Log or {}
-	local from = math.max(1, #lines - 4)
-	local shown = {}
-	for i = from, #lines do
-		table.insert(shown, tostring(lines[i]))
-	end
-	UIKit.label({
-		Size = UDim2.fromScale(0.33, 0.3),
-		Position = UDim2.fromScale(0.67, 0.22),
-		Text = table.concat(shown, "\n"),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Bottom,
-		TextColor3 = C.Muted,
-		Font = Enum.Font.Gotham,
-		MaxTextSize = 13,
-		Parent = body,
-	})
-
-	for i, unit in (me.Units or {}) :: { any } do
-		unitCard(body, unit, i == me.Active, UDim2.fromScale((i - 1) * 0.335, 0.53), UDim2.fromScale(0.325, 0.1))
-	end
-
-	-- Energy pips
+	-- Lower corners belong to Roblox movement and jump controls on touch screens.
 	local energy = tonumber(me.Energy) or 0
-	for i = 1, BattleConfig.MaxEnergy do
-		local pip = UIKit.frame({
-			Size = UDim2.fromScale(0.05, 0.025),
-			Position = UDim2.fromScale((i - 1) * 0.055, 0.645),
-			BackgroundColor3 = if i <= energy then C.Yellow else C.PanelLight,
-			Parent = body,
-		})
-		UIKit.corner(pip, 4)
-	end
-	UIKit.label({
-		Size = UDim2.fromScale(0.68, 0.035),
-		Position = UDim2.fromScale(0.3, 0.64),
-		Text = if me.Locked then "Locked in. Waiting for the opponent..." else "Choose a move or switch.",
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = if me.Locked then C.Green else C.Text,
-		Font = Enum.Font.Gotham,
-		MaxTextSize = 14,
-		Parent = body,
-	})
-
-	-- Moves (2x2) and switches
-	local locked = me.Locked or view.Over
 	for i, moveId in (if myUnit then myUnit.Moves else {}) :: { string } do
 		local move = BattleConfig.Moves[moveId]
 		if move then
 			local cooldown = tonumber(myUnit.Cooldowns and myUnit.Cooldowns[moveId]) or 0
-			local usable = not locked and cooldown <= 0 and energy >= move.Energy and (myUnit.Hp or 0) > 0
-			local col = (i - 1) % 2
-			local rowIndex = (i - 1) // 2
-			UIKit.button({
-				Size = UDim2.fromScale(0.325, 0.11),
-				Position = UDim2.fromScale(col * 0.335, 0.69 + rowIndex * 0.12),
+			local usable = not me.Locked and cooldown <= 0 and energy >= move.Energy and (myUnit.Hp or 0) > 0
+			local col, rowIndex = (i - 1) % 2, (i - 1) // 2
+			local button = UIKit.button({
+				Name = "Move" .. i,
+				Size = UDim2.fromScale(0.282, 0.169),
+				Position = UDim2.fromScale(0.115 + col * 0.291, 0.643 + rowIndex * 0.185),
 				BackgroundColor3 = if usable then C.Blue else C.Gray,
 				Text = string.format(
 					"%s  [%dE%s]\n%s",
@@ -505,30 +502,39 @@ local function drawBattle()
 					if cooldown > 0 then ", cd " .. cooldown else "",
 					move.Text
 				),
-				MaxTextSize = 13,
+				TextWrapped = true,
+				MaxTextSize = 15,
 				Parent = body,
 			}, function()
 				if usable then
-					sendAction("Move", moveId)
+					sendAction(view, "Move", moveId)
 				end
 			end)
+			button.AutoButtonColor = usable
 		end
 	end
+	local slot = 0
 	for i, unit in (me.Units or {}) :: { any } do
-		local canSwitch = not locked and i ~= me.Active and (tonumber(unit.Hp) or 0) > 0
-		UIKit.button({
-			Size = UDim2.fromScale(0.32, 0.07),
-			Position = UDim2.fromScale(0.68, 0.69 + (i - 1) * 0.08),
-			BackgroundColor3 = if canSwitch then C.PanelLight else C.Panel,
+		if i == me.Active then
+			continue
+		end
+		local canSwitch = not me.Locked and (tonumber(unit.Hp) or 0) > 0
+		local button = UIKit.button({
+			Name = "Swap" .. i,
+			Size = UDim2.fromScale(0.188, 0.169),
+			Position = UDim2.fromScale(0.697, 0.643 + slot * 0.185),
+			BackgroundColor3 = C.PanelLight,
 			TextColor3 = if canSwitch then C.Text else C.Muted,
-			Text = "Switch: " .. tostring(unit.Name),
-			MaxTextSize = 13,
+			Text = (if unit.Hp > 0 then "Switch\n" else "KO\n") .. tostring(unit.Name),
+			MaxTextSize = 15,
 			Parent = body,
 		}, function()
 			if canSwitch then
-				sendAction("Switch", i)
+				sendAction(view, "Switch", i)
 			end
 		end)
+		button.AutoButtonColor = canSwitch
+		slot += 1
 	end
 end
 
@@ -562,7 +568,7 @@ local function drawResult()
 		Parent = body,
 	})
 	UIKit.button({
-		Size = UDim2.fromScale(0.4, 0.1),
+		Size = UDim2.fromScale(0.4, 0.16),
 		Position = UDim2.fromScale(0.3, 0.66),
 		BackgroundColor3 = C.Blue,
 		Text = "Back to lobby",
@@ -587,7 +593,6 @@ redraw = function()
 		title.Text = "ARENA - RESULT"
 		drawResult()
 	elseif battle then
-		title.Text = "ARENA - BATTLE"
 		drawBattle()
 	elseif queueState == "Searching" then
 		title.Text = "ARENA - SEARCHING"
@@ -622,11 +627,32 @@ local function buildPanel(screen: ScreenGui)
 	size.Parent = panel
 	UIKit.corner(panel, 10)
 	UIKit.padding(panel, 8)
-	title =
-		UIKit.label({ Size = UDim2.fromScale(0.8, 0.06), TextXAlignment = Enum.TextXAlignment.Left, Parent = panel })
+	title = UIKit.label({ Size = UDim2.new(1, -48, 0, 34), TextXAlignment = Enum.TextXAlignment.Left, Parent = panel })
+	forfeitButton = UIKit.button({
+		Name = "Forfeit",
+		Size = UDim2.new(0.28, -48, 0, 34),
+		Position = UDim2.fromScale(0.72, 0),
+		BackgroundColor3 = C.Red,
+		Text = "Forfeit",
+		MaxTextSize = 15,
+		Visible = false,
+		Parent = panel,
+	}, function()
+		if not battle or battle.Over then
+			return
+		end
+		if os.clock() < confirmUntil then
+			confirmUntil = 0
+			Net.get("ArenaForfeit"):FireServer(battle.Id)
+		else
+			confirmUntil = os.clock() + 3
+			forfeitButton.Text = "Tap to confirm"
+		end
+	end)
 	UIKit.button({
-		Size = UDim2.fromScale(0.1, 0.06),
-		Position = UDim2.fromScale(0.9, 0),
+		Name = "Close",
+		Size = UDim2.fromOffset(40, 34),
+		Position = UDim2.new(1, -40, 0, 0),
 		BackgroundColor3 = C.Red,
 		Text = "X",
 		Parent = panel,
@@ -634,8 +660,9 @@ local function buildPanel(screen: ScreenGui)
 		setOpen(false)
 	end)
 	body = UIKit.frame({
-		Size = UDim2.fromScale(1, 0.92),
-		Position = UDim2.fromScale(0, 0.08),
+		Name = "Content",
+		Size = UDim2.new(1, 0, 1, -40),
+		Position = UDim2.fromOffset(0, 40),
 		BackgroundTransparency = 1,
 		Parent = panel,
 	})
@@ -701,6 +728,10 @@ function ArenaController.Start()
 	RunService.Heartbeat:Connect(function()
 		local label = timerLabel
 		if label and battle and not battle.Over then
+			if confirmUntil > 0 and os.clock() >= confirmUntil then
+				confirmUntil = 0
+				forfeitButton.Text = "Forfeit"
+			end
 			local left = (tonumber(battle.Deadline) or 0) - workspace:GetServerTimeNow()
 			label.Text = string.format("%ds", math.max(0, math.ceil(left)))
 		end

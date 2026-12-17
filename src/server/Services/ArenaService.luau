@@ -35,7 +35,6 @@
 
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ArenaConfig = require(Shared.Config.ArenaConfig)
@@ -67,7 +66,8 @@ type Match = {
 	Id: string,
 	Mode: string, -- "Ranked" | "Practice"
 	Battle: BattleLogic.Battle,
-	Players: { Player? }, -- side 1, side 2 (nil = bot)
+	Players: { Player? }, -- nil for the bot or a disconnected player
+	Names: { string },
 	UserIds: { number },
 	Mmr: { number },
 	Deadline: number,
@@ -160,9 +160,9 @@ local function sendViews(match: Match)
 			view.Mode = match.Mode
 			view.Deadline = workspace:GetServerTimeNow() + math.max(0, match.Deadline - now())
 			view.TurnSeconds = BattleConfig.TurnSeconds
-			view.OpponentName = if foePlayer then foePlayer.DisplayName else "Training Bot"
+			view.OpponentName = match.Names[3 - side]
 			local foeData = foePlayer and PlayerDataService:GetData(foePlayer)
-			view.OpponentRank = if foeData and foePlayer then rankLabel(foeData, foePlayer.UserId) else "Practice"
+			view.OpponentRank = if foeData and foePlayer then rankLabel(foeData, foePlayer.UserId) else match.Mode
 			view.RpDelta = match.RpDelta[side]
 			RemoteService:Fire("ArenaUpdate", player, view)
 		end
@@ -179,6 +179,10 @@ local function botTurn(match: Match)
 end
 
 local function writeLeaderboard(player: Player, data: any)
+	-- A mock profile must never affect the public season standings.
+	if PlayerDataService:IsUsingMockStore() then
+		return
+	end
 	local arena = data.Arena
 	if arena.Rp < ArenaConfig.OverlordRp or arena.SeasonMatches < ArenaConfig.MinSeasonMatches then
 		return
@@ -279,6 +283,7 @@ local function startMatch(mode: string, a: QueueEntry, b: QueueEntry?)
 		Mode = mode,
 		Battle = battle,
 		Players = { a.Player, if b then b.Player else nil },
+		Names = { a.Player.DisplayName, if b then b.Player.DisplayName else "Training Bot" },
 		UserIds = { a.UserId, if b then b.UserId else 0 },
 		Mmr = { a.Mmr, if b then b.Mmr else ArenaConfig.StartMmr },
 		Deadline = now() + BattleConfig.TurnSeconds,
@@ -392,7 +397,7 @@ local function onClaimTitles(player: Player)
 	end
 end
 
-local function onLeaving(player: Player, data: any?)
+local function onLeaving(player: Player, data: any)
 	removeFromQueue(player)
 	local match = matchOf[player]
 	if not match then
@@ -401,15 +406,7 @@ local function onLeaving(player: Player, data: any?)
 	matchOf[player] = nil
 	local side = if match.Players[1] == player then 1 else 2
 	match.Players[side] = nil
-	if match.Battle.Turn <= 1 then
-		-- Nothing was played yet: abort, nobody gains or loses RP.
-		match.Battle.Over = true
-		match.Battle.Winner = nil
-		match.Battle.Reason = "Aborted"
-		endMatch(match)
-		return
-	end
-	BattleLogic.forfeit(match.Battle, side, "Forfeit")
+	BattleLogic.disconnect(match.Battle, side)
 	endMatch(match, { [side] = data })
 end
 
@@ -510,10 +507,9 @@ function ArenaService:Start()
 			PlayerDataService:MarkDirty(player)
 		end
 	end)
+	-- Only the profile release signal supplies the leaver's data before the final save.
+	-- A second PlayerRemoving callback can consume the match first and drop the loss.
 	PlayerDataService.PlayerLeaving:Connect(onLeaving)
-	Players.PlayerRemoving:Connect(function(player: Player)
-		onLeaving(player, nil) -- safety net (no-op if already handled)
-	end)
 	game:BindToClose(function()
 		-- Shutdown is an infrastructure failure: abort every match without RP changes.
 		for _, match in matches do
@@ -563,12 +559,14 @@ function ArenaService:Start()
 			end
 		end
 	end)
-	task.spawn(function()
-		while true do
-			refreshLeaderboard()
-			task.wait(ArenaConfig.LeaderboardRefreshSeconds)
-		end
-	end)
+	if not PlayerDataService:IsUsingMockStore() then
+		task.spawn(function()
+			while true do
+				refreshLeaderboard()
+				task.wait(ArenaConfig.LeaderboardRefreshSeconds)
+			end
+		end)
+	end
 end
 
 return ArenaService

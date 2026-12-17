@@ -2,6 +2,11 @@
 
 Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers · **P2** = before public release · **P3** = later.
 
+## Arena controls, model framing and ranked disconnects, 2026-12-17
+
+- [x] Play a full practice match on a small phone simulator. Check the two-client ranked result after a disconnect before and after the opening turn.
+- [ ] Verify a full ranked match on physical devices and seasonal leaderboard writes in an isolated non-production environment.
+
 ## Phone controls and field guide, 2026-12-17
 
 - [x] On the iPhone 7 simulator, inspect Gear, Lab, Mutants, Shop, the three journal tabs and the codex map and index. Check Settings and Store on both iPhone 7 and 17 Pro.
@@ -56,7 +61,7 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [ ] Stage E enemies: chargers dash along the telegraph, ranged enemies don't shoot through walls, nodes don't move; silhouettes look right (adjust `ModelFactory` decoration offsets).
 - [ ] Stage E world: walk T1->T2 gate, T2->T3 ridge, T3 canyon bridges, T3->T4 summit trail and the T4 terrace ramps; hazards warn then hurt; nothing spawns inside terrain.
 - [ ] Companions: team deploys on combat, attacks/heals, recalls on combat end and parkour; check server load with 16 players x 10 slots.
-- [ ] Arena: practice match end to end; 2-player ranked match; leave before/after turn 2; RP change once; leaderboard write (needs API access to DataStores in Studio).
+- [x] Complete a practice match and test ranked disconnects and one-time RP with two simulated players. Live leaderboard testing remains separate.
 - [ ] Check tool poses on alternate avatar proportions and R6. Test equipping, selling and upgrading with materials at the shop.
 - [ ] Armor speed and Defense, boosts (Adrenal Shot / Shell Tonic) out in the field only.
 - [ ] Kill times vs BALANCING.md (normal 4-10 s, elite 15-35 s, T1 boss 60-150 s) and adjust `CombatConfig`.
