@@ -23,7 +23,7 @@ Open the file in Roblox Studio and press **Play** to generate the world. Studio 
 |---|---|
 | World generation | [WorldGenerator](src/server/World/WorldGenerator.luau) builds terrain, gates and spawn markers. [HubKit](src/server/World/HubKit.luau) assembles the campus. |
 | Research | [ResearchLogic](src/shared/Logic/ResearchLogic.luau) handles the queue and timers. [ResearchService](src/server/Services/ResearchService.luau) awards creatures and synchronizes benches. |
-| Art and animation | [CreatureFactory](src/shared/Art/CreatureFactory.luau) builds the models. [CreatureAnimator](src/shared/Art/CreatureAnimator.luau) poses their segments. |
+| Art and animation | [CreatureFactory](src/shared/Art/CreatureFactory.luau) builds the models. [CreatureAnimator](src/shared/Art/CreatureAnimator.luau) poses their segments. [WildlifeController](src/client/Controllers/WildlifeController.luau) renders nearby wild encounters separately from server physics. |
 | Multiplayer | [BaseService](src/server/Services/BaseService.luau) manages lab ownership. [BattleLogic](src/shared/Logic/BattleLogic.luau) resolves arena turns. |
 | Verification | Run `luau tests/run.luau` with the Luau CLI. [Development log](DEVELOPMENT_LOG.md) lists Studio checks and outstanding coverage. |
 
@@ -100,6 +100,8 @@ The template's `Baseplate` and `SpawnLocation` are deleted automatically when th
 **Important:** Rojo only syncs the folders listed in `default.project.json`. If you change scripts *inside Studio*, those changes will be overwritten by Rojo. Always edit the files in `src/`.
 
 ## 4. Test the game
+
+For a generated world check, start a fresh solo Play test and run [studio_wildlife_check.luau](tools/studio_wildlife_check.luau) from the **Server** command bar. It checks the population after gravity settles, including enemies below the surface. Run [studio_campus_check.luau](tools/studio_campus_check.luau) in the same context to check walkable routes. If you sync into an existing place, verify that Workspace.FallenPartsDestroyHeight is below the deepest cave. The project file sets it to -320.
 
 ### Single player
 Press **Play** (F5). You spawn in your lab in the hub. Data is stored in a **mock (fake) DataStore** while in Studio (`GameConfig.Data.UseMockInStudio = true`), so nothing is saved between sessions and no API access is needed.

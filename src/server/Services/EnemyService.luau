@@ -452,7 +452,8 @@ local function spawnEnemyImpl(
 	if info.Hover then
 		humanoid.HipHeight += info.Hover -- floating bosses (visual; hit tests use the ground position)
 	end
-	local height = info.Size[2] / 2 + humanoid.HipHeight + 1
+	local forest = tier == 1 and home.Y == 0 and MapService:GetRefs().Mode == "Generated"
+	local height = info.Size[2] / 2 + humanoid.HipHeight + (if forest then WorldConfig.ForestSpawnClearance else 1)
 	model:PivotTo(CFrame.new(home + Vector3.new(0, height, 0)))
 	model.Parent = enemyFolder
 	pcall(function()
