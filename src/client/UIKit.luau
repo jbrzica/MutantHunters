@@ -35,6 +35,9 @@ UIKit.Colors = {
 	Gray = Color3.fromRGB(66, 74, 82), -- secondary / disabled button
 }
 
+-- Reserve both lower corners for the Roblox movement and jump controls on landscape phones.
+UIKit.FieldWindowSize = UDim2.fromScale(0.72, 0.94)
+
 UIKit.Fonts = {
 	Title = Enum.Font.GothamBlack,
 	Body = Enum.Font.GothamBold,

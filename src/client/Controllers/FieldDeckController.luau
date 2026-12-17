@@ -221,6 +221,7 @@ function Deck.Start()
 			end
 		end
 	end
+	local hints: { TextLabel } = {}
 	for i, key in captions do
 		local b = UIKit.button({
 			Name = "Slot" .. i,
@@ -235,7 +236,8 @@ function Deck.Start()
 		end)
 		buttons[i] = b
 		outlines[i] = UIKit.stroke(b, C.Edge, 1.5)
-		UIKit.label({
+		hints[i] = UIKit.label({
+			Name = "KeyHint",
 			Text = key,
 			Size = UDim2.fromScale(0.27, 0.29),
 			Position = UDim2.fromScale(0.025, 0.01),
@@ -257,6 +259,13 @@ function Deck.Start()
 			})
 		end
 	end
+	local function updateHints()
+		for _, hint in hints do
+			hint.Visible = Input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+		end
+	end
+	Input:GetPropertyChangedSignal("PreferredInput"):Connect(updateHints)
+	updateHints()
 	ClientState.Changed:Connect(function(data: any)
 		counts[4].Text = tostring(data.Consumables.Medkit or 0)
 		counts[5].Text = tostring(data.Consumables.RegenSerum or 0)
@@ -278,7 +287,7 @@ function Deck.Start()
 			return
 		end
 		local loadout: { [number]: Tool } = {}
-		local fallback = string.find(Input:GetLastInputType().Name, "Gamepad") ~= nil
+		local fallback = Input.PreferredInput == Enum.PreferredInput.Gamepad
 		for _, parent in { pack, char } do
 			for _, tool in parent:GetChildren() do
 				if tool:IsA("Tool") then

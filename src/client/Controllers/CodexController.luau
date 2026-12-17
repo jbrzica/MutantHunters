@@ -38,6 +38,8 @@ local mapPage: Frame
 local grid: ScrollingFrame
 local viewport: ViewportFrame
 local detail: TextLabel
+local progressLabel: TextLabel
+local tabs: { [string]: TextButton } = {}
 local stageButtons: { TextButton } = {}
 local mapList: Frame
 local tab = "Index"
@@ -113,6 +115,7 @@ local function refreshDetail()
 		button.Visible = entry.Discovered
 		button.BackgroundColor3 = if i == previewStage then C.Accent else C.Gray
 	end
+	viewport.Size = UDim2.new(0.46, 0, 0.7, if entry.Discovered then -42 else -4)
 	showPreview(entry.SpeciesId, entry.Discovered)
 end
 
@@ -123,11 +126,13 @@ local function redrawIndex()
 		return
 	end
 	local found, total = 0, 0
+	local firstVisible: string? = nil
 	for order, entry in snapshot.Index do
 		local secret = entry.Origin == "Exiled" and not entry.Discovered
 		total += if secret then 0 else 1
 		found += if entry.Discovered then 1 else 0
 		if not secret then
+			firstVisible = firstVisible or entry.SpeciesId
 			local button = UIKit.button({
 				Size = UDim2.fromScale(0.31, 0.1),
 				LayoutOrder = order,
@@ -147,10 +152,9 @@ local function redrawIndex()
 			UIKit.stroke(button)
 		end
 	end
-	grid:SetAttribute("Progress", string.format("%d / %d discovered", found, total))
-	if not selected and snapshot.Index[1] then
-		selected = snapshot.Index[1].SpeciesId
-	end
+	progressLabel.Text = string.format("%d / %d discovered", found, total)
+	grid:SetAttribute("Progress", progressLabel.Text)
+	selected = selected or firstVisible
 	refreshDetail()
 end
 
@@ -222,6 +226,10 @@ local function redrawMap()
 end
 
 local function redraw()
+	for name, button in tabs do
+		button.BackgroundColor3 = if name == tab then C.Blue else C.PanelLight
+	end
+	progressLabel.Visible = tab == "Index"
 	indexPage.Visible = tab == "Index"
 	mapPage.Visible = tab == "Map"
 	if tab == "Index" then
@@ -234,11 +242,18 @@ end
 local function build(screen: ScreenGui)
 	local body: Frame
 	panel, body = UIKit.window("Codex", "FIELD CODEX", screen)
-	panel.Size = UDim2.fromScale(0.62, 0.7)
+	panel.Size = UIKit.FieldWindowSize
+	progressLabel = UIKit.label({
+		Size = UDim2.new(0.46, 0, 0, 36),
+		Position = UDim2.fromScale(0.54, 0),
+		TextColor3 = C.Text,
+		MaxTextSize = 16,
+		Parent = body,
+	})
 	for i, name in { "Index", "Map" } do
-		UIKit.button({
-			Size = UDim2.fromScale(0.2, 0.08),
-			Position = UDim2.fromScale((i - 1) * 0.22, 0),
+		tabs[name] = UIKit.button({
+			Size = UDim2.new(0.24, 0, 0, 36),
+			Position = UDim2.fromScale((i - 1) * 0.26, 0),
 			Text = string.upper(name),
 			BackgroundColor3 = C.Gray,
 			Parent = body,
@@ -249,8 +264,8 @@ local function build(screen: ScreenGui)
 	end
 
 	indexPage = UIKit.frame({
-		Size = UDim2.fromScale(1, 0.9),
-		Position = UDim2.fromScale(0, 0.1),
+		Size = UDim2.new(1, 0, 1, -44),
+		Position = UDim2.fromOffset(0, 44),
 		BackgroundTransparency = 1,
 		Parent = body,
 	})
@@ -269,7 +284,7 @@ local function build(screen: ScreenGui)
 	layout.Parent = grid
 
 	viewport = Instance.new("ViewportFrame")
-	viewport.Size = UDim2.fromScale(0.46, 0.6)
+	viewport.Size = UDim2.new(0.46, 0, 0.7, -42)
 	viewport.Position = UDim2.fromScale(0.54, 0)
 	viewport.BackgroundColor3 = C.PanelLight
 	viewport.BorderSizePixel = 0
@@ -285,8 +300,8 @@ local function build(screen: ScreenGui)
 
 	for i = 1, 3 do
 		stageButtons[i] = UIKit.button({
-			Size = UDim2.fromScale(0.145, 0.07),
-			Position = UDim2.fromScale(0.54 + (i - 1) * 0.155, 0.62),
+			Size = UDim2.new(0.145, 0, 0, 34),
+			Position = UDim2.new(0.54 + (i - 1) * 0.155, 0, 0.7, -38),
 			Text = "Stage " .. i,
 			BackgroundColor3 = C.Gray,
 			MaxTextSize = 14,
@@ -307,8 +322,8 @@ local function build(screen: ScreenGui)
 	})
 
 	mapPage = UIKit.frame({
-		Size = UDim2.fromScale(1, 0.9),
-		Position = UDim2.fromScale(0, 0.1),
+		Size = UDim2.new(1, 0, 1, -44),
+		Position = UDim2.fromOffset(0, 44),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = body,

@@ -15,6 +15,7 @@
 	game state except by firing a remote that the server validates.
 ]]
 
+local Input = game:GetService("UserInputService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -172,15 +173,20 @@ local function buildCarry(screen: ScreenGui)
 		Text = "",
 		Parent = carryFrame,
 	})
-	UIKit.button({
+	local drop = UIKit.button({
 		Size = UDim2.fromScale(0.3, 1),
 		Position = UDim2.fromScale(0.7, 0),
 		BackgroundColor3 = C.Red,
-		Text = "DROP (G)",
+		Text = "DROP",
 		Parent = carryFrame,
 	}, function()
 		Net.get("DropCapsule"):FireServer()
 	end)
+	local function updateDrop()
+		drop.Text = if Input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then "DROP (G)" else "DROP"
+	end
+	Input:GetPropertyChangedSignal("PreferredInput"):Connect(updateDrop)
+	updateDrop()
 end
 
 local function buildButtons(screen: ScreenGui)
@@ -230,19 +236,20 @@ local function buildButtons(screen: ScreenGui)
 		ClientState.PanelRequested:Fire("Rankings")
 	end)
 	local items = {
-		{ "Journal  J", "Journal" },
-		{ "Gear  P", "Gear" },
-		{ "Mutants  M", "Mutants" },
-		{ "Lab  N", "Scientists" },
-		{ "Arena  K", "Arena" },
-		{ "Codex  I", "Codex" },
-		{ "Shop  B", "Shop" },
-		{ "Door  L", "Door" },
-		{ "Settings  O", "Settings" },
+		{ "Journal", "Journal", "J" },
+		{ "Gear", "Gear", "P" },
+		{ "Mutants", "Mutants", "M" },
+		{ "Lab", "Scientists", "N" },
+		{ "Arena", "Arena", "K" },
+		{ "Codex", "Codex", "I" },
+		{ "Shop", "Shop", "B" },
+		{ "Door", "Door", "L" },
+		{ "Settings", "Settings", "O" },
 		{ "Store", "Store" },
 	}
+	local shortcuts: { TextButton } = {}
 	for i, item in items do
-		UIKit.button({
+		shortcuts[i] = UIKit.button({
 			Text = item[1],
 			LayoutOrder = i,
 			MaxTextSize = 14,
@@ -257,6 +264,14 @@ local function buildButtons(screen: ScreenGui)
 			end
 		end)
 	end
+	local function updateShortcuts()
+		local keyboard = Input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+		for i, entry in items do
+			shortcuts[i].Text = if keyboard and entry[3] then entry[1] .. "  " .. entry[3] else entry[1]
+		end
+	end
+	Input:GetPropertyChangedSignal("PreferredInput"):Connect(updateShortcuts)
+	updateShortcuts()
 end
 
 local NOTIFY_COLORS = { Info = C.PanelLight, Success = C.Green, Warning = C.Yellow, Error = C.Red }

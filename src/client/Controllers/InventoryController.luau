@@ -914,8 +914,8 @@ local function build()
 	panel = UIKit.frame({
 		Name = "Panel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.52),
-		Size = UDim2.fromScale(0.62, 0.72),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UIKit.FieldWindowSize,
 		BackgroundTransparency = 0.05,
 		Visible = false,
 		ZIndex = 5,
@@ -946,7 +946,7 @@ local function build()
 		end
 	end)
 	infoLabel = UIKit.label({
-		Size = UDim2.new(1, 0, 0, 22),
+		Size = UDim2.new(1, 0, 0, 32),
 		Position = UDim2.fromOffset(0, 36),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = C.Muted,
@@ -956,8 +956,8 @@ local function build()
 	})
 
 	list = Instance.new("ScrollingFrame")
-	list.Size = UDim2.new(1, 0, 1, -64)
-	list.Position = UDim2.fromOffset(0, 62)
+	list.Size = UDim2.new(1, 0, 1, -74)
+	list.Position = UDim2.fromOffset(0, 72)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.ScrollBarThickness = 8

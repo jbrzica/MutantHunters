@@ -3,6 +3,10 @@ local ProfileStore = require("../src/server/Data/ProfileStore")
 local MockStore = require("../src/server/Data/MockStore")
 local DataSchema = require("../src/server/Data/DataSchema")
 
+local SettingsLogic = require("../src/shared/Logic/SettingsLogic")
+local TutorialLogic = require("../src/shared/Logic/TutorialLogic")
+local TutorialConfig = require("../src/shared/Config/TutorialConfig")
+
 local CONFIG = {
 	SessionLockTimeoutSeconds = 300,
 	LoadAttempts = 4,
@@ -76,6 +80,33 @@ return function(t)
 			local ok, again = b:load("Player_1")
 			t.expect(ok).toBeTruthy()
 			t.expect(again.Coins).toBe(777)
+		end)
+
+		t.it("retains settings and tutorial skip, restart and progress across mock sessions", function()
+			local mock, clock = MockStore.new(), { t = 1000 }
+			local function reopen(job)
+				local server = makeServer(mock, job, clock, t.idMaker())
+				local ok, data = server:load("Player_1")
+				t.expect(ok).toBeTruthy()
+				return server, data
+			end
+			local a, first = reopen("A")
+			SettingsLogic.apply(first.Settings, { SfxVolume = 0.7, MusicVolume = 0, ReducedMotion = true })
+			TutorialLogic.skip(first.Tutorial)
+			t.expect((a:save("Player_1", first, true))).toBeTruthy()
+			local b, second = reopen("B")
+			t.expect(second.Settings.SfxVolume).toBe(0.7)
+			t.expect(second.Settings.MusicVolume).toBe(0)
+			t.expect(second.Settings.ReducedMotion).toBe(true)
+			t.expect(second.Tutorial.Skipped).toBe(true)
+			t.expect(TutorialLogic.current(second.Tutorial, TutorialConfig.Steps)).toBeNil()
+			TutorialLogic.restart(second.Tutorial)
+			TutorialLogic.advance(second.Tutorial, TutorialConfig.Steps, { InField = 1 })
+			t.expect((b:save("Player_1", second, true))).toBeTruthy()
+			local _, third = reopen("C")
+			t.expect(third.Tutorial.Skipped).toBe(false)
+			t.expect(TutorialLogic.current(third.Tutorial, TutorialConfig.Steps).Id).toBe("FirstKill")
+			t.expect(third.Settings.ReducedMotion).toBe(true)
 		end)
 
 		t.it("waits for another server's fresh lock, then steals on the final attempt", function()

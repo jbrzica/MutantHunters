@@ -2,6 +2,13 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-17 — Phone controls and field guide
+
+- The iPhone 7 preset clipped three of four store descriptions. The new grid fits four cards with scroll fallback and keeps all four purchase controls disabled. Settings now has separate level bars and 38-pixel main controls at 666 × 374. The help explains where to change wind and water volume. Switching between desktop and touch updates hints in the menu, hotbar, carry panel and help.
+- Enlarged journal tabs, codex stage selectors and inventory panels. Switched among all journal tabs and the four-tier map. A local fixture revealed Voltkit and changed the index from 0/24 to 1/24. Previewed all three stages. Checked the default Gear, Mutants, Lab and Shop pages. No text overflow was reported on these views.
+- A fresh mock session showed step 1. Entering Tier 1 advanced the guide to step 2. Simulated taps skipped and restarted the guide. Effects changed from 80% to 70% in the sound group and server record. A simulated ranged hit produced a beam and flash, then only a beam under reduced motion. Settings survived a respawn. A new ProfileStore test covers skip, restart, progress and settings across three mock loads. Live DataStores were not used.
+- Verified 373 CLI tests, Selene, Luau type analysis, a Rojo build and 15 checks using a Studio test server with two simulated players.
+
 ## 2026-12-17 — World events and objective tracking
 
 - In Studio the 108-second Toxic Night previously required 120 seconds of outdoor activity. Capsule Storm used its live interval of 60 seconds during a 72-second run and only emitted two of four waves. EventLogic now snapshots duration and time goals when an event begins, and schedules each wave from the start time. Live timings and rewards are unchanged. Timed goals and elite placement exclude the caves, including 17 underground Tier 1 enemy markers.
