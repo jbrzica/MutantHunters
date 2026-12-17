@@ -103,12 +103,14 @@ The template's `Baseplate` and `SpawnLocation` are deleted automatically when th
 
 For a generated world check, start a fresh solo Play test and run [studio_wildlife_check.luau](tools/studio_wildlife_check.luau) from the **Server** command bar. It checks the population after gravity settles, including enemies below the surface. Run [studio_campus_check.luau](tools/studio_campus_check.luau) in the same context to check walkable routes. If you sync into an existing place, verify that Workspace.FallenPartsDestroyHeight is below the deepest cave. The project file sets it to -320.
 
+To check held equipment, start a fresh solo session, stand still at spawn and run [studio_gear_check.luau](tools/studio_gear_check.luau) from the **Client** command bar. It briefly equips a local display copy of every weapon, checks the hand position, orientation and physics flags, then removes the copies.
+
 ### Single player
-Press **Play** (F5). You spawn in your lab in the hub. Data is stored in a **mock (fake) DataStore** while in Studio (`GameConfig.Data.UseMockInStudio = true`), so nothing is saved between sessions and no API access is needed.
+Press **Play** (F5). The generated world starts you on the main path facing the DNA tower. Data is stored in a **mock (fake) DataStore** while in Studio (`GameConfig.Data.UseMockInStudio = true`), so nothing is saved between sessions and no API access is needed.
 
 Quick tour:
-1. Follow the tutorial card (top of the screen; SKIP if you know the game). Walk out of your lab (your own door lets you through).
-2. Go through the green gate into **Tier 1** (the Contaminated Forest).
+1. Follow the tutorial card (top of the screen; SKIP if you know the game). Try the two starter tools with **1** and **2** or the first two hotbar buttons.
+2. Follow a forest exit into **Tier 1** (the Contaminated Forest).
 3. Fight a creature, then find a glowing capsule and hold **E** (or tap the prompt on mobile). How many capsules you can carry depends on your **carrier** (Gear panel).
 4. Carry it back to your lab and use the **deposit pad**. If you are knocked out in the field, carried capsules go to a **recovery cache** you can pick up again.
 5. Open the **Lab** panel (N): your scientist researches it. The mutant appears on a pedestal and earns coins. Add it to your team (M) and it follows you and fights.

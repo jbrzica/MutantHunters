@@ -141,7 +141,10 @@ local function toolSlot(button: TextButton, tool: Tool)
 	local box, extent = model:GetBoundingBox()
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 35
-	camera.CFrame = CFrame.lookAt(box.Position + Vector3.new(1, 0.24, 0.14) * extent.Magnitude * 1.52, box.Position)
+	-- Show the forward end at the top right for both local tool axes.
+	local config = CombatConfig.Weapons[tostring(tool:GetAttribute("WeaponId"))]
+	local side = if config and config.Kind == "Melee" then -1 else 1
+	camera.CFrame = CFrame.lookAt(box.Position + Vector3.new(side, 0.24, 0.14) * extent.Magnitude * 1.52, box.Position)
 		* CFrame.Angles(0, 0, -0.56)
 	camera.Parent = vp
 	vp.CurrentCamera = camera

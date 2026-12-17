@@ -2,6 +2,12 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-17 — Hunter equipment and grips
+
+- The machete pointed into the ground in Studio and its pommel floated above the hand. Aligned the melee heads, end caps and claw grips, added separate silhouettes for the six tool families and fitted the Spore Blaster to the glove. The hotbar now previews melee and ranged tips in the same direction. Added hand shells, strap details and chest vents. No damage, ability, ownership or economy changes.
+- In an idle R15 Play session the client equipped all 30 temporary tools with no weapon IDs. The new Studio check verified hand distance and direction, blade and maul cap placement, welds and physics flags on 365 parts. Checked 98 outfit parts for welds and physics flags. Switched the real starter pair using 1 and 2, inspected their models and confirmed both previews. Other avatar proportions, R6 and combat animation timing need separate coverage.
+- All 367 CLI tests, 15 two-client checks, Selene, Luau LSP, formatting and Rojo build passed. Also ran Selene and Luau LSP on the Studio check.
+
 ## 2026-12-17 — Campus arrival and outfitter
 
 - The opening path now has two hand-shaped branches, layered foliage, blossoms, stone and a short guardrail. Raised the sun and warmed the paving to bring the hunter out of shadow. Added the outfitter, stock cases, a helix on the institute sign and windows on the ridge refinery. The original shop counter, prompt and routes stay in place.
