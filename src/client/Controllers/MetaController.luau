@@ -13,11 +13,11 @@
 	    purchases, coins / XP. Ordinary players never see it.
 
 	Settings applied on this client:
-	  ReducedMotion -> player attribute "ReducedMotion" (read by EffectsController / BossBar)
-	  MusicVolume / SfxVolume -> SoundGroups "Music" / "Effects" in SoundService (the game has no
-	  sounds yet; future sounds should use these groups so the sliders work for them).
+	  ReducedMotion -> player attribute "ReducedMotion" (read by effects and scenery)
+	  MusicVolume / SfxVolume -> SoundGroups "Music" / "Effects" in SoundService.
 ]]
 
+local Input = game:GetService("UserInputService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
@@ -38,12 +38,14 @@ local C = UIKit.Colors
 local MetaController = {}
 
 local tutorialCard: Frame
+local tutorialTitle: TextLabel
 local tutorialText: TextLabel
 local settingsPanel: Frame
 local storePanel: Frame
 local devPanel: Frame?
 local settingsButtons: { [string]: TextButton } = {}
 local volumeLabels: { [string]: TextLabel } = {}
+local volumeFills: { [string]: Frame } = {}
 local boostLabels: { [string]: TextLabel } = {}
 local snapshotReceivedAt = os.clock()
 
@@ -70,6 +72,7 @@ local function applySettings()
 		motion.Text = if settings.ReducedMotion then "Reduced motion: ON" else "Reduced motion: OFF"
 	end
 	for key, label in volumeLabels do
+		volumeFills[key].Size = UDim2.fromScale(math.clamp(settings[key] or 0, 0, 1), 1)
 		label.Text = string.format(
 			"%s %d%%",
 			if key == "MusicVolume" then "Music" else "Effects",
@@ -98,7 +101,7 @@ end
 local function buildTutorial(screen: ScreenGui)
 	tutorialCard = UIKit.frame({
 		Name = "TutorialCard",
-		Size = UDim2.fromScale(0.22, 0.075),
+		Size = UDim2.fromScale(0.24, 0.095),
 		Position = UDim2.new(0.012, 0, 0, 110),
 		BackgroundTransparency = 0.15,
 		Visible = false,
@@ -106,20 +109,32 @@ local function buildTutorial(screen: ScreenGui)
 		Parent = screen,
 	})
 	local size = Instance.new("UISizeConstraint")
-	size.MaxSize = Vector2.new(246, 48)
-	size.MinSize = Vector2.new(156, 42)
+	size.MaxSize = Vector2.new(260, 64)
+	size.MinSize = Vector2.new(182, 58)
 	size.Parent = tutorialCard
 	UIKit.corner(tutorialCard)
-	UIKit.padding(tutorialCard, 4)
+	UIKit.padding(tutorialCard, 6)
+	tutorialTitle = UIKit.label({
+		Name = "Step",
+		Size = UDim2.fromScale(0.72, 0.31),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Color3.fromRGB(102, 235, 218),
+		MaxTextSize = 13,
+		Parent = tutorialCard,
+	})
 	tutorialText = UIKit.label({
-		Size = UDim2.fromScale(0.74, 1),
+		Name = "Objective",
+		Size = UDim2.fromScale(0.72, 0.66),
+		Position = UDim2.fromScale(0, 0.34),
+		MaxTextSize = 15,
 		Text = "",
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = tutorialCard,
 	})
 	UIKit.button({
-		Size = UDim2.fromScale(0.24, 0.8),
-		Position = UDim2.fromScale(0.76, 0.1),
+		Size = UDim2.fromScale(0.26, 0.84),
+		Position = UDim2.fromScale(0.74, 0.08),
+		MaxTextSize = 14,
 		Text = "SKIP",
 		BackgroundColor3 = C.Gray,
 		Parent = tutorialCard,
@@ -133,7 +148,8 @@ local function refreshTutorial()
 	local info = if type(step) == "number" and step > 0 then TutorialConfig.Steps[step] else nil
 	tutorialCard.Visible = info ~= nil
 	if info then
-		tutorialText.Text = string.format("OBJECTIVE %d/%d  %s", step :: number, #TutorialConfig.Steps, info.Text)
+		tutorialTitle.Text = string.format("FIELD GUIDE   %d/%d", step :: number, #TutorialConfig.Steps)
+		tutorialText.Text = info.Text
 	end
 end
 
@@ -141,16 +157,27 @@ end
 -- Settings
 ---------------------------------------------------------------------------------------------------
 
-local function row(_parent: Instance, index: number): UDim2
-	return UDim2.fromScale(0, (index - 1) * 0.13)
+-- Use the available safe area on short landscape screens. Keep desktop windows compact.
+local function fieldWindow(name: string, title: string, screen: ScreenGui): (Frame, Frame)
+	local panel, body = UIKit.window(name, title, screen)
+	panel.Size = UIKit.FieldWindowSize
+	local bounds = panel:FindFirstChildOfClass("UISizeConstraint")
+	if bounds then
+		bounds.MaxSize = Vector2.new(640, 450)
+	end
+	return panel, body
+end
+
+local function row(index: number): UDim2
+	return UDim2.fromScale(0, (index - 1) * 0.182)
 end
 
 local function buildSettings(screen: ScreenGui)
-	local panel, body = UIKit.window("Settings", "SETTINGS & HELP", screen)
+	local panel, body = fieldWindow("Settings", "SETTINGS & HELP", screen)
 	settingsPanel = panel
 	settingsButtons.ReducedMotion = UIKit.button({
-		Size = UDim2.fromScale(1, 0.11),
-		Position = row(body, 1),
+		Size = UDim2.fromScale(1, 0.16),
+		Position = row(1),
 		Text = "Reduced motion: OFF",
 		Parent = body,
 	}, function()
@@ -158,18 +185,28 @@ local function buildSettings(screen: ScreenGui)
 		save()
 	end)
 	for i, key in { "MusicVolume", "SfxVolume" } do
-		local y = row(body, i + 1)
+		local y = row(i + 1)
 		volumeLabels[key] = UIKit.label({
-			Size = UDim2.fromScale(0.5, 0.11),
+			Size = UDim2.fromScale(0.5, 0.118),
 			Position = y,
 			Text = "",
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = body,
 		})
+		local rail = UIKit.frame({
+			Size = UDim2.new(0.48, 0, 0, 5),
+			Position = y + UDim2.fromScale(0, 0.13),
+			BackgroundColor3 = C.Gray,
+			Parent = body,
+		})
+		UIKit.corner(rail, 3)
+		local fill = UIKit.frame({ BackgroundColor3 = C.Accent, Parent = rail })
+		UIKit.corner(fill, 3)
+		volumeFills[key] = fill
 		for j, delta in { -0.1, 0.1 } do
 			UIKit.button({
-				Size = UDim2.fromScale(0.22, 0.11),
-				Position = y + UDim2.fromScale(0.52 + (j - 1) * 0.24, 0),
+				Size = UDim2.fromScale(0.23, 0.16),
+				Position = y + UDim2.fromScale(0.52 + (j - 1) * 0.25, 0),
 				Text = if delta < 0 then "-" else "+",
 				BackgroundColor3 = C.PanelLight,
 				Parent = body,
@@ -179,16 +216,9 @@ local function buildSettings(screen: ScreenGui)
 			end)
 		end
 	end
-	UIKit.label({
-		Size = UDim2.fromScale(1, 0.07),
-		Position = row(body, 4),
-		Text = "The game has no sound yet; the volume settings are saved for when it does.",
-		TextColor3 = C.Muted,
-		Parent = body,
-	})
 	UIKit.button({
-		Size = UDim2.fromScale(0.49, 0.11),
-		Position = row(body, 5) - UDim2.fromScale(0, 0.04),
+		Size = UDim2.fromScale(0.49, 0.16),
+		Position = row(4),
 		Text = "Restart tutorial",
 		BackgroundColor3 = C.Gray,
 		Parent = body,
@@ -196,26 +226,35 @@ local function buildSettings(screen: ScreenGui)
 		Net.get("TutorialAction"):FireServer("Restart")
 	end)
 	UIKit.button({
-		Size = UDim2.fromScale(0.49, 0.11),
-		Position = row(body, 5) + UDim2.fromScale(0.51, -0.04),
+		Size = UDim2.fromScale(0.49, 0.16),
+		Position = row(4) + UDim2.fromScale(0.51, 0),
 		Text = "Skip tutorial",
 		BackgroundColor3 = C.Gray,
 		Parent = body,
 	}, function()
 		Net.get("TutorialAction"):FireServer("Skip")
 	end)
-	UIKit.label({
-		Size = UDim2.fromScale(1, 0.34),
-		Position = row(body, 6),
-		Text = "Hunt in the field, carry capsules to your lab, research them into mutants and team up.\n"
-			.. "Keys: G drop capsule, Q medkit, R serum, M mutants, N lab, B shop, P gear, I codex, J journal, K arena, L door, O settings.\n"
-			.. "The open world is co-op only. The only PvP is the ranked arena.",
-		TextColor3 = C.Muted,
+	local help = UIKit.label({
+		Name = "Tips",
+		Size = UDim2.fromScale(1, 0.27),
+		Position = row(5),
+		TextColor3 = Color3.fromRGB(193, 212, 214),
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
 		MaxTextSize = 16,
 		Parent = body,
 	})
+	local function updateTips()
+		local controls = if Input.PreferredInput == Enum.PreferredInput.Touch
+			then "Tap a weapon, then tap a mutant to attack."
+			elseif
+				Input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+			then "1 / 2 equip weapons    Click to attack    G drop    Q medkit    R serum"
+			else "Equip a weapon from your backpack."
+		help.Text = controls
+			.. "\nBring capsules to your lab. PvP is arena only.\nAdjust Effects for wind and waterfall sounds."
+	end
+	Input:GetPropertyChangedSignal("PreferredInput"):Connect(updateTips)
+	updateTips()
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -232,17 +271,34 @@ local function sortedKeys(map: { [string]: any }): { string }
 end
 
 local function buildStore(screen: ScreenGui)
-	local panel, body = UIKit.window("Store", "STORE", screen)
+	local panel, body = fieldWindow("Store", "STORE", screen)
 	storePanel = panel
-	local list = UIKit.frame({ Size = UDim2.fromScale(1, 0.86), BackgroundTransparency = 1, Parent = body })
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0.02, 0)
+	local list = Instance.new("ScrollingFrame")
+	list.Name = "Offers"
+	list.Size = UDim2.fromScale(1, 0.86)
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.ScrollBarThickness = 4
+	list.CanvasSize = UDim2.new()
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.Parent = body
+	local layout = Instance.new("UIGridLayout")
+	layout.CellPadding = UDim2.fromOffset(8, 8)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
+	-- Fit two rows when possible. Base pixel sizes on the viewport, never the growing canvas.
+	local function resize()
+		local width, height = list.AbsoluteSize.X, list.AbsoluteSize.Y
+		local columns = if width >= 408 then 2 else 1
+		layout.CellSize =
+			UDim2.fromOffset(math.max(1, math.floor(width / columns) - 8), math.max(100, math.floor(height / 2) - 4))
+	end
+	list:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+	resize()
 
 	local function item(order: number, title: string, text: string, configured: boolean, onBuy: () -> ()): TextLabel
 		local card = UIKit.frame({
-			Size = UDim2.fromScale(1, 0.22),
+			Name = "Offer" .. order,
 			BackgroundColor3 = C.PanelLight,
 			LayoutOrder = order,
 			Parent = list,
@@ -250,22 +306,25 @@ local function buildStore(screen: ScreenGui)
 		UIKit.corner(card, 6)
 		UIKit.padding(card, 4)
 		UIKit.label({
-			Size = UDim2.fromScale(0.7, 0.45),
+			Size = UDim2.fromScale(1, 0.23),
+			MaxTextSize = 18,
 			Text = title,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = card,
 		})
 		local detail = UIKit.label({
-			Size = UDim2.fromScale(0.7, 0.5),
-			Position = UDim2.fromScale(0, 0.5),
+			Size = UDim2.fromScale(1, 0.38),
+			Position = UDim2.fromScale(0, 0.235),
+			MaxTextSize = 15,
+			TextColor3 = Color3.fromRGB(193, 212, 214),
 			Text = text,
-			TextColor3 = C.Muted,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = card,
 		})
 		local buy = UIKit.button({
-			Size = UDim2.fromScale(0.28, 0.8),
-			Position = UDim2.fromScale(0.72, 0.1),
+			Size = UDim2.fromScale(1, 0.34),
+			Position = UDim2.fromScale(0, 0.66),
+			MaxTextSize = 16,
 			Text = "BUY",
 			Parent = card,
 		}, onBuy)
@@ -330,7 +389,7 @@ end
 ---------------------------------------------------------------------------------------------------
 
 local function buildDev(screen: ScreenGui)
-	local panel, body = UIKit.window("DevPanel", "[TEST] DEV TOOLS (Studio only)", screen)
+	local panel, body = fieldWindow("DevPanel", "[TEST] DEV TOOLS (Studio only)", screen)
 	devPanel = panel
 	local commands: { { Label: string, Run: () -> () } } = {}
 	for _, eventId in EventConfig.Order do
@@ -378,8 +437,8 @@ local function buildDev(screen: ScreenGui)
 		local line = math.floor((i - 1) / 2)
 		UIKit.button({
 			Name = "DevAction" .. i,
-			Size = UDim2.fromScale(0.49, 0.12),
-			Position = UDim2.fromScale(column * 0.51, line * 0.14),
+			Size = UDim2.fromScale(0.49, 0.145),
+			Position = UDim2.fromScale(column * 0.51, line * 0.17),
 			Text = entry.Label,
 			BackgroundColor3 = C.Amber,
 			Parent = body,
@@ -401,7 +460,7 @@ function MetaController.Start()
 			local button = UIKit.button({
 				Name = "DevShortcut",
 				Text = "DEV",
-				Size = UDim2.fromOffset(54, 28),
+				Size = UDim2.fromOffset(54, 34),
 				Position = UDim2.new(1, -112, 0, 6),
 				MaxTextSize = 12,
 				Parent = settingsPanel,

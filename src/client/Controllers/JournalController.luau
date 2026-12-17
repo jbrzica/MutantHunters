@@ -40,6 +40,7 @@ local panel: Frame
 local panelTitle: TextLabel
 local list: ScrollingFrame
 local tab = "Quests"
+local tabs: { [string]: TextButton } = {}
 local open = false
 local order = 0 -- LayoutOrder of the next list entry (keeps rows in the order they are drawn)
 
@@ -117,14 +118,14 @@ local function buildDialogue(screen: ScreenGui)
 	dialogueFrame = UIKit.frame({
 		Name = "Dialogue",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Size = UDim2.fromScale(0.6, 0.26),
+		Size = UDim2.fromScale(0.7, 0.54),
 		Position = UDim2.fromScale(0.5, 0.97),
 		BackgroundTransparency = 0.1,
 		Visible = false,
 		Parent = screen,
 	})
 	local size = Instance.new("UISizeConstraint")
-	size.MinSize = Vector2.new(280, 140)
+	size.MinSize = Vector2.new(280, 164)
 	size.MaxSize = Vector2.new(720, 230)
 	size.Parent = dialogueFrame
 	UIKit.corner(dialogueFrame, 10)
@@ -190,7 +191,7 @@ local function drawQuests(journal: Types.JournalView)
 		end
 		local questId = quest.Id
 		UIKit.button({
-			Size = UDim2.new(0.4, 0, 0, 26),
+			Size = UDim2.new(0.4, 0, 0, 36),
 			BackgroundColor3 = C.Red,
 			Text = "Abandon",
 			MaxTextSize = 14,
@@ -228,7 +229,7 @@ local function drawEggs(journal: Types.JournalView)
 		row(string.format("%s  (%s)", egg.Name, egg.Family))
 		local eggId = egg.Id
 		UIKit.button({
-			Size = UDim2.new(0.4, 0, 0, 26),
+			Size = UDim2.new(0.4, 0, 0, 36),
 			BackgroundColor3 = C.Green,
 			Text = "Open",
 			MaxTextSize = 14,
@@ -246,7 +247,10 @@ local function redraw()
 	end
 	UIKit.clearList(list)
 	order = 0
-	panelTitle.Text = "JOURNAL - " .. string.upper(tab)
+	panelTitle.Text = "JOURNAL"
+	for name, button in tabs do
+		button.BackgroundColor3 = if name == tab then C.Blue else C.PanelLight
+	end
 	local snapshot = ClientState.Snapshot
 	local journal = snapshot and snapshot.Journal
 	if not journal then
@@ -272,8 +276,8 @@ local function buildPanel(screen: ScreenGui)
 	panel = UIKit.frame({
 		Name = "Journal",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromScale(0.5, 0.7),
-		Position = UDim2.fromScale(0.5, 0.48),
+		Size = UIKit.FieldWindowSize,
+		Position = UDim2.fromScale(0.5, 0.5),
 		Visible = false,
 		Parent = screen,
 	})
@@ -284,10 +288,10 @@ local function buildPanel(screen: ScreenGui)
 	UIKit.corner(panel, 10)
 	UIKit.padding(panel, 8)
 	panelTitle =
-		UIKit.label({ Size = UDim2.fromScale(0.8, 0.08), TextXAlignment = Enum.TextXAlignment.Left, Parent = panel })
+		UIKit.label({ Size = UDim2.new(1, -50, 0, 34), TextXAlignment = Enum.TextXAlignment.Left, Parent = panel })
 	UIKit.button({
-		Size = UDim2.fromScale(0.15, 0.08),
-		Position = UDim2.fromScale(0.85, 0),
+		Size = UDim2.fromOffset(40, 34),
+		Position = UDim2.new(1, -40, 0, 0),
 		BackgroundColor3 = C.Red,
 		Text = "X",
 		Parent = panel,
@@ -295,21 +299,22 @@ local function buildPanel(screen: ScreenGui)
 		setOpen(false)
 	end)
 	for i, name in { "Quests", "Clues", "Eggs" } do
-		UIKit.button({
-			Size = UDim2.fromScale(0.32, 0.07),
-			Position = UDim2.fromScale((i - 1) * 0.34, 0.1),
+		tabs[name] = UIKit.button({
+			Size = UDim2.new(0.32, 0, 0, 36),
+			Position = UDim2.new((i - 1) * 0.34, 0, 0, 40),
 			BackgroundColor3 = C.PanelLight,
 			Text = name,
 			MaxTextSize = 16,
 			Parent = panel,
 		}, function()
 			tab = name
+			list.CanvasPosition = Vector2.zero
 			redraw()
 		end)
 	end
 	list = Instance.new("ScrollingFrame")
-	list.Size = UDim2.fromScale(1, 0.8)
-	list.Position = UDim2.fromScale(0, 0.2)
+	list.Size = UDim2.new(1, 0, 1, -84)
+	list.Position = UDim2.fromOffset(0, 84)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.ScrollBarThickness = 6

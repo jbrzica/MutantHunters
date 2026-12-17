@@ -2,6 +2,11 @@
 
 Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers · **P2** = before public release · **P3** = later.
 
+## Phone controls and field guide, 2026-12-17
+
+- [x] On the iPhone 7 simulator, inspect Gear, Lab, Mutants, Shop, the three journal tabs and the codex map and index. Check Settings and Store on both iPhone 7 and 17 Pro.
+- [ ] Check the interface on physical phones, including a full journal, many owned mutants and a live rejoin on an isolated test place.
+
 ## World events and objective tracking, 2026-12-17
 
 - [x] Align Studio event timers with the active period. Check timed rewards, tracking, interaction and cleanup across all five events.
@@ -45,8 +50,8 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [ ] Review the remaining Studio asset warning (203785492) on another installation. The literal ID is absent from the source and exported place.
 
 ## P0: remaining final-design Studio checks
-- [ ] Stage G tutorial: a new player sees objective 1, steps advance, SKIP and Restart work and survive a rejoin.
-- [ ] Stage G settings/store/theme: windows fit on the smallest phone; store items say "Not available yet"; reduced motion removes the hit flash.
+- [x] Exercise the first two guide steps, skip and restart in Studio, then verify saved flags and progress with MockStore.
+- [x] Inspect Settings and Store on two phone presets and verify that reduced motion suppresses the impact flash.
 - [ ] Stage E bosses: fight each of the 4 bosses solo and with 2 players; every telegraph shows >= 1 s before damage, safe lanes/gaps are reachable, shields drop when the nodes die, adds despawn on reset; co-op HP multiplier appears on the boss bar.
 - [ ] Stage E enemies: chargers dash along the telegraph, ranged enemies don't shoot through walls, nodes don't move; silhouettes look right (adjust `ModelFactory` decoration offsets).
 - [ ] Stage E world: walk T1->T2 gate, T2->T3 ridge, T3 canyon bridges, T3->T4 summit trail and the T4 terrace ramps; hazards warn then hurt; nothing spawns inside terrain.
@@ -74,7 +79,7 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [ ] Run TESTING.md "v0.2: backpacks" and "v0.2: enchantments" (single player).
 - [ ] Run TESTING.md "v0.2: manual multiplayer checklist" with a 2–3 player Local Server.
 - [ ] Check the carried bundle (x2, x3 label) stays above the head and is rebuilt after respawn with kept capsules.
-- [ ] Check the Gear panel and the bigger status box on the phone emulator (smallest phone).
+- [x] Check the Gear panel and status box on the iPhone 7 emulator.
 - [ ] Decide the final death capsule loss policy (`PvPConfig.DeathCapsuleLoss`), see DEVELOPMENT_LOG v0.2 decision 4.
 - [ ] Measure real XP/hour in Tier 1 and update `ProgressionConfig.Bands[1].EstimatedXpPerHour`.
 
