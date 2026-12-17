@@ -67,6 +67,9 @@ GameConfig.RateLimits = {
 
 -- Debug / testing helpers. NEVER enable these in a published game.
 GameConfig.Debug = {
+	-- Opt-in from DEV, gated by Studio + an in-memory profile.
+	SurveySpeed = 192,
+	SurveyJumpPower = 210,
 	LogRemoteRejections = true, -- prints why the server rejected a request (useful while developing)
 	StudioStartingCoins = nil :: number?, -- e.g. 100000 to test shops in Studio (Studio only)
 	StudioStartingLevel = nil :: number?, -- e.g. 6 to test PvP in Studio (Studio only)

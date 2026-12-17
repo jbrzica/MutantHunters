@@ -361,10 +361,23 @@ local function buildDev(screen: ScreenGui)
 			Net.get("DevCommand"):FireServer("GiveXp")
 		end,
 	})
+	table.insert(commands, {
+		Label = "Fast movement + jump",
+		Run = function()
+			Net.get("DevCommand"):FireServer("ToggleSurvey")
+		end,
+	})
+	table.insert(commands, {
+		Label = "Unlock map (test)",
+		Run = function()
+			Net.get("DevCommand"):FireServer("SurveyAccess")
+		end,
+	})
 	for i, entry in commands do
 		local column = (i - 1) % 2
 		local line = math.floor((i - 1) / 2)
 		UIKit.button({
+			Name = "DevAction" .. i,
 			Size = UDim2.fromScale(0.49, 0.12),
 			Position = UDim2.fromScale(column * 0.51, line * 0.14),
 			Text = entry.Label,

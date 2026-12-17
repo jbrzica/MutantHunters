@@ -2,6 +2,10 @@
 
 Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers · **P2** = before public release · **P3** = later.
 
+## Studio survey tools, 2026-12-17
+
+- [x] Add an optional speed and jump toggle plus session-only map access to Settings → DEV. Keep live progression untouched.
+
 ## Wild encounters, 2026-12-17
 
 - [x] Keep the four cave floors above the engine destruction plane and spawn forest enemies above rounded terrain.
