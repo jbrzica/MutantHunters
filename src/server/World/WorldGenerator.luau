@@ -1476,14 +1476,14 @@ function WorldGenerator.generate(terrainAllowed: boolean): Model
 	local sun = game:GetService("Lighting")
 	sun.GlobalShadows = true
 	sun.ShadowSoftness = 0.39
-	sun.OutdoorAmbient = Color3.fromRGB(159, 164, 183)
+	sun.OutdoorAmbient = Color3.fromRGB(177, 170, 182)
 	sun.Ambient = Color3.fromRGB(126, 128, 148)
 	sun.EnvironmentDiffuseScale = 0.42
 	sun.EnvironmentSpecularScale = 0.35
 	sun.Brightness = 2.64
-	sun.ClockTime = 15.15
+	sun.ClockTime = 13.75
 	sun.GeographicLatitude = 28
-	sun.ExposureCompensation = 0.23
+	sun.ExposureCompensation = 0.32
 
 	avoid = {}
 	clearAreas = {}

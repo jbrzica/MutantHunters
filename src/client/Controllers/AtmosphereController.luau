@@ -29,6 +29,108 @@ local function rgb(c: { number }): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
 end
 
+-- Smaller windows need the full field of view. Studio can resize its viewport
+-- several times while a place loads, even when the player is standing still.
+local function fieldOfView(view: Vector2, original: number): number
+	if view.X < 900 or view.Y < 540 or math.abs(original - 70) > 0.01 then
+		return original
+	end
+	local wide = math.clamp((view.X / view.Y - 1.53) / 0.57, 0, 1)
+	return original - 9 * wide
+end
+
+local function frameArrival(character: Model)
+	-- The server marks just the first spawn in the generated campus.
+	for _ = 1, 50 do
+		if character:GetAttribute("CampusArrival") then
+			break
+		end
+		task.wait(0.1)
+	end
+	if not character:GetAttribute("CampusArrival") then
+		return
+	end
+	if not game:IsLoaded() then
+		game.Loaded:Wait()
+	end
+	local render = game:GetService("RunService").RenderStepped
+	for _ = 1, 5 do
+		render:Wait()
+	end
+
+	local camera = workspace.CurrentCamera
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local human = character:FindFirstChildOfClass("Humanoid")
+	if
+		not camera
+		or not root
+		or not root:IsA("BasePart")
+		or not human
+		or player.Character ~= character
+		or (root.Position - Vector3.new(0, 3, 46)).Magnitude >= 12
+		or human.Health <= 0
+		or camera.CameraSubject ~= human
+		or human.CameraOffset.Magnitude > 0.01
+		or human.MoveDirection.Magnitude > 0
+		or camera.CameraType ~= Enum.CameraType.Custom
+		or player:GetAttribute("ReducedMotion") == true
+		or game:GetService("VRService").VREnabled
+	then
+		return
+	end
+
+	local point, offset = root.Position, Vector3.new(1.45, 1.44, 0)
+	local original = camera.FieldOfView
+	local lens = fieldOfView(camera.ViewportSize, original)
+	camera.CFrame = CFrame.lookAt(point + Vector3.new(1.45, 2, 12), point + Vector3.new(1.45, 6.7, -42))
+	human.CameraOffset = offset
+	camera.FieldOfView = lens
+	-- Wait for CameraModule to update Focus after the one-time change to CFrame.
+	render:Wait()
+	local zoom = (camera.Focus.Position - camera.CFrame.Position).Magnitude
+	while
+		character.Parent
+		and root.Parent
+		and human.Health > 0
+		and workspace.CurrentCamera == camera
+		and camera.CameraSubject == human
+		and camera.CameraType == Enum.CameraType.Custom
+	do
+		local distance = (camera.Focus.Position - camera.CFrame.Position).Magnitude
+		if
+			player:GetAttribute("ReducedMotion") == true
+			or human.MoveDirection.Magnitude > 0.01
+			or (point - root.Position).Magnitude > 4
+			or distance < 6
+			or math.abs(distance - zoom) > 1
+			or camera.CFrame.LookVector.Z > -0.75
+			or (human.CameraOffset - offset).Magnitude > 0.01
+			or math.abs(camera.FieldOfView - lens) > 0.01
+		then
+			break
+		end
+		local target = fieldOfView(camera.ViewportSize, original)
+		if target ~= lens then
+			lens = target
+			camera.FieldOfView = lens
+		end
+		task.wait(0.08)
+	end
+
+	local smooth = player:GetAttribute("ReducedMotion") ~= true
+		and workspace.CurrentCamera == camera
+		and camera.CameraSubject == human
+		and camera.CameraType == Enum.CameraType.Custom
+	local ease = TweenInfo.new(if smooth then 0.42 else 0)
+	-- Don't undo a change already made by another controller.
+	if camera.Parent and original ~= lens and math.abs(camera.FieldOfView - lens) < 0.01 then
+		TweenService:Create(camera, ease, { FieldOfView = original }):Play()
+	end
+	if human.Parent and (human.CameraOffset - offset).Magnitude < 0.01 then
+		TweenService:Create(human, ease, { CameraOffset = Vector3.zero }):Play()
+	end
+end
+
 local function apply()
 	local zone = player:GetAttribute("Zone")
 	local safe = player:GetAttribute("InSafeZone") == true
@@ -56,56 +158,6 @@ local function apply()
 end
 
 function AtmosphereController.Start()
-	local function frameArrival(character: Model)
-		-- A single initial viewpoint, never a camera lock or a respawn override.
-		for _ = 1, 50 do
-			if character:GetAttribute("CampusArrival") then
-				if not game:IsLoaded() then
-					game.Loaded:Wait()
-				end
-				-- The first character can arrive before the first few rendered frames.
-				for _ = 1, 5 do
-					game:GetService("RunService").RenderStepped:Wait()
-				end
-				local camera = workspace.CurrentCamera
-				local root = character:FindFirstChild("HumanoidRootPart")
-				if camera and root and root:IsA("BasePart") and player.Character == character then
-					local point = root.Position
-					if (point - Vector3.new(0, 3, 46)).Magnitude < 12 then
-						-- A short shoulder offset reveals the steps behind the avatar. Release it on
-						-- movement, zoom, or camera change so regular play uses Roblox defaults.
-						local human = character:FindFirstChildOfClass("Humanoid")
-						if
-							not human
-							or camera.CameraSubject ~= human
-							or human.CameraOffset.Magnitude > 0.01
-							or human.MoveDirection.Magnitude > 0
-							or camera.CameraType ~= Enum.CameraType.Custom
-						then
-							return
-						end
-						camera.CFrame =
-							CFrame.lookAt(point + Vector3.new(1.45, 2, 12), point + Vector3.new(1.45, 6.7, -42))
-						local offset = Vector3.new(1.45, 1.66, 0)
-						human.CameraOffset = offset
-						repeat
-							task.wait(0.08)
-						until not character.Parent
-							or camera.CameraSubject ~= human
-							or (point - root.Position).Magnitude > 4
-							or (camera.Focus.Position - camera.CFrame.Position).Magnitude < 6
-							or camera.CFrame.LookVector.Z > -0.75
-						if human.Parent and (human.CameraOffset - offset).Magnitude < 0.01 then
-							local duration = if player:GetAttribute("ReducedMotion") == true then 0 else 0.38
-							TweenService:Create(human, TweenInfo.new(duration), { CameraOffset = Vector3.zero }):Play()
-						end
-					end
-				end
-				return
-			end
-			task.wait(0.1)
-		end
-	end
 	if player.Character then
 		task.spawn(frameArrival, player.Character)
 	else

@@ -2,6 +2,10 @@
 
 Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers · **P2** = before public release · **P3** = later.
 
+## Campus arrival and outfitter, 2026-12-17
+
+- [x] Clear the sight line from spawn, detail both flower beds, add the gear vendor and adapt the shoulder shot to screen size. Verify release on movement and zoom.
+
 ## Studio survey tools, 2026-12-17
 
 - [x] Add an optional speed and jump toggle plus session-only map access to Settings → DEV. Keep live progression untouched.

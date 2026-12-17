@@ -2,6 +2,12 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-17 — Campus arrival and outfitter
+
+- The opening path now has two hand-shaped branches, layered foliage, blossoms, stone and a short guardrail. Raised the sun and warmed the paving to bring the hunter out of shadow. Added the outfitter, stock cases, a helix on the institute sign and windows on the ridge refinery. The original shop counter, prompt and routes stay in place.
+- The initial shoulder view adapts to Studio resizing during startup and lets the default camera resume on movement, zoom, camera change or reduced motion. In Play, the field of view went from 61° at 1736 × 764 to 70° at the simulated iPhone 17 Pro size and back. Pressing W restored 70° and a zero camera offset. In a separate fresh session, zooming in with the wheel did the same. Pressing E by the outfitter opened a panel. The README image is a Studio Play capture with the HUD hidden.
+- Checked all 38 campus routes. After 16,313 seconds in one mock session, the server still had 150 of 150 enemies and 16 labs, with no active event models and daytime lighting restored. A fresh solo session also had all 150 enemies. Passed all 15 two-client checks, 367 CLI tests, Selene, Luau LSP and a Rojo build.
+
 ## 2026-12-17 — Studio survey controls
 
 - Two optional actions in Settings → DEV use the existing server-validated Studio and mock-store guard. The movement toggle remembers each character's jump settings. Switching it off reapplies normal equipment and carry bonuses. Test map access uses the level and biome services and updates only the in-memory story data.
