@@ -116,7 +116,9 @@ Keyboard: `G` drop capsule, `Q` medkit, `R` regen serum, `M` mutants/team, `N` l
 Studio test helpers: `GameConfig.Debug` in `src/shared/Config/GameConfig.luau` (`StudioStartingCoins`, `StudioStartingLevel`, `StudioGrantAllBackpacks`, `StudioStartingEnchantments`; set them back to `nil`/`false` before committing), and the in-game **DEV** panel (bottom left), which only appears in Studio with the mock store. It can start an event, give coins/XP and run mock purchases. See [docs/STUDIO_SETUP.md](docs/STUDIO_SETUP.md).
 
 ### Multiplayer (on one computer)
-Test tab → **Clients and Servers** → choose **Local Server** and **2 players** (or more) → **Start**. Studio opens one server window and one window per player. Check co-op: both players hit the same enemy, enemy health scales with the group, and both get kill credit. The arena (K) can run a ranked match between two players on the same server. docs/TEST_REPORT.md has the step-by-step checklist.
+For an automated check, open a fresh local build and run [studio_duo_check.luau](tools/studio_duo_check.luau) from the Studio Edit command bar with plugin permissions. This launches two simulated clients, verifies lab access, tests shared boss credit and checks cleanup when one client leaves. The script ends its own test. It uses synthetic damage through the combat service.
+
+For manual play, select **Server & Clients** with two clients in Studio. Have both players hit the same boss and check the health multiplier and participation rewards. A normal enemy credits the hunter who dealt the most damage. The arena can run a ranked match on the same server.
 
 ### Mobile
 Test tab → **Device** (device emulator) → pick a phone (for example an iPhone or Android model). Check that the right-side buttons, the capsule prompts and the drop button are usable. Real-device testing: publish privately and open it in the Roblox app (see TESTING.md).

@@ -2,6 +2,12 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-17 — Two-client integration check
+
+- Added `tools/studio_duo_check.luau` outside the Rojo tree. The Studio-only launcher checks for a local place and an idle simulator, installs temporary probes and removes them after the test. The server requires the in-memory store.
+- Ran the formatted launcher against the Expedition build with two Studio clients. All 15 checks passed. Both clients loaded a HUD, spawned separately and received distinct profiles and labs. An owner opened and closed the door from the client. The visitor was ejected when locked, admitted while open and removed on closing. On disconnect the owner's lab was released without disturbing the other lab.
+- Used synthetic server damage on the Tier 1 boss. Two active contributors increased health by 60 percent with the same remaining health fraction. Both received a single kill, coins and a boss flag. The next tier still required the minimum level. This does not measure manual input, dodging or encounter balance.
+
 ## 2026-12-17 — Expedition environments and research feedback
 
 - Added local lab interiors, capped at two nearby labs with separate entry and exit distances. A challenger needs a three-stud advantage to replace a visible lab. Fixed collisions between generated specimen positions and the bench footprint. Authored placements are unchanged.

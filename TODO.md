@@ -9,14 +9,15 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [x] Review the HUD in two simulated phone sizes. Fix the clipped maximum-level label and retest it at 666 × 374.
 - [x] Add an abandoned mill, canyon formations, polar station, seasonal particles and location-based sound.
 - [x] Check a full lab at eight occupied slots and remove branches entering the generated rooms.
-- [ ] Qualify actual multi-client sessions and test on physical mobile hardware.
+- [x] Run a two-client Studio test for lab ownership, visitors, co-op boss scaling, rewards and session exit.
+- [ ] Check physical mobile hardware, full-server performance and manual combat with two players.
 
 ## Campus redesign, 2026-12-16
 
 - [x] Generate a terraced campus, three forest approaches, garden trail, higher terrain and connecting ramps.
 - [x] Add the institute, arena portal, animated displays, lab galleries, field suit and compact controls.
 - [x] Check the exported place in solo Studio with mock data, including the 38 routes in `tools/studio_campus_check.luau`.
-- [ ] Run a multi-client session for simultaneous arrivals, visitor access and ownership. Check small touch devices, gamepad fallback and frame times at full capacity.
+- [x] Run a multi-client session for simultaneous arrivals, visitor access and ownership.
 - [ ] Review the remaining Studio asset warning (203785492) on another installation. The literal ID is absent from the source and exported place.
 
 ## P0: remaining final-design Studio checks
