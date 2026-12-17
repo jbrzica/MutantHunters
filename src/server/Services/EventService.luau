@@ -84,7 +84,16 @@ end
 local function publish(instance: EventLogic.Instance?, location: Vector3?)
 	if not instance then
 		for _, name in
-			{ "EventId", "EventName", "EventText", "EventTier", "EventPhase", "EventEndsAt", "EventLocation" }
+			{
+				"EventId",
+				"EventName",
+				"EventText",
+				"EventTier",
+				"EventPhase",
+				"EventEndsAt",
+				"EventLocation",
+				"EventStayGoal",
+			}
 		do
 			stateFolder:SetAttribute(name, nil)
 		end
@@ -96,9 +105,10 @@ local function publish(instance: EventLogic.Instance?, location: Vector3?)
 	stateFolder:SetAttribute("EventName", def.DisplayName)
 	stateFolder:SetAttribute("EventText", def.Description)
 	stateFolder:SetAttribute("EventTier", instance.Tier)
+	stateFolder:SetAttribute("EventStayGoal", instance.StayGoal)
 	stateFolder:SetAttribute("EventPhase", phase)
 	stateFolder:SetAttribute("EventEndsAt", if phase == "Announce" then instance.StartsAt else instance.EndsAt)
-	if location then
+	if location and instance.EventId ~= "CapsuleStorm" then
 		stateFolder:SetAttribute("EventLocation", location)
 	end
 end
@@ -147,7 +157,7 @@ end
 
 local function inEventTier(player: Player, tier: number): boolean
 	local zone = ZoneService:GetZone(player)
-	return zone ~= nil and not zone.Safe and zone.Tier == tier
+	return EventLogic.onSurface(zone, tier)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -193,6 +203,28 @@ end
 
 local starters: { [string]: (EventLogic.Instance) -> Vector3? } = {}
 
+-- Advance the tracked position when the first elite falls. Keep the four local
+-- columns over the surviving targets instead of sending hunters to an empty spot.
+local outbreakTargets: { { Enemy: Model, Beam: BasePart } } = {}
+local function trackOutbreak()
+	if #outbreakTargets == 0 then
+		return
+	end
+	local first: Vector3? = nil
+	for _, target in outbreakTargets do
+		local enemy = target.Enemy
+		local hum = enemy:FindFirstChildOfClass("Humanoid")
+		if enemy.Parent and hum and hum.Health > 0 then
+			local position = enemy:GetPivot().Position
+			target.Beam.Position = position + Vector3.new(0, 80, 0)
+			first = first or position
+		elseif target.Beam.Parent then
+			target.Beam:Destroy()
+		end
+	end
+	stateFolder:SetAttribute("EventLocation", first)
+end
+
 starters.MutationOutbreak = function(instance: EventLogic.Instance): Vector3?
 	local def = EventConfig.Events.MutationOutbreak
 	local elites = BiomeConfig.Content[instance.Tier] and BiomeConfig.Content[instance.Tier].StrongEnemies
@@ -201,7 +233,9 @@ starters.MutationOutbreak = function(instance: EventLogic.Instance): Vector3?
 	end
 	local spots: { any } = {}
 	for _, spawn in MapService:GetRefs().EnemySpawns do
-		if spawn.Tier == instance.Tier then
+		if
+			spawn.Tier == instance.Tier and EventLogic.onSurface(ZoneService:GetZoneAt(spawn.Position), instance.Tier)
+		then
 			table.insert(spots, spawn)
 		end
 	end
@@ -217,7 +251,8 @@ starters.MutationOutbreak = function(instance: EventLogic.Instance): Vector3?
 			EnemyService:SpawnEventEnemy(enemyId, spot.Position, instance.Tier, spot.Region, tagOf(instance), false)
 		if model then
 			first = first or spot.Position
-			beacon(spot.Position, Color3.fromRGB(255, 120, 40))
+			local beam = beacon(spot.Position, Color3.fromRGB(255, 120, 40))
+			table.insert(outbreakTargets, { Enemy = model, Beam = beam })
 		end
 	end
 	return first
@@ -241,6 +276,30 @@ starters.ContainmentBreach = function(instance: EventLogic.Instance): Vector3?
 	return at
 end
 
+-- Prefer a recent storm drop. Pickup destroys its original visual, so the beacon
+-- cannot end up tracking a carried capsule or a private recovery drop.
+local stormDrops: { BasePart } = {}
+local stormBeam: BasePart? = nil
+local function trackStorm()
+	local beam = stormBeam
+	if not beam then
+		return
+	end
+	local latest = stormDrops[#stormDrops]
+	while latest and not latest.Parent do
+		table.remove(stormDrops)
+		latest = stormDrops[#stormDrops]
+	end
+	if latest then
+		beam.Position = latest.Position + Vector3.new(0, 80, 0)
+		beam.Transparency = 0.55
+		stateFolder:SetAttribute("EventLocation", latest.Position)
+	else
+		beam.Transparency = 1
+		stateFolder:SetAttribute("EventLocation", nil)
+	end
+end
+
 starters.CapsuleStorm = function(instance: EventLogic.Instance): Vector3?
 	local def = EventConfig.Events.CapsuleStorm
 	local spots = tierSpots(instance.Tier)
@@ -248,33 +307,36 @@ starters.CapsuleStorm = function(instance: EventLogic.Instance): Vector3?
 		return nil
 	end
 	local waves = def.Waves or 3
-	local perWave = def.Count or 4
+	stormBeam = beacon(spots[1], Color3.fromRGB(80, 220, 220))
 	local serialAtStart = instance.Serial
 	task.spawn(function()
 		for wave = 1, waves do
+			local delay = EventLogic.waveAt(instance, wave, waves) - now()
+			if delay > 0 then
+				task.wait(delay)
+			end
 			-- stop if this event already ended (cleanup ran)
 			local running = current
 			if not running or running.Serial ~= serialAtStart or EventLogic.phaseOf(running, now()) == "Over" then
 				return
 			end
+			local perWave = def.Count or 4
 			for _, at in shuffled(spots) do
 				if perWave <= 0 then
 					break
 				end
-				CapsuleService:SpawnDrop(at + Vector3.new(0, 2, 0), instance.Tier, def.Luck or 1, {
+				local _, drop = CapsuleService:SpawnDrop(at + Vector3.new(0, 2, 0), instance.Tier, def.Luck or 1, {
 					Weights = LootTables.Event,
 				})
+				if drop then
+					table.insert(stormDrops, drop)
+				end
 				perWave -= 1
 			end
-			perWave = def.Count or 4
-			if wave < waves then
-				task.wait(def.Duration / waves)
-			end
+			trackStorm()
 		end
 	end)
-	local centre = spots[rng:NextInteger(1, #spots)]
-	beacon(centre, Color3.fromRGB(80, 220, 220))
-	return centre
+	return spots[1]
 end
 
 starters.ExiledSignal = function(instance: EventLogic.Instance): Vector3?
@@ -299,7 +361,7 @@ starters.ExiledSignal = function(instance: EventLogic.Instance): Vector3?
 	local serialAtStart = instance.Serial
 	prompt.Triggered:Connect(function(player: Player)
 		local inst = current
-		if not inst or inst.Serial ~= serialAtStart then
+		if not inst or inst.Serial ~= serialAtStart or inst.Claimed[player.UserId] then
 			return
 		end
 		-- server checks: data loaded, in the event tier's open world, close to the source
@@ -308,7 +370,13 @@ starters.ExiledSignal = function(instance: EventLogic.Instance): Vector3?
 		end
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if not (root and root:IsA("BasePart")) or (root.Position - source.Position).Magnitude > 16 then
+		local human = character and character:FindFirstChildOfClass("Humanoid")
+		if
+			not human
+			or human.Health <= 0
+			or not (root and root:IsA("BasePart"))
+			or (root.Position - source.Position).Magnitude > 16
+		then
 			return
 		end
 		if EventLogic.addProgress(inst, player.UserId, "Found", 1, now()) then
@@ -341,6 +409,14 @@ end
 
 -- Undo everything an event created. Runs for every event, even with no participants.
 local function cleanup(instance: EventLogic.Instance)
+	stormBeam = nil
+	table.clear(stormDrops)
+	table.clear(outbreakTargets)
+	if instance.StayGoal then
+		for _, player in Players:GetPlayers() do
+			player:SetAttribute("EventStaySeconds", nil)
+		end
+	end
 	EnemyService:ClearEvent(tagOf(instance))
 	EnemyService:SetHazardScale(instance.Tier, 1)
 	if savedLighting then
@@ -391,11 +467,7 @@ local function runOne()
 	end
 	serial += 1
 	local announce = EventConfig.Schedule.AnnounceSeconds * scale()
-	local instance = EventLogic.newInstance(serial, eventId, def, tier, now(), announce)
-	-- shorter events in Studio too, so a full cycle can be watched quickly
-	if scale() < 1 then
-		instance.EndsAt = instance.StartsAt + math.max(30, def.Duration * scale() * 3)
-	end
+	local instance = EventLogic.newInstance(serial, eventId, def, tier, now(), announce, scale())
 	current = instance
 	lastEventId = eventId
 	publish(instance, nil)
@@ -416,6 +488,7 @@ local function runOne()
 		return
 	end
 	publish(instance, location)
+	trackStorm()
 	announceAll(string.format("%s has started in %s!", def.DisplayName, tierName), "Warning")
 	print(string.format("[EventService] %s started in tier %d", eventId, tier))
 
@@ -423,10 +496,17 @@ local function runOne()
 	local tick = EventConfig.Schedule.ParticipationTick
 	while EventLogic.phaseOf(instance, now()) ~= "Over" do
 		task.wait(tick)
-		if def.Participation.StaySeconds then
+		trackStorm()
+		trackOutbreak()
+		local goal = instance.StayGoal
+		if goal then
 			for _, player in PlayerDataService:GetReadyPlayers() do
-				if inEventTier(player, tier) then
-					EventLogic.addProgress(instance, player.UserId, "StaySeconds", tick, now())
+				if
+					inEventTier(player, tier)
+					and EventLogic.addProgress(instance, player.UserId, "StaySeconds", tick, now())
+				then
+					local seconds = instance.Progress[player.UserId].StaySeconds
+					player:SetAttribute("EventStaySeconds", math.min(seconds, goal))
 				end
 			end
 		end
@@ -454,7 +534,12 @@ end
 	event runs or for unknown ids. The event still needs a tier someone can enter (MinTier).
 ]]
 function EventService:ForceNext(eventId: string): boolean
-	if current or not EventConfig.Events[eventId] then
+	local def = EventConfig.Events[eventId]
+	if current or forcedEventId or not def then
+		return false
+	end
+	local _, best = tierCounts()
+	if best < def.MinTier then
 		return false
 	end
 	forcedEventId = eventId

@@ -97,6 +97,12 @@ miniboss), **Capsule Storm** (waves of extra capsules), **Exiled Signal** (tier 
 source), **Toxic Night** (darker, stronger hazards). Each player who qualifies is rewarded once per
 event. No progression ever waits for an event.
 
+During Capsule Storm and Toxic Night, the banner counts time spent outdoors in the event tier.
+The Hub and caves do not count. Normal goals are 60 and 120 seconds respectively. The shorter
+Studio cycles use 18 and 36 seconds with the default test settings. Capsule Storm spreads its
+four waves across the active period. TRACK points to a recent unclaimed storm capsule and moves
+on when the capsule is collected. Mutation Outbreak follows the next living elite when one falls.
+
 ## Ranked arena (docs/ARENA.md)
 Turn-based 1v1: 3 mutants a side, simultaneous hidden choices, energy, guard, switch, 4 affinities
 (x1.2 / x0.85), a 25-turn cap with tiebreaks. Ranked stats are normalized per species, so rarity,

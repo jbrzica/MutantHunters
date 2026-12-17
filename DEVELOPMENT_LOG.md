@@ -2,6 +2,14 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-17 — World events and objective tracking
+
+- In Studio the 108-second Toxic Night previously required 120 seconds of outdoor activity. Capsule Storm used its live interval of 60 seconds during a 72-second run and only emitted two of four waves. EventLogic now snapshots duration and time goals when an event begins, and schedules each wave from the start time. Live timings and rewards are unchanged. Timed goals and elite placement exclude the caves, including 17 underground Tier 1 enemy markers.
+- The banner now displays server-counted time. TRACK follows a remaining storm capsule or living outbreak elite. Tracking uses the original drop part, which is destroyed on pickup. Repeated signal interactions are ignored after a successful claim. The Studio event queue also rejects a second request or a locked event.
+- Started all five events through Settings → DEV across local mock sessions. Checked TRACK and the time counter on the iPhone 7 simulator. Observed four waves of four capsules each, collected a marked capsule with E and saw the marker move. A full Studio Toxic Night paid out once and restored the clock from 0.5 to 13.75. Its progress stayed at 46 seconds while in Cave 1. Timed event goals in Studio are 18 and 36 seconds. A separate interrupted storm awarded nothing in the Hub and did not spawn its next wave.
+- Used synthetic combat service damage to test outbreak and breach credit. The four outbreak markers decreased to three, then zero. The breach ended after one defeat. Held E twice at the Tier 2 signal, confirmed one find and a single payout. Shortened the end timers of the outbreak and signal after qualifying to test cleanup. Event models, progress and banner attributes cleared. World capsules still use their normal independent lifetime.
+- Added five CLI regression tests. All 372 passed with Selene, Luau LSP, formatting and a Rojo build. Repeated the 15-check two-client session successfully.
+
 ## 2026-12-17 — Hunter equipment and grips
 
 - The machete pointed into the ground in Studio and its pommel floated above the hand. Aligned the melee heads, end caps and claw grips, added separate silhouettes for the six tool families and fitted the Spore Blaster to the glove. The hotbar now previews melee and ranged tips in the same direction. Added hand shells, strap details and chest vents. No damage, ability, ownership or economy changes.
