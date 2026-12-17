@@ -118,6 +118,33 @@ local function furnace(ctx: Kit.Ctx)
 	end
 end
 
+-- Warden growths follow the same limb pivots as the forest crab, including the raised claws.
+function Gallery.warden(ctx: Kit.Ctx)
+	local bark = rgb(89, 55, 47)
+	local moss = rgb(91, 150, 56)
+	local sap = rgb(252, 193, 51)
+	add(ctx, "Body", "E", at(0, 1.05, 0.12), v(2.07, 0.98, 1.68), bark)
+	add(ctx, "Body", "E", at(0, 1.31, 0.13), v(1.95, 0.57, 1.49), moss)
+	add(ctx, "Head", "E", at(0, 0.866, -0.73), v(0.94, 0.51, 0.44), bark)
+	for _, s in { -1, 1 } do
+		local suffix = if s < 0 then "L" else "R"
+		for i = 1, 3 do
+			local leg = "Leg" .. i .. suffix
+			local z = (i - 2) * 0.45
+			add(ctx, leg, "E", at(s * 0.981, 0.88, z, 0, 0, s * 21), v(0.72, 0.42, 0.39), bark)
+			add(ctx, leg, "E", at(s * 1.092, 1.04, z, 0, 0, s * 21), v(0.53, 0.18, 0.38), moss)
+			add(ctx, leg, "W", at(s * 1.23, 1.18, z, 0, 90, -s * 28), v(0.23, 0.45, 0.2), sap)
+		end
+		local arm = "Arm" .. suffix
+		add(ctx, arm, "E", at(s * 1.09, 0.94, -1.23, 0, s * 19), v(0.68, 0.56, 0.86), bark)
+		add(ctx, arm, "E", at(s * 1.09, 1.14, -1.28, 0, s * 19), v(0.67, 0.186, 0.66), moss)
+		add(ctx, arm, "W", at(s * 1.19, 1, -1.64, 12, -s * 15), v(0.25, 0.37, 0.56), sap)
+		add(ctx, "Body", "W", at(s * 0.61, 1.61, 0, 9, s * 83, -s * 34), v(0.63, 0.79, 0.41), moss)
+		add(ctx, "Head", "E", at(s * 0.25, 1.11, -0.825), v(0.18, 0.17, 0.16), sap, glow)
+		add(ctx, "Head", "W", at(s * 0.29, 1.22, -0.81, -18, 0, s * 18), v(0.47, 0.18, 0.38), bark)
+	end
+end
+
 function Gallery.apply(ctx: Kit.Ctx, species: string)
 	if species == "STORMREND" then
 		storm(ctx)

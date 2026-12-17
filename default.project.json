@@ -33,7 +33,7 @@
       "$ignoreUnknownInstances": true,
       "$properties": {
         "StreamingEnabled": false,
-        "FallenPartsDestroyHeight": -100
+        "FallenPartsDestroyHeight": -320
       }
     },
     "Lighting": {

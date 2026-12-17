@@ -2,6 +2,13 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-17 — Wild encounter art and missing enemies
+
+- In a solo Studio session, 33 of 150 enemy models lost their physical parts. The former -100 destruction plane intersected the lower cave levels. Lowering it alone left some surface enemies under the map. The exported place now uses -320. Ground-level forest enemies in the generated map start above the rounded terrain before settling. Their home markers, combat rules and rewards are unchanged.
+- Added a server-side population check in `tools/studio_wildlife_check.luau`. The new Rojo build reported 150 models out of 150 expected, 24 forest inhabitants on the surface, and the Exiled Warden at the bottom of the cave system. A second check after travel found zero missing roots.
+- Added four custom field forms, including a slime and a rat. The other mobile enemies and bosses use the existing creature rigs with regional tints. The forest boss has extra growths on the shell and claws. The client draws up to ten nearby rigs, prioritizes bosses, limits animation detail by range and restores the proxy when a rig retires. Three objective types keep their original art.
+- Ran 367 CLI tests, Selene and Luau LSP, then built the place with Rojo. In Studio, built and posed all 46 field profiles and checked 2,465 parts for collision, touch and query flags. Verified the shield stayed visible while the proxy was hidden. Moving away restored the original body. With 16 temporary local copies, only 10 detailed rigs were active. All 10 masked late-arriving decoration parts. Removing tags restored all 16 base models and the local count returned to baseline. Repeated the 15-check two-client test successfully.
+
 ## 2026-12-17 — Two-client integration check
 
 - Added `tools/studio_duo_check.luau` outside the Rojo tree. The Studio-only launcher checks for a local place and an idle simulator, installs temporary probes and removes them after the test. The server requires the in-memory store.

@@ -23,6 +23,7 @@ local specs = {
 	require("./ZoneMath.spec"),
 	require("./World.spec"),
 	require("./LabVisibility.spec"),
+	require("./Wildlife.spec"),
 	require("./Quest.spec"),
 	require("./LootRoller.spec"),
 	require("./DataSchema.spec"),

@@ -1548,11 +1548,20 @@ function CreatureFactory.build(speciesId: string, opts: any?): Model
 	local palette, mutationMat = applyMutation(species.Palette, o.Mutation)
 	local ctx = Kit.newCtx(species.Name, palette, stage, k)
 	ctx.Gallery = stage == 3 and o.Gallery == true
+	-- Field forms inherit the biome tint, leaving collected specimens and previews unchanged.
+	if typeof(o.WildTint) == "Color3" then
+		ctx.Palette.P = ctx.Palette.P:Lerp(o.WildTint, 0.52)
+		ctx.Palette.S = ctx.Palette.S:Lerp(o.WildTint, 0.24)
+		ctx.Palette.E = Color3.fromRGB(255, 111, 45)
+	end
 	if mutationMat and mutationMat ~= Enum.Material.Neon and mutationMat ~= Enum.Material.ForceField then
 		ctx.Materials.S = mutationMat
 	end
 	local builder = B[species.Id] or B.VOLTKIT
 	local gemAt = builder(ctx, stage)
+	if o.WildBoss == "Tier1Boss" then
+		Gallery.warden(ctx)
+	end
 	if ctx.Gallery then
 		Gallery.apply(ctx, species.Id)
 	end

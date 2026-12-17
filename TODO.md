@@ -2,6 +2,13 @@
 
 Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers · **P2** = before public release · **P3** = later.
 
+## Wild encounters, 2026-12-17
+
+- [x] Keep the four cave floors above the engine destruction plane and spawn forest enemies above rounded terrain.
+- [x] Check the fresh Studio population, including the deep cave boss, and test the local creature detail limit.
+- [x] Add field rigs for 46 encounter profiles, with four custom starter forms. Keep the three objective models separate.
+- [ ] Play through the complete cave storyline and test low-end device performance with a full group.
+
 ## Expedition, 2026-12-17
 
 - [x] Separate the eight specimen slots from research desks. Add nearby glass chambers, sample lights and level indicators without changing lab limits.

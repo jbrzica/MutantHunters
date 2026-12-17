@@ -38,6 +38,9 @@ WorldConfig.MapMode = "Auto"
 
 -- Surface height of the Tier 1 deep plateau (cliffs + ramps between Inner and Deep).
 WorldConfig.DeepPlateauHeight = 16
+-- Generated forest markers sit at y=0, below the top of rounded grass voxels.
+-- Spawn above the voxel surface and let the rig settle without changing its home.
+WorldConfig.ForestSpawnClearance = 4.5
 WorldConfig.Tier4Height = 100 -- middle terrace of the Tier 4 mesa (landmark heights)
 
 -- Region ids, from the hub outward. No internal level walls: these are RECOMMENDATIONS.
