@@ -16,14 +16,12 @@
 	Tier changes the base material (T1 wood, T2 corroded metal, T3 glass, T4 metal); the weapon's
 	Color is the accent (neon) colour.
 
-	Studio check needed: the hold angle (Tool.Grip) is copied from the old single-part weapons and has
-	NOT been looked at in Studio. The business end points toward TIP (+Z/-Z): flip TIP if weapons are
-	held backwards.
+	The default hand holds ranged tools along -Z. Melee heads extend along +Z in the
+	handle's frame, tilted up for blades and mauls or turned forward for claws.
+	Use tools/studio_gear_check.luau to inspect the equipped axes in Studio.
 ]]
 
 local WeaponArt = {}
-
-local TIP = 1 -- +1 = decorations toward +Z of the handle (flip to -1 if held backwards in Studio)
 
 local TIER_MATERIAL = { Enum.Material.Wood, Enum.Material.CorrodedMetal, Enum.Material.Glass, Enum.Material.Metal }
 local DARK = Color3.fromRGB(45, 50, 58)
@@ -56,10 +54,6 @@ local function attach(tool: Tool, handle: BasePart, piece: BasePart, offset: CFr
 	weld.Parent = piece
 end
 
-local function z(v: number): number
-	return v * TIP
-end
-
 -- Spore Blaster: an original field-lab prop with floating bioluminescent spores in a capsule.
 -- Uses the existing tool coordinate space. All pieces are cosmetic.
 local function sporeArt(tool: Tool, handle: BasePart)
@@ -80,6 +74,10 @@ local function sporeArt(tool: Tool, handle: BasePart)
 	piece("Tail", cf(0, 0.15, 1.05) * rot(0.15, 0, 0), v(0.57, 0.53, 0.73), white)
 	piece("Heel", cf(0, 0.12, 1.4) * rot(0.15, 0, 0), v(0.62, 0.67, 0.24), DARK)
 	piece("Crest", cf(0, 0.58, 0.4), v(0.38, 0.16, 0.51), white)
+	piece("GripCap", cf(0, -1.03, 0.52) * rot(-0.15, 0, 0), v(0.46, 0.17, 0.54), teal)
+	piece("Gauge", cf(0, 0.63, -0.19), v(0.19, 0.17, 0.64), aqua, neon)
+	piece("Chamber", cf(0, -0.48, -0.36) * rot(0.27, 0, 0), v(0.51, 0.64, 0.56), teal)
+	piece("ChamberBand", cf(0, -0.73, -0.43) * rot(0.27, 0, 0), v(0.53, 0.1, 0.58), white)
 	for _, s in { -1, 1 } do
 		piece("Flank", cf(0.333 * s, 0.14, 0.08) * rot(-0.18, 0, 0), v(0.12, 0.38, 1.34), white)
 		piece("Ribbon", cf(0.405 * s, 0.13, 0.06) * rot(-0.18, 0, 0), v(0.047, 0.14, 1.13), aqua, neon)
@@ -118,120 +116,94 @@ local function sporeArt(tool: Tool, handle: BasePart)
 	disc(-2.27, 0.26, 0.055, aqua, neon)
 end
 
-type Builder = (tool: Tool, handle: BasePart, base: Color3, accent: Color3, mat: Enum.Material) -> ()
-
-local BUILDERS: { [string]: Builder } = {
-	Blade = function(tool, handle, base, accent, mat)
-		attach(tool, handle, part("Guard", Vector3.new(1.3, 0.25, 0.3), base, mat), CFrame.new(0, 0, z(-0.5)))
-		attach(
-			tool,
-			handle,
-			part("Edge", Vector3.new(0.12, 0.55, 2.6), DARK, Enum.Material.Metal),
-			CFrame.new(0, 0.05, z(0.9))
-		)
-		attach(
-			tool,
-			handle,
-			part("Fuller", Vector3.new(0.14, 0.16, 2.3), accent, Enum.Material.Neon),
-			CFrame.new(0, 0.05, z(0.85))
-		)
-		attach(
-			tool,
-			handle,
-			part("Pommel", Vector3.new(0.4, 0.4, 0.4), accent, Enum.Material.Neon, Enum.PartType.Ball),
-			CFrame.new(0, 0, z(-1.95))
-		)
-	end,
-	Striker = function(tool, handle, base, accent, mat)
-		attach(tool, handle, part("Knuckle", Vector3.new(0.9, 0.5, 0.4), base, mat), CFrame.new(0, 0, z(-0.3)))
-		for _, side in { -1, 1 } do
-			attach(
-				tool,
-				handle,
-				part("Claw", Vector3.new(0.1, 0.25, 1.4), DARK, Enum.Material.Metal),
-				CFrame.new(side * 0.28, 0.05, z(0.5)) * CFrame.Angles(0, math.rad(side * -8), 0)
-			)
-			attach(
-				tool,
-				handle,
-				part("ClawGlow", Vector3.new(0.12, 0.08, 1.2), accent, Enum.Material.Neon),
-				CFrame.new(side * 0.28, 0.2, z(0.45)) * CFrame.Angles(0, math.rad(side * -8), 0)
-			)
+local function buildBody(tool: Tool, handle: BasePart, family: string, base: Color3, accent: Color3, mat: Enum.Material)
+	local v, cf, rot = Vector3.new, CFrame.new, CFrame.Angles
+	local neon, metal = Enum.Material.Neon, Enum.Material.Metal
+	local silver = Color3.fromRGB(191, 211, 217)
+	local function detail(
+		name: string,
+		frame: CFrame,
+		size: Vector3,
+		color: Color3,
+		material: Enum.Material?,
+		shape: Enum.PartType?
+	)
+		attach(tool, handle, part(name, size, color, material or metal, shape), frame)
+	end
+	if family == "Blade" then
+		-- Leave the hand between the two caps, below the guard.
+		detail("Guard", cf(0, 0, 0.61), v(1.19, 0.38, 0.21), base, mat)
+		detail("Socket", cf(0, 0, 0.8), v(0.39, 0.48, 0.37), DARK)
+		detail("Pommel", cf(0, 0, -0.72), v(0.42, 0.42, 0.24), DARK)
+		detail("Pulse", cf(0, 0, -0.84), v(0.32, 0.32, 0.08), accent, neon)
+		detail("Edge", cf(0, 0, 1.93), v(0.16, 0.54, 2.24), silver)
+		detail("Spine", cf(0, -0.08, 1.97), v(0.18, 0.37, 2.2), DARK)
+		detail("Fuller", cf(0, -0.04, 1.96), v(0.205, 0.09, 1.94), accent, neon)
+		detail("Tip", cf(0, 0, 3.36) * rot(0, math.pi, 0), v(0.16, 0.54, 0.66), silver, metal, Enum.PartType.Wedge)
+		for _, s in { -1, 1 } do
+			detail("GuardCap", cf(s * 0.52, 0, 0.64) * rot(0, s * 0.35, 0), v(0.23, 0.4, 0.31), DARK)
+			detail("Inlay", cf(s * 0.53, 0, 0.64), v(0.26, 0.14, 0.15), accent, neon)
 		end
-	end,
-	Maul = function(tool, handle, base, accent, mat)
-		attach(tool, handle, part("Head", Vector3.new(1.5, 1.1, 1.0), base, mat), CFrame.new(0, 0, z(1.9)))
-		attach(
-			tool,
-			handle,
-			part("Band", Vector3.new(1.55, 0.25, 1.05), accent, Enum.Material.Neon),
-			CFrame.new(0, 0, z(1.9))
-		)
-		for _, side in { -1, 1 } do
-			attach(
-				tool,
-				handle,
-				part("Spike", Vector3.new(0.3, 0.3, 0.6), DARK, Enum.Material.Metal),
-				CFrame.new(side * 0.95, 0, z(1.9)) * CFrame.Angles(0, math.rad(90), 0)
+	elseif family == "Striker" then
+		detail("Knuckle", cf(0, 0, 0.51), v(1.06, 0.57, 0.32), base, mat)
+		detail("Insignia", cf(0, 0.3, 0.52), v(0.41, 0.09, 0.23), accent, neon)
+		for _, s in { -1, 1 } do
+			local f = cf(s * 0.31, 0.06, 1.29) * rot(0, s * 0.095, 0)
+			detail("Claw", f, v(0.185, 0.31, 1.42), DARK)
+			detail("ClawGlow", f * cf(0, 0.14, 0), v(0.2, 0.07, 1.33), accent, neon)
+			detail(
+				"Tooth",
+				f * cf(0, 0, 0.9) * rot(0, math.pi, 0),
+				v(0.18, 0.31, 0.41),
+				silver,
+				metal,
+				Enum.PartType.Wedge
 			)
+			detail("Socket", f * cf(0, 0, -0.57), v(0.32, 0.45, 0.18), silver)
 		end
-	end,
-	Rapid = function(tool, handle, base, accent, mat)
-		attach(
-			tool,
-			handle,
-			part("Barrel", Vector3.new(0.25, 0.25, 1.1), DARK, Enum.Material.Metal),
-			CFrame.new(0, 0.2, z(-1.6))
-		)
-		attach(
-			tool,
-			handle,
-			part("Drum", Vector3.new(0.4, 0.7, 0.7), base, mat, Enum.PartType.Cylinder),
-			CFrame.new(0, -0.45, z(-0.2))
-		)
-		attach(
-			tool,
-			handle,
-			part("Sight", Vector3.new(0.12, 0.12, 0.8), accent, Enum.Material.Neon),
-			CFrame.new(0, 0.5, z(-0.4))
-		)
-	end,
-	Bolter = function(tool, handle, base, accent, mat)
-		attach(tool, handle, part("Limbs", Vector3.new(2.6, 0.18, 0.3), base, mat), CFrame.new(0, 0.25, z(-1.1)))
-		attach(
-			tool,
-			handle,
-			part("String", Vector3.new(2.4, 0.04, 0.04), accent, Enum.Material.Neon),
-			CFrame.new(0, 0.25, z(-0.8))
-		)
-		attach(
-			tool,
-			handle,
-			part("Bolt", Vector3.new(0.08, 0.08, 1.8), accent, Enum.Material.Neon),
-			CFrame.new(0, 0.38, z(-0.9))
-		)
-	end,
-	Launcher = function(tool, handle, base, accent, mat)
-		attach(
-			tool,
-			handle,
-			part("Tube", Vector3.new(2.8, 0.9, 0.9), base, mat, Enum.PartType.Cylinder),
-			CFrame.new(0, 0.35, z(-0.4)) * CFrame.Angles(0, math.rad(90), 0)
-		)
-		attach(
-			tool,
-			handle,
-			part("Pod", Vector3.new(0.6, 0.6, 0.6), accent, Enum.Material.Neon, Enum.PartType.Ball),
-			CFrame.new(0, 0.35, z(0.9))
-		)
-		attach(
-			tool,
-			handle,
-			part("Muzzle", Vector3.new(1.05, 1.05, 0.2), DARK, Enum.Material.Metal),
-			CFrame.new(0, 0.35, z(-1.8))
-		)
-	end,
-}
+	elseif family == "Maul" then
+		detail("Head", cf(0, 0, 1.78), v(1.65, 1.07, 1.05), base, mat)
+		detail("Band", cf(0, 0, 1.78), v(1.69, 0.21, 1.08), accent, neon)
+		detail("Collar", cf(0, 0, 1.16), v(0.54, 0.56, 0.32), DARK)
+		detail("Pommel", cf(0, 0, -1.92), v(0.44, 0.44, 0.24), silver)
+		for _, s in { -1, 1 } do
+			detail("Plate", cf(s * 0.78, 0, 1.78), v(0.22, 1.12, 1.12), DARK)
+			detail("Spike", cf(s * 0.98, 0, 1.78), v(0.29, 0.69, 0.69), silver, metal, Enum.PartType.Cylinder)
+			detail("Seal", cf(s * 1.14, 0, 1.78), v(0.07, 0.46, 0.46), accent, neon, Enum.PartType.Cylinder)
+		end
+	elseif family == "Rapid" then
+		detail("Barrel", cf(0, 0.2, -1.6), v(0.38, 0.38, 1.1), DARK)
+		detail("Ring", cf(0, 0.2, -2.02), v(0.5, 0.5, 0.09), accent, neon)
+		detail("Drum", cf(0, -0.45, -0.2), v(0.75, 0.78, 0.78), base, mat, Enum.PartType.Cylinder)
+		detail("Sight", cf(0, 0.5, -0.4), v(0.19, 0.12, 0.8), accent, neon)
+		for _, s in { -1, 1 } do
+			detail("Rail", cf(0.34 * s, 0.16, 0), v(0.12, 0.38, 1.85), DARK)
+			detail("Stripe", cf(0.41 * s, 0.17, -0.18), v(0.045, 0.1, 1.4), accent, neon)
+			detail("Seal", cf(0.39 * s, -0.45, -0.2), v(0.07, 0.44, 0.44), silver, metal, Enum.PartType.Cylinder)
+		end
+	elseif family == "Bolter" then
+		detail("Limbs", cf(0, 0.22, -1.1), v(2.56, 0.21, 0.36), base, mat)
+		detail("String", cf(0, 0.25, -0.59), v(3.21, 0.045, 0.045), accent, neon)
+		detail("Bolt", cf(0, 0.5, -0.76), v(0.13, 0.13, 2.12), accent, neon)
+		for _, s in { -1, 1 } do
+			detail("Wing", cf(s * 1.39, 0.22, -0.84) * rot(0, 0.77 * s, 0), v(0.25, 0.29, 0.87), silver)
+			detail("EndCap", cf(s * 1.65, 0.23, -0.56), v(0.16, 0.32, 0.24), DARK)
+			detail("Runner", cf(s * 0.17, 0.47, -0.2), v(0.15, 0.17, 1.74), DARK)
+		end
+	elseif family == "Launcher" then
+		local axis = rot(0, math.pi / 2, 0)
+		detail("Tube", cf(0, 0.35, -0.4) * axis, v(2.8, 1.05, 1.05), base, mat, Enum.PartType.Cylinder)
+		detail("Pod", cf(0, 0.35, 0.98), v(0.74, 0.74, 0.74), accent, neon, Enum.PartType.Ball)
+		detail("Muzzle", cf(0, 0.35, -1.83) * axis, v(0.29, 1.18, 1.18), DARK, metal, Enum.PartType.Cylinder)
+		detail("Pulse", cf(0, 0.35, -2) * axis, v(0.09, 0.78, 0.78), accent, neon, Enum.PartType.Cylinder)
+		for _, z in { -1.43, 0.63 } do
+			detail("Band", cf(0, 0.35, z) * axis, v(0.18, 1.15, 1.15), silver, metal, Enum.PartType.Cylinder)
+		end
+		for _, s in { -1, 1 } do
+			detail("Gauge", cf(0.52 * s, 0.36, -0.4), v(0.065, 0.16, 1.63), accent, neon)
+		end
+	end
+end
 
 --[[
 	weapon = a CombatConfig.Weapons entry. Returns a Tool with WeaponId set by the caller.
@@ -249,18 +221,35 @@ function WeaponArt.build(weapon: any): Tool
 	if weapon.Kind == "Melee" then
 		local length = if weapon.Archetype == "Maul" then 4 elseif weapon.Archetype == "Striker" then 1.1 else 1.4
 		handle = part("Handle", Vector3.new(0.32, 0.32, length), base, mat)
-		tool.Grip = CFrame.new(0, 0, -length * 0.35) * CFrame.Angles(math.rad(-90), 0, 0)
+		if weapon.Archetype == "Striker" then
+			tool.Grip = CFrame.Angles(0, math.pi, 0)
+		else
+			local hold = if weapon.Archetype == "Maul" then -0.96 else -0.05
+			tool.Grip = CFrame.new(0, 0, hold) * CFrame.Angles(math.rad(112), 0, 0)
+		end
 	else
 		handle = part("Handle", Vector3.new(0.6, 0.9, 2.2), base, mat)
-		tool.Grip = CFrame.new(0, -0.2, 0.4)
+		tool.Grip = CFrame.new(0, -0.54, 0.43)
+		attach(
+			tool,
+			handle,
+			part("Palm", Vector3.new(0.37, 0.74, 0.43), DARK, Enum.Material.Metal),
+			CFrame.new(0, -0.65, 0.45) * CFrame.Angles(-0.15, 0, 0)
+		)
 	end
 	handle.Parent = tool
 	if weapon.Archetype == "Rapid" and weapon.Tier == 1 then
 		sporeArt(tool, handle)
 		return tool
 	end
-	local builder = BUILDERS[weapon.Archetype] or BUILDERS.Blade
-	builder(tool, handle, base, accent, mat)
+	buildBody(
+		tool,
+		handle,
+		weapon.Archetype or (if weapon.Kind == "Melee" then "Blade" else "Rapid"),
+		base,
+		accent,
+		mat
+	)
 	return tool
 end
 

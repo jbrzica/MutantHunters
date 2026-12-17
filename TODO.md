@@ -2,6 +2,10 @@
 
 Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers · **P2** = before public release · **P3** = later.
 
+## Hunter equipment and grips, 2026-12-17
+
+- [x] Correct upside-down melee tools and detached blade end caps. Check the equipped orientation of all six families in a local R15 session.
+
 ## Campus arrival and outfitter, 2026-12-17
 
 - [x] Clear the sight line from spawn, detail both flower beds, add the gear vendor and adapt the shoulder shot to screen size. Verify release on movement and zoom.
@@ -44,7 +48,7 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [ ] Stage E world: walk T1->T2 gate, T2->T3 ridge, T3 canyon bridges, T3->T4 summit trail and the T4 terrace ramps; hazards warn then hurt; nothing spawns inside terrain.
 - [ ] Companions: team deploys on combat, attacks/heals, recalls on combat end and parkour; check server load with 16 players x 10 slots.
 - [ ] Arena: practice match end to end; 2-player ranked match; leave before/after turn 2; RP change once; leaderboard write (needs API access to DataStores in Studio).
-- [ ] Weapons: every archetype is held correctly (flip `WeaponArt` TIP / Tool.Grip if backwards); equip/sell/upgrade with materials at the shop.
+- [ ] Check tool poses on alternate avatar proportions and R6. Test equipping, selling and upgrading with materials at the shop.
 - [ ] Armor speed and Defense, boosts (Adrenal Shot / Shell Tonic) out in the field only.
 - [ ] Kill times vs BALANCING.md (normal 4-10 s, elite 15-35 s, T1 boss 60-150 s) and adjust `CombatConfig`.
 - [ ] Lab income per minute display and offline income on rejoin.

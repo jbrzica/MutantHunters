@@ -66,6 +66,26 @@ function Suit.fit(character: Model)
 		metal
 	)
 	shell(chest, "ID", cf(0.18 * cs.X, 0.19 * cs.Y, -cs.Z * 0.5 - 0.19), v(0.41, 0.1, 0.06) * scale, cyan, neon)
+	-- Shallow panels leave room for accessories on non-standard body scales.
+	local panel = cf(0, 0, -cs.Z * 0.5 - 0.18)
+	for i = 0, 2 do
+		shell(
+			chest,
+			"Vent",
+			panel * cf(0, cs.Y * (0.032 - 0.078 * i), 0),
+			v(cs.X * (0.43 - i * 0.055), cs.Y * 0.037, 0.06),
+			trim,
+			metal
+		)
+	end
+	shell(
+		chest,
+		"Insignia",
+		panel * cf(-0.15 * cs.X, cs.Y * 0.2, 0) * rot(0, 0, math.pi / 4),
+		v(0.21, 0.21, 0.05) * scale,
+		gold,
+		metal
+	)
 	shell(waist, "Belt", belt, v(waist.Size.X + 0.14, 0.29 * scale, waist.Size.Z + 0.14), graphite)
 	shell(waist, "Buckle", belt * cf(0, 0, -waist.Size.Z * 0.5 - 0.09), v(0.44, 0.3, 0.1) * scale, trim, metal)
 	for _, s in { -1, 1 } do
@@ -82,6 +102,14 @@ function Suit.fit(character: Model)
 			v(0.27, 0.29, 0.12) * scale,
 			silver,
 			metal
+		)
+		shell(
+			chest,
+			"Strap",
+			cf(s * cs.X * 0.319, cs.Y * 0.295, -cs.Z * 0.5 - 0.17) * rot(0, 0, -s * 0.22),
+			v(0.23 * scale, cs.Y * 0.31, 0.12),
+			cloth,
+			Enum.Material.Fabric
 		)
 		local pouch = belt * cf(s * waist.Size.X * 0.343, 0, -waist.Size.Z * 0.5 - 0.155)
 		shell(waist, "FieldPouch", pouch, v(0.39, 0.42, 0.25) * scale, cloth, Enum.Material.Fabric)
@@ -131,6 +159,14 @@ function Suit.fit(character: Model)
 				v(q.X + 0.07, 0.44 * scale, q.Z + 0.08),
 				graphite
 			)
+		end
+		local hand = character:FindFirstChild(name .. "Hand")
+		if hand and hand:IsA("BasePart") then
+			-- Follow the hand independently from the forearm when a tool is equipped.
+			local q = hand.Size
+			shell(hand, "Glove", cf(), q * v(1.04, 1.025, 1.04), graphite)
+			shell(hand, "KnucklePlate", cf(s * q.X * 0.52, 0, 0), v(0.06, q.Y * 0.53, q.Z * 0.65), trim, metal)
+			shell(hand, "GripBand", cf(0, -q.Y * 0.28, 0), v(q.X * 1.065, q.Y * 0.145, q.Z * 1.065), cloth)
 		end
 		if leg then
 			local q = leg.Size
