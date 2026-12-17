@@ -1,4 +1,4 @@
-# Implementation status: Full game foundation (FINAL MASTER PROMPT)
+# Implementation status
 
 Source of truth for progress. Legend:
 * ✅ built and verified **outside Roblox** (unit tests / type check / build / headless Lune smoke test)
@@ -6,18 +6,11 @@ Source of truth for progress. Legend:
 * ⬜ not built
 * ❌ blocked by something outside the repo (dashboard ids, live services)
 
-**Campus update, 2026-12-16.** The `feature/hub-visual-overhaul` branch has since run in local Studio.
-See `DEVELOPMENT_LOG.md` for exactly which controls, models and paths were checked with mock data.
-The foundation checklist and tooling below record the earlier baseline. Live-service and multiplayer checks remain open.
+**Campus update, 2026-12-17.** The campus and arena changes have been merged into `main`. See the [development log](../DEVELOPMENT_LOG.md) for the latest results and the [arena guide](ARENA.md) for screenshots and repeatable checks. The foundation checklist below includes earlier entries from the December 16 build.
 
-Branch `feature/full-game-foundation`, stacked on `feature/world-progression-v03` (b3f1454), which is
-stacked on v0.2 `claude/friendly-cray-85b282` (9c0a86b). Nothing is merged; `main` is untouched.
+## Build history
 
-## Tooling used
-luau CLI, rojo 7.7.0, stylua, luau-lsp with the official Roblox definitions, Lune 0.11 (headless
-Roblox instance library), python3 + PIL (offline creature renderer). **Not available:** Roblox
-Studio, live DataStore / MemoryStore / Teleport / MarketplaceService, Creator Dashboard, selene (no
-network for its definitions).
+The original `feature/full-game-foundation` followed `feature/world-progression-v03` (b3f1454) and the v0.2 base (9c0a86b). The original checks used Luau CLI, Rojo 7.7.0, StyLua, luau-lsp, Lune 0.11 and an offline Python/PIL creature renderer. The December 17 checks added Roblox Studio on Windows, Selene and two simulated clients.
 
 ## Checklist
 | Area | Feature | Status | Evidence / note |
@@ -48,7 +41,7 @@ network for its definitions).
 | Bosses | Brambleback Warden, Furnace Maw, Prism Revenant, ZERO Designate with telegraphed mechanics, phases, shields, adds | 🟡 | BossLogic tests (shapes, lanes, gaps, phases, shields); fights NOT RUN |
 | Co-op | Capped boss HP scaling, contribution-based individual loot | 🟡 | BossLogic co-op tests; live NOT RUN |
 | Arena | BattleLogic, RankLogic, seasons, titles, idempotent results | ✅ | Arena.spec, `arena_sim` (4000 bot matches: species 39.5-63.2%, roles 44.4-53.1%) |
-| Arena | Practice bot, same-server ranked, leaderboard write | 🟡 | NOT RUN (needs Studio, 2 players, DataStore access) |
+| Arena | Practice bot, same-server ranked, leaderboard write | 🟡 | Completed practice and ranked disconnect tests with simulated clients. Live leaderboard writes remain untested. |
 | Arena | Cross-server queue (MemoryStore + Teleport) | ❌ | designed, **disabled** (`ArenaConfig.CrossServerEnabled = false`), docs/ARENA.md |
 | Arena | Leaderboard view in the UI | ⬜ | server reads and caches the top 300; no client screen yet |
 | Events | 5 server events, once-per-event rewards, cleanup | 🟡 | Event.spec; run them with the Studio DEV panel |
@@ -57,7 +50,7 @@ network for its definitions).
 | Monetization | Pass perk visuals (agent badge, lab decor) | ⬜ | perks only set an attribute |
 | Tutorial | Persistent, skippable, 6 objectives | 🟡 | Meta.spec; UI NOT RUN |
 | UI | Theme (slate / teal / amber), window kit, disabled states | 🟡 | applies to every screen via UIKit colours; looks NOT RUN |
-| UI | HUD, inventory/shop, mutants/team, lab, journal, arena, boss bar, event banner, settings, store, codex (index + map) | 🟡 | type-checked; phone layouts NOT RUN |
+| UI | HUD, inventory/shop, mutants/team, lab, journal, arena, boss bar, event banner, settings, store, codex (index + map) | 🟡 | Checked the core panels and battle screen in Studio on simulated phones. Physical phones remain untested. |
 | UI | Sound and music | ⬜ | no audio assets (no fake ids); the volume settings drive SoundGroups for future sounds |
 | Dev | Studio-only dev panel (events, mock purchases, coins, XP) | 🟡 | gated by Studio **and** mock data store |
 | Endgame | Achievements, non-arena leaderboards, timed challenges | ⬜ | not built |
@@ -72,4 +65,5 @@ network for its definitions).
 | 2026-12-16 | `rojo build default.project.json -o build/MutantHunters.rbxlx` | OK |
 | 2026-12-16 | Lune `map_smoke_test` / `animator_smoke` / `weapon_smoke` | 0 / 0 / 0 failures |
 | 2026-12-16 | `economy_sim`, `arena_sim`, `balance_report` | ran; numbers in BALANCING.md and docs/ARENA.md |
-| — | Roblox Studio play test | **NOT RUN — requires Roblox Studio** |
+| 2026-12-17 | Luau CLI | 377 passed, 0 failed |
+| 2026-12-17 | Roblox Studio with mock profiles | 15 campus checks, two ranked disconnect scenarios and 252 camera framing checks passed |
