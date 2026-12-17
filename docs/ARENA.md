@@ -2,6 +2,16 @@
 
 The arena is the **only** PvP in Mutant Hunters. The open world is PvE only.
 
+## Try a practice match
+
+From the Hub, open **Menu → Arena** or press **K**. Pick three different loaners and choose **Practice**. Try Voltkit, Ridgecrawler and Lumifin. The center shows the active pair. The two sides show health, status effects and energy. Scroll the turn log to review earlier actions from the current turn. Practice leaves your ranked record unchanged.
+
+![Voltkit and Pebblehorn facing off on turn two of a local practice match](arena-practice.jpg)
+
+On small screens, move and switch buttons sit between the movement and jump controls. Select **Forfeit** twice within three seconds to concede. Closing the window leaves the turn timer running.
+
+![Practice match in the iPhone 7 simulator with both touch controls visible](arena-phone.jpg)
+
 ## How a match works
 * Each side picks **3 different species**: any species the player owns, has discovered (Index count > 0)
   or one of the six free loaners (`BattleConfig.Loaners`). The server rebuilds the list (`ArenaService:AllowedSpecies`).
@@ -36,13 +46,18 @@ The arena is the **only** PvP in Mutant Hunters. The open world is PvE only.
 * Leaderboard: `OrderedDataStore "ArenaSeason<N>"`. Only eligible players are written; the top 300 are read
   every 120 s. A failed read keeps the cached list.
 
-## Not implemented (honest status)
+## Scope and verification
 * **Cross-server matchmaking (MemoryStore + TeleportService) is NOT implemented.** `ArenaConfig.CrossServerEnabled`
   is `false`; ranked queues only match players in the same server. A dedicated arena place and its teleport flow
   need a real second place in the Creator Dashboard, which code can't create.
-* Nothing here has been run in Roblox Studio. `luau tests/run.luau` covers BattleLogic and RankLogic (Arena.spec);
-  `luau tools/arena_sim.luau` runs 4000 bot matches for balance (`build/arena_sim.txt`).
-  The ArenaService remotes, DataStore leaderboard, UI and leave/forfeit paths are **NOT RUN — requires Roblox Studio**.
+* Local Studio testing covered a 25-turn practice match on a simulated phone, switching creatures, a deliberate forfeit, and two ranked disconnect scenarios. Mock profiles never write to the live leaderboard. Real devices, live season writes and cross-server play have no such test coverage.
+
+### Reproduce the checks
+
+1. Build the local place with Rojo as described in the [README](../README.md). Leave the mock store enabled. Use Studio's Edit command bar for the two-player checks.
+2. Run [studio_arena_check.luau](../tools/studio_arena_check.luau). Both clients submit one turn. A late action from that turn must leave the next one unlocked. The departing profile must receive one loss before release. Its opponent must see the correct rival name and receive a single win, even after a repeated request.
+3. Run the same script with `earlyLeave = true`. The match must abort without changing either record. The script starts and stops its own two-client test and removes the temporary scripts.
+4. Start solo Play. Run [studio_preview_check.luau](../tools/studio_preview_check.luau) on the client to test all 28 species at three stages in three viewport sizes. The test checks the projected corners of visible parts and removes its temporary frames.
 
 ## Balance snapshot (bot vs bot, 4000 matches)
 * Average 18.4 turns, 23.7% reach the turn limit.

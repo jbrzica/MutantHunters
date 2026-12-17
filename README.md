@@ -6,6 +6,8 @@
 
 Leave the research campus, recover capsules in four biomes and bring them back to your scientists. Each creature can earn income, evolve through three stages and join your team. The open world is cooperative. Players can compete in a separate turn-based arena by opting in.
 
+[See the arena on desktop and mobile](docs/ARENA.md) · [Browse the server-side battle rules](src/shared/Logic/BattleLogic.luau) · [Read the Studio test results](DEVELOPMENT_LOG.md)
+
 ### Run locally
 
 Install the tools with Rokit, then build the place from the repository root.
@@ -121,6 +123,8 @@ In a local Studio session with mock data, open **MENU → Settings → DEV**. **
 
 ### Multiplayer (on one computer)
 For an automated check, open a fresh local build and run [studio_duo_check.luau](tools/studio_duo_check.luau) from the Studio Edit command bar with plugin permissions. This launches two simulated clients, verifies lab access, tests shared boss credit and checks cleanup when one client leaves. The script ends its own test. It uses synthetic damage through the combat service.
+
+To test ranked disconnects, run [studio_arena_check.luau](tools/studio_arena_check.luau) in Edit on the same local build. The default run disconnects one simulated player on turn two. Set `earlyLeave` to `true` in the command bar copy to test a disconnect on turn one. [The arena guide](docs/ARENA.md) explains the expected outcomes.
 
 For manual play, select **Server & Clients** with two clients in Studio. Have both players hit the same boss and check the health multiplier and participation rewards. A normal enemy credits the hunter who dealt the most damage. The arena can run a ranked match on the same server.
 

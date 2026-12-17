@@ -32,9 +32,9 @@ ids); data migrations v1→v4, repair and sanitize; session lock rules (ProfileS
 rate limiter. Invalid payloads are tested where the rule lives in a pure module (settings, quest
 actions, arena actions).
 
-## 2. NOT RUN — requires Roblox Studio
-Nothing below has been played. Run these in Studio (docs/STUDIO_SETUP.md), in this order, and note
-failures in TODO.md:
+## 2. Studio checklist from the initial build
+
+This list records the coverage still pending on December 16. For subsequent local runs see the [development log](../DEVELOPMENT_LOG.md), [arena tests](ARENA.md) and [remaining work](../TODO.md).
 
 1. **Start-up**: press Play on an empty baseplate with the Rojo-synced project. Expect `Server started with 22 services`, `[MapBuilder]` with no problems, no red errors.
 2. **First five minutes**: tutorial card shows objective 1; leave the hub; kill a Tier 1 creature; pick up a capsule (E); carry it home; deposit; research finishes; team the mutant (M). The tutorial advances each step.
