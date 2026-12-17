@@ -26,6 +26,7 @@ local BiomeConfig = require(Shared.Config.BiomeConfig)
 local Client = script.Parent.Parent
 local ClientState = require(Client.ClientState)
 local UIKit = require(Client.UIKit)
+local PreviewCamera = require(Client.PreviewCamera)
 
 local player = Players.LocalPlayer
 local C = UIKit.Colors
@@ -86,12 +87,7 @@ local function showPreview(speciesId: string, discovered: boolean)
 	end
 	model:PivotTo(CFrame.Angles(0, math.rad(-140), 0))
 	model.Parent = viewport
-	local height = tonumber(model:GetAttribute("Height")) or 3
-	local camera = viewport.CurrentCamera
-	if camera then
-		local focus = Vector3.new(0, height * 0.45, 0)
-		camera.CFrame = CFrame.lookAt(focus + Vector3.new(0, height * 0.3 + 0.5, 5 + height * 1.6), focus)
-	end
+	PreviewCamera.fit(viewport)
 end
 
 local function refreshDetail()
@@ -297,6 +293,7 @@ local function build(screen: ScreenGui)
 	camera.FieldOfView = 40
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
+	PreviewCamera.watch(viewport)
 
 	for i = 1, 3 do
 		stageButtons[i] = UIKit.button({

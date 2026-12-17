@@ -278,6 +278,21 @@ function BattleLogic.forfeit(battle: Battle, sideIndex: number, reason: string?)
 	end
 end
 
+-- Disconnects before the first resolved turn are neutral. An explicit forfeit
+-- still counts even on turn one, so keep it separate from a connection loss.
+function BattleLogic.disconnect(battle: Battle, sideIndex: number)
+	if battle.Over then
+		return
+	end
+	if battle.Turn <= 1 then
+		battle.Over = true
+		battle.Winner = nil
+		battle.Reason = "Aborted"
+	else
+		BattleLogic.forfeit(battle, sideIndex)
+	end
+end
+
 local function hpFraction(side: Side): number
 	local hp, max = 0, 0
 	for _, unit in side.Units do

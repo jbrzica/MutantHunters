@@ -2,6 +2,14 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-17 — Arena controls, model framing and ranked disconnects
+
+- In two local ranked trials the remaining player got a win, while the departing player had zero losses at profile release. Two removal callbacks could finish the match in either order. The profile release signal now settles the result with the departing profile before saving. A lost connection before the first turn resolves aborts the match. A later exit counts as a forfeit. The result retains the rival name and reports the actual RP delta after applying the rank floor. Mock servers skip external season leaderboard reads and writes.
+- On the iPhone 7 simulator the new battle panel has 40-pixel move and reserve controls clear of the joystick and jump button. The center shows both active creatures, flanked by team health and energy. The turn log scrolls. Forfeiting requires a second press within three seconds. The camera fits visible part corners in both the arena and the codex.
+- Played a 25-turn practice match through the UI, switched creatures and confirmed zero ranked matches and zero RP. Verified a separate deliberate forfeit. In solo Studio Play, tools/studio_preview_check.luau tested 28 species at three stages in three aspect ratios, 252 checks in all.
+- Both modes of tools/studio_arena_check.luau passed on a local Studio server with two simulated players. The early leave produced no result or RP. After a resolved turn the winner gained 45 RP once and the departing profile registered one loss before save. A stale input left the next turn unlocked. The existing two-player campus test passed all 15 checks. A separate local service harness reloaded 12 mock pairs across both sides and three initial rating values.
+- 377 CLI tests passed alongside Selene, type analysis, formatting checks for the changed files and a Rojo build. No live leaderboard or account data was used.
+
 ## 2026-12-17 — Phone controls and field guide
 
 - The iPhone 7 preset clipped three of four store descriptions. The new grid fits four cards with scroll fallback and keeps all four purchase controls disabled. Settings now has separate level bars and 38-pixel main controls at 666 × 374. The help explains where to change wind and water volume. Switching between desktop and touch updates hints in the menu, hotbar, carry panel and help.

@@ -78,6 +78,38 @@ return function(t)
 	end)
 
 	t.describe("Battle rules", function()
+		t.it("a disconnect before turn one resolves awards neither side a win", function()
+			local battle = newBattle()
+			BattleLogic.submit(battle, 1, move("Guard"), CONFIGS)
+			BattleLogic.disconnect(battle, 2)
+			t.expect(battle.Over).toBe(true)
+			t.expect(battle.Winner).toBeNil()
+			for side = 1, 2 do
+				t.expect(BattleLogic.view(battle, side).Result).toBe("Aborted")
+			end
+		end)
+		t.it("a disconnect after a resolved turn preserves the single winner", function()
+			for leaving = 1, 2 do
+				local battle = newBattle()
+				for side = 1, 2 do
+					BattleLogic.submit(battle, side, move("Guard"), CONFIGS)
+				end
+				BattleLogic.resolve(battle, CONFIGS)
+				t.expect(battle.Turn).toBe(2)
+				BattleLogic.disconnect(battle, leaving)
+				BattleLogic.disconnect(battle, 3 - leaving)
+				t.expect(battle.Reason).toBe("Forfeit")
+				t.expect(BattleLogic.view(battle, leaving).Result).toBe("Loss")
+				t.expect(BattleLogic.view(battle, 3 - leaving).Result).toBe("Win")
+			end
+		end)
+		t.it("a deliberate turn-one forfeit survives a subsequent disconnect", function()
+			local battle = newBattle()
+			BattleLogic.forfeit(battle, 1)
+			BattleLogic.disconnect(battle, 1)
+			t.expect(battle.Winner).toBe(2)
+			t.expect(battle.Reason).toBe("Forfeit")
+		end)
 		t.it("rejects bad teams", function()
 			t.expect(BattleLogic.new("x", 1, { "VOLTKIT" }, B, CONFIGS)).toBeNil()
 			t.expect(BattleLogic.new("x", 1, { "VOLTKIT", "NOPE", "LUMIFIN" }, B, CONFIGS)).toBeNil()
@@ -281,6 +313,21 @@ return function(t)
 				ArenaConfig
 			)
 			t.expect(gold.Rp).toBe(1200)
+		end)
+		t.it("the result screen reports the actual loss at a protected rank", function()
+			for _, before in { 0, 1200, 1202 } do
+				local arena = newArena()
+				arena.Rp = before
+				local ok, delta = RankLogic.applyResult(
+					arena,
+					{ MatchId = "protected", Opponent = 2, OpponentMmr = 1000, Score = 0, Ranked = true },
+					0,
+					ArenaConfig
+				)
+				t.expect(ok).toBeTruthy()
+				t.expect(delta).toBe(arena.Rp - before)
+				t.expect(delta).toBe(if before == 1202 then -2 else 0)
+			end
 		end)
 		t.it("RP changes lean toward the hidden MMR and stay within bounds", function()
 			local low = RankLogic.rpDelta(0, 1400, 1, false, ArenaConfig) -- skilled player at low RP
