@@ -2,6 +2,11 @@
 
 Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers · **P2** = before public release · **P3** = later.
 
+## World events and objective tracking, 2026-12-17
+
+- [x] Align Studio event timers with the active period. Check timed rewards, tracking, interaction and cleanup across all five events.
+- [ ] Play the outbreak and breach fights manually with a group. Check the hazard multiplier during Toxic Night.
+
 ## Hunter equipment and grips, 2026-12-17
 
 - [x] Correct upside-down melee tools and detached blade end caps. Check the equipped orientation of all six families in a local R15 session.
@@ -40,7 +45,6 @@ Priority: **P0** = blocks playtesting · **P1** = needed before inviting testers
 - [ ] Review the remaining Studio asset warning (203785492) on another installation. The literal ID is absent from the source and exported place.
 
 ## P0: remaining final-design Studio checks
-- [ ] Stage G events: use the DEV panel to start each of the 5 events; check banner/TRACK, spawns, Exiled Signal prompt, Toxic Night lighting is restored, rewards arrive once, and everything is cleaned up at the end.
 - [ ] Stage G tutorial: a new player sees objective 1, steps advance, SKIP and Restart work and survive a rejoin.
 - [ ] Stage G settings/store/theme: windows fit on the smallest phone; store items say "Not available yet"; reduced motion removes the hit flash.
 - [ ] Stage E bosses: fight each of the 4 bosses solo and with 2 players; every telegraph shows >= 1 s before damage, safe lanes/gaps are reachable, shields drop when the nodes die, adds despawn on reset; co-op HP multiplier appears on the boss bar.

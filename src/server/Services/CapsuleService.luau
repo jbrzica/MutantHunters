@@ -232,16 +232,21 @@ export type DropOptions = {
 	Spawns a capsule at a position (enemy / guardian / boss drops). Dropped capsules despawn after a
 	while. Without options.Weights, the region of the zone at `position` picks the world table.
 ]]
-function CapsuleService:SpawnDrop(position: Vector3, tier: number, luck: number, options: DropOptions?): string?
+function CapsuleService:SpawnDrop(
+	position: Vector3,
+	tier: number,
+	luck: number,
+	options: DropOptions?
+): (string?, BasePart?)
 	if ledger:countWorld() >= MAX_WORLD_CAPSULES then
-		return nil
+		return nil, nil
 	end
 	local weights = options and options.Weights or worldWeights(ZoneService:GetZoneAt(position).Region)
 	local rarity = rollRarity(weights, luck)
 	local id = HttpService:GenerateGUID(false)
 	local record = ledger:create(id, rarity, tier, now(), nil)
 	if not record then
-		return nil
+		return nil, nil
 	end
 	record.Dropped = true
 	record.DroppedAt = now()
@@ -251,7 +256,8 @@ function CapsuleService:SpawnDrop(position: Vector3, tier: number, luck: number,
 	end
 	local ground = groundBelow(position)
 	createVisual(id, rarity, tier, ground + Vector3.new(0, capsuleHeight(rarity), 0))
-	return id
+	-- The event tracker follows this specific visual only until pickup, never the player.
+	return id, parts[id]
 end
 
 -- Moves a WORLD capsule back to a free natural spawn point (used when it lands in a safe zone).

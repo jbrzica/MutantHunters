@@ -76,6 +76,62 @@ return function(t)
 
 	t.describe("Event lifecycle and rewards", function()
 		local def = EventConfig.Events.MutationOutbreak
+		t.it("runs every wave within the scheduled duration in Studio and live", function()
+			local storm = EventConfig.Events.CapsuleStorm
+			for _, scale in { 0.1, 1 } do
+				local inst = EventLogic.newInstance(2, "CapsuleStorm", storm, 1, 100, 4.5, scale)
+				local spacing = if scale == 1 then 60 else 18
+				for wave = 1, 4 do
+					local at = EventLogic.waveAt(inst, wave, 4)
+					t.expect(at).toBeNear(104.5 + (wave - 1) * spacing, 0.001)
+					t.expect(EventLogic.phaseOf(inst, at)).toBe("Active")
+				end
+				t.expect(EventLogic.phaseOf(inst, inst.EndsAt)).toBe("Over")
+			end
+		end)
+		t.it("keeps timed participation achievable without changing live rewards", function()
+			local night = EventConfig.Events.ToxicNight
+			local studio = EventLogic.newInstance(3, "ToxicNight", night, 1, 0, 0, 0.1)
+			local live = EventLogic.newInstance(4, "ToxicNight", night, 1, 0, 0, 1)
+			t.expect(studio.Duration).toBeNear(108, 0.001)
+			for _, inst in { studio, live } do
+				EventLogic.addProgress(inst, 4, "StaySeconds", 34, 34)
+				t.expect(EventLogic.claim(night, inst, 4)).toBe(false)
+				EventLogic.addProgress(inst, 4, "StaySeconds", 2, 36)
+			end
+			t.expect(EventLogic.claim(night, studio, 4)).toBe(true)
+			t.expect(EventLogic.claim(night, studio, 4)).toBe(false)
+			t.expect(EventLogic.claim(night, live, 4)).toBe(false)
+			t.expect(night.Participation.StaySeconds).toBe(120)
+			t.expect(live.Duration).toBe(360)
+		end)
+		t.it("fixes the timed goal when the event begins, even if it ends early", function()
+			local storm = EventConfig.Events.CapsuleStorm
+			local preview = EventLogic.newInstance(4, "CapsuleStorm", storm, 1, 0, 0, EventConfig.Schedule.StudioScale)
+			local live = EventLogic.newInstance(5, "CapsuleStorm", storm, 1, 0, 0)
+			t.expect(preview.StayGoal).toBe(18)
+			t.expect(live.StayGoal).toBe(60)
+			preview.EndsAt = 17
+			EventLogic.addProgress(preview, 5, "StaySeconds", 16, 16)
+			t.expect(EventLogic.addProgress(preview, 5, "StaySeconds", 2, 17)).toBe(false)
+			t.expect(EventLogic.claim(storm, preview, 5)).toBe(false)
+		end)
+		t.it("short test runs keep the 30 second floor and the kill requirement", function()
+			local inst = EventLogic.newInstance(4, "MutationOutbreak", def, 1, 0, 0, 0.001)
+			t.expect(inst.Duration).toBe(30)
+			EventLogic.addProgress(inst, 5, "Kills", 0.5, 3)
+			t.expect(EventLogic.claim(def, inst, 5)).toBe(false)
+			EventLogic.addProgress(inst, 5, "Kills", 0.5, 4)
+			t.expect(EventLogic.claim(def, inst, 5)).toBe(true)
+		end)
+		t.it("excludes caves, safe zones and unrelated tiers from surface events", function()
+			t.expect(EventLogic.onSurface(nil, 1)).toBe(false)
+			t.expect(EventLogic.onSurface({ Tier = 1, Safe = true }, 1)).toBe(false)
+			t.expect(EventLogic.onSurface({ Tier = 1, CaveLayer = 1 }, 1)).toBe(false)
+			t.expect(EventLogic.onSurface({ Tier = 2 }, 1)).toBe(false)
+			t.expect(EventLogic.onSurface({ Tier = 1 }, 1)).toBe(true)
+			t.expect(EventLogic.onSurface({ Tier = 1, CaveLayer = 0 }, 1)).toBe(true)
+		end)
 		t.it("phases run announce -> active -> over", function()
 			local inst = EventLogic.newInstance(1, "MutationOutbreak", def, 1, 100, 30)
 			t.expect(EventLogic.phaseOf(inst, 100)).toBe("Announce")

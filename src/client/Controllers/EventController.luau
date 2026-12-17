@@ -6,8 +6,8 @@
 	name, "starts in" / "ends in" countdown, one line of text, and a TRACK toggle that shows the
 	direction and distance to the event location. It never blocks the screen.
 
-	It only reads the attributes EventService publishes on Workspace.Runtime.Events
-	(EventId, EventName, EventText, EventTier, EventPhase, EventEndsAt, EventLocation).
+	It reads the player’s EventStaySeconds and the attributes on Workspace.Runtime.Events
+	(EventId, EventName, EventText, EventTier, EventPhase, EventEndsAt, EventLocation, EventStayGoal).
 ]]
 
 local Players = game:GetService("Players")
@@ -104,7 +104,15 @@ local function refresh(folder: Instance)
 		timeText
 	)
 	local text = folder:GetAttribute("EventText")
-	body.Text = if type(text) == "string" then text else ""
+	local goal = folder:GetAttribute("EventStayGoal")
+	if phase == "Active" and type(goal) == "number" then
+		local seconds = tonumber(player:GetAttribute("EventStaySeconds")) or 0
+		body.Text = if seconds >= goal
+			then "Time met. Reward at event end."
+			else string.format("Stay outdoors in T%s  %d/%d s", tostring(tier), seconds, goal)
+	else
+		body.Text = if type(text) == "string" then text else ""
+	end
 
 	local location = folder:GetAttribute("EventLocation")
 	local character = player.Character
@@ -113,7 +121,12 @@ local function refresh(folder: Instance)
 		local delta = (location :: Vector3) - root.Position
 		trackLabel.Text = string.format("%s  %d studs", compass(delta.X, delta.Z), math.floor(delta.Magnitude))
 	elseif tracking then
-		trackLabel.Text = if phase == "Announce" then "Location soon" else "No location"
+		local id = folder:GetAttribute("EventId")
+		trackLabel.Text = if phase == "Announce"
+			then "Location soon"
+			elseif id == "CapsuleStorm" then "No drops left"
+			elseif id == "MutationOutbreak" then "Targets cleared"
+			else "No location"
 	else
 		trackLabel.Text = ""
 	end

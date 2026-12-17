@@ -22,6 +22,8 @@ export type Instance = {
 	AnnounceAt: number,
 	StartsAt: number,
 	EndsAt: number,
+	Duration: number, -- scheduled length, independent of an early finish
+	StayGoal: number?, -- effective seconds for timed events only
 	Progress: { [number]: { [string]: number } }, -- userId -> key -> amount
 	Claimed: { [number]: boolean }, -- userId -> rewarded
 }
@@ -113,18 +115,37 @@ function EventLogic.newInstance(
 	def: any,
 	tier: number,
 	now: number,
-	announceSeconds: number
+	announceSeconds: number,
+	scheduleScale: number?
 ): Instance
+	local duration = def.Duration
+	if scheduleScale and scheduleScale < 1 then
+		-- Leave time to travel in Studio, even when the scheduler runs at 10% speed.
+		duration = math.min(duration, math.max(30, duration * scheduleScale * 3))
+	end
+	local stay = def.Participation and def.Participation.StaySeconds
 	return {
 		Serial = serial,
 		EventId = eventId,
 		Tier = tier,
 		AnnounceAt = now,
 		StartsAt = now + announceSeconds,
-		EndsAt = now + announceSeconds + def.Duration,
+		EndsAt = now + announceSeconds + duration,
+		Duration = duration,
+		StayGoal = if stay then math.ceil(stay * duration / def.Duration) else nil,
 		Progress = {},
 		Claimed = {},
 	}
+end
+
+-- Use absolute wave times so work done during one wave does not delay the rest.
+function EventLogic.waveAt(instance: Instance, wave: number, count: number): number
+	return instance.StartsAt + (wave - 1) * instance.Duration / count
+end
+
+-- A cave can share a tier with the open world above it.
+function EventLogic.onSurface(zone: any, tier: number): boolean
+	return zone ~= nil and not zone.Safe and zone.Tier == tier and (zone.CaveLayer or 0) == 0
 end
 
 -- "Announce" before StartsAt, "Active" until EndsAt, then "Over".
@@ -158,7 +179,8 @@ function EventLogic.qualifies(def: any, instance: Instance, userId: number): boo
 		return false
 	end
 	for key, needed in def.Participation do
-		if (progress[key] or 0) < needed then
+		local threshold = if key == "StaySeconds" then instance.StayGoal or needed else needed
+		if (progress[key] or 0) < threshold then
 			return false
 		end
 	end
