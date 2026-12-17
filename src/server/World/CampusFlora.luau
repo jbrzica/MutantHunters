@@ -51,7 +51,7 @@ function Flora.crown(p: Instance, o: CFrame, width: number, shade: Color3, rich:
 		end
 	end
 end
-function Flora.tree(p: Instance, o: CFrame, height: number, shade: Color3)
+function Flora.tree(p: Instance, o: CFrame, height: number, shade: Color3, span: number?)
 	local f = o * rot(0, height, 0)
 	local top = f * v(1.6, height, 0)
 	rod(p, f.Position, f * v(0, height * 0.44, 0), height * 0.14, bark, Enum.Material.Wood)
@@ -69,7 +69,79 @@ function Flora.tree(p: Instance, o: CFrame, height: number, shade: Color3)
 		rod(p, f * v(0, height * 0.37, 0), elbow, height * 0.092, bark, Enum.Material.Wood)
 		rod(p, elbow, t * v(0, height * 0.96, height * 0.43), height * 0.061, bark, Enum.Material.Wood)
 	end
-	Flora.crown(p, cf(top), height * 1.13, shade, true)
+	Flora.crown(p, cf(top), span or height * 1.13, shade, true)
+end
+
+-- Broad oval leaves have a gently rolled edge. Reserve the close detail for the two
+-- beds beside the arrival path instead of increasing the cost of every tree on the map.
+local function oval(parent: Instance, name: string, f: CFrame, size: Vector3, color: Color3)
+	local b = part(parent, name, f, size, color)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = b
+end
+
+local function twig(p: Instance, start: Vector3, finish: Vector3, seed: number)
+	rod(p, start, finish, 0.16, bark, Enum.Material.Wood)
+	local axis = CFrame.lookAt(start, finish)
+	for i = 1, 7 do
+		local at = start:Lerp(finish, i / 7)
+		local sign = if i % 2 == 0 then -1 else 1
+		local tip = at
+			+ axis.RightVector * (sign * (0.8 + math.sin(seed + i) * 0.29))
+			+ v(0, -0.68 + 0.42 * math.cos(i), -0.4)
+		local face = CFrame.lookAt((at + tip) / 2, tip) * rot(0, 0, sign * (0.47 + 0.28 * math.cos(i * 1.7)))
+		local green = leaf[2 + (i + seed) % 3]:Lerp(rgb(212, 222, 70), (i % 4) * 0.08)
+		oval(p, "Leaf", face, v(0.76, 0.2, (tip - at).Magnitude * 1.28), green)
+	end
+end
+
+-- Deliberately leave a break to the right of the spire so the summit stays visible.
+function Flora.arbor(p: Instance)
+	local trunk, elbow = v(-21, 7.2, 45), v(-15, 12.95, 41)
+	local knot = v(-8.1, 14.55, 41.6)
+	rod(p, trunk, elbow, 1.04, bark, Enum.Material.Wood)
+	rod(p, elbow, knot, 0.68, bark, Enum.Material.Wood)
+	for i = 0, 4 do
+		local start = elbow:Lerp(knot, i / 4)
+		twig(p, start, start + v(2.84, -0.65 + math.sin(i * 1.4) * 0.58, if i % 2 == 0 then -1.6 else 0.6), i)
+	end
+	twig(p, knot, v(-3.2, 13.6, 42.7), 6)
+	local fork = v(15, 15.2, 39.3)
+	rod(p, v(24, 9.3, 47), fork, 0.65, bark, Enum.Material.Wood)
+	twig(p, fork, v(12.1, 14.35, 39.2), 2)
+	twig(p, fork, v(15.7, 13.5, 37.4), 7)
+	twig(p, fork, v(18.9, 14.4, 36.8), 4)
+	twig(p, fork, v(19.8, 13.4, 39.3), 9)
+end
+
+function Flora.border(p: Instance, o: CFrame, side: number)
+	for i = 1, 7 do
+		local seed = i + side
+		local base = o * cf(0.97 * math.cos(seed * 2.35), 1.69, 1.33 * (i - 4))
+		-- Turn each fan away from its neighbours to break the repeated profile.
+		for j = 1, 6 do
+			local root = base * rot(0, j * 2.4 + seed, 0)
+			local reach = 0.88 + 0.57 * math.sin(j * 0.78 + seed)
+			local h = 1.12 + 0.65 * math.cos(j * 2.5 - seed)
+			local tip = root * v(0, h, reach)
+			local f = CFrame.lookAt((tip + root.Position) * 0.5, tip) * rot(0, 0, 0.62 * math.cos(j))
+			local tone = leaf[1 + (seed + j) % 4]
+			oval(p, "Frond", f, v(0.62, 0.16, (root.Position - tip).Magnitude * 1.17), tone)
+		end
+		if i % 2 == 1 then
+			local flower = base * cf(0.28, 1.22 + 0.38 * math.sin(i + side), 0) * rot(0.82, 0, 0.32 * side)
+			rod(p, base.Position, flower.Position, 0.085, leaf[1])
+			for j = 1, 5 do
+				local petal = flower * rot(0, math.pi * 0.4 * j, 0) * cf(0, 0.08, 0.31) * rot(-0.4, 0, 0)
+				oval(p, "Blossom", petal, v(0.36, 0.16, 0.63), blooms[1 + (i + side + 1) % 4])
+			end
+			oval(p, "Stamen", flower * cf(0, 0.14, 0), v(0.39, 0.27, 0.39), gold)
+		else
+			local f = base * cf(0, 0.27, 0) * rot(0.24, seed, 0.25)
+			part(p, "Shale", f, v(1.43, 1.2, 1.38), rgb(115, 100, 107), Enum.Material.Slate)
+		end
+	end
 end
 
 function Flora.tuft(p: Instance, o: CFrame, k: number, seed: number, flower: boolean)
@@ -168,10 +240,15 @@ local function refinery(p: Instance, o: CFrame)
 	for i = 0, 3 do
 		local f = o * cf(i * 36, 0, 0)
 		local h = if i == 2 then 121 else 73 + i * 6
-		part(p, "Podium", f * cf(0, 13, 0), v(36, 62, 22), rgb(102, 74, 63), Enum.Material.CorrodedMetal)
+		part(p, "Podium", f * cf(0, 13, 0), v(29, 47 + (i % 3) * 5, 22), rgb(102, 74, 63), Enum.Material.CorrodedMetal)
 		drum(p, f * cf(0, h * 0.5, 0), 18, h, bronze, Enum.Material.CorrodedMetal)
 		for j = 0, 2 do
 			drum(p, f * cf(0, h - 4 - j * 14, 0), 20, 4, if j == 1 then gold else slate, metal)
+		end
+		part(p, "Ledge", f * cf(0, 25, 11.5), v(36, 3.8, 5), bronze, metal)
+		part(p, "Windows", f * cf(0, 31, 11.3), v(18, 6, 1), slate)
+		for j = -1, 1 do
+			part(p, "Vent", f * cf(j * 6, 31, 12), v(3, 3.2, 1), gold, neon)
 		end
 		if i ~= 3 then
 			rod(p, f * v(0, 64, 5), f * v(36, 64, 5), 4, bronze)

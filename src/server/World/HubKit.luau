@@ -116,8 +116,24 @@ local function reactor(parent: Instance)
 		for _, s in { -1, 1 } do
 			part(p, "Corner", f * cf(s * 3.59, 11.67, 12.97) * rot(0, 0, -s * 0.72), v(0.67, 2.45, 0.72), gold, metal)
 		end
-		part(p, "Nameplate", f * cf(0, 16, 13.3), v(18, 5, 1.05), dark)
-		badge(p, f * cf(0, 16, 13.97), size(15, 4.4), "MUTANT\nHUNTERS", ivory, dark)
+		local sign = f * cf(0, 16, 13.3)
+		part(p, "Nameplate", sign, v(18.9, 5.35, 1.05), slate)
+		for _, s in { -1, 1 } do
+			part(p, "Bezel", sign * cf(0, s * 2.7, 0.21), v(18.88, 0.14, 0.94), steel, metal)
+			part(p, "Clasp", sign * cf(s * 9.41, 0, 0.11), v(0.28, 3.5, 1.06), gold, metal)
+		end
+		badge(p, sign * cf(1.83, 0, 0.64), size(13.45, 4.56), "MUTANT\nHUNTERS", ivory, slate)
+		local helix = sign * cf(-6.07, 0, 0.69) * rot(0, 0, -0.64)
+		for j = 0, 7 do
+			local x, x2 = 0.88 * math.cos(j * 0.89), 0.88 * math.cos((j + 1) * 0.89)
+			local y = (j - 4) * 0.52
+			for _, side in { -1, 1 } do
+				rod(p, helix * v(side * x, y, 0), helix * v(side * x2, y + 0.52, 0), 0.17, aqua, neon)
+			end
+			if j % 2 == 0 then
+				rod(p, helix * v(x, y, 0), helix * v(-x, y, 0), 0.095, ivory)
+			end
+		end
 	end
 	for _, s in { -1, 1 } do
 		local f = o * cf(s * 15, 0, 0)
@@ -244,7 +260,14 @@ function Kit.plaza(parent: Instance)
 					then rgb(151, 139, 142)
 					elseif (j + 2 * k) % 4 == 0 then rgb(169, 158, 156)
 					else rgb(159, 151, 154)
-				part(p, "Stone", f * cf(k * 6, 0.268, 13 + j * 6), v(5.91, 0.065, 5.91), tone, Enum.Material.Pavement)
+				part(
+					p,
+					"Stone",
+					f * cf(k * 6, 0.268, 13 + j * 6),
+					v(5.91, 0.065, 5.91),
+					tone:Lerp(rgb(211, 185, 173), 0.38),
+					Enum.Material.Pavement
+				)
 			end
 		end
 		for _, s in { -1, 1 } do
@@ -452,6 +475,42 @@ function Kit.bench(p: Instance, o: CFrame)
 	part(p, "Readout", o * cf(1.7, 2.7, 0) * rot(0, 0, -0.18), v(0.3, 2, 4), slate)
 	part(p, "Sequence", o * cf(1.5, 2.7, 0) * rot(0, 0, -0.18), v(0.1, 0.45, 3), aqua, neon)
 end
+-- The outfitter stands behind the existing counter. Only the original station owns a prompt.
+local function outfitter(p: Instance, o: CFrame)
+	local npc = group(p, "Outfitter")
+	local skin = rgb(232, 161, 106)
+	local hair = rgb(70, 43, 36)
+	local amber = rgb(223, 113, 34)
+	local f = o * cf(0, 0, -2.96)
+	local head = f * cf(0, 6.42, 0) * rot(-0.035, -0.11, 0)
+	part(npc, "Vest", f * cf(0, 4.52, 0), v(2.15, 2.25, 1.22), amber, Enum.Material.Fabric)
+	part(npc, "Apron", f * cf(0, 4.56, 0.65), v(1.59, 1.62, 0.12), slate)
+	part(npc, "NameTag", f * cf(-0.41, 5.08, 0.73), v(0.52, 0.2, 0.08), aqua, neon)
+	drum(npc, head, 1.78, 1.82, skin)
+	drum(npc, head * cf(0, 0.62, 0), 2.04, 0.84, hair)
+	drum(npc, head * cf(0, 0.91, 0), 2.16, 0.62, amber)
+	drum(npc, head * cf(0, 1.24, 0), 1.81, 0.22, amber)
+	part(npc, "Brim", head * cf(0, 0.59, 0.9), v(2.15, 0.13, 0.98), amber)
+	part(npc, "Smile", head * cf(0, -0.41, 0.89), v(0.34, 0.068, 0.06), hair)
+	for _, s in { -1, 1 } do
+		part(npc, "Eye", head * cf(s * 0.35, -0.04, 0.816), v(0.135, 0.28, 0.08), hair)
+		part(npc, "Smile", head * cf(s * 0.207, -0.36, 0.867) * rot(0, 0, s * 0.74), v(0.17, 0.07, 0.065), hair)
+		part(npc, "Hair", head * cf(s * 0.846, 0.06, 0.2), v(0.26, 0.74, 0.62), hair)
+		local lens = head * cf(s * 0.45, 0.97, 1.08) * rot(math.pi / 2, 0, 0)
+		drum(npc, lens, 0.81, 0.3, dark)
+		drum(npc, lens * cf(0, 0.17, 0), 0.58, 0.1, teal, Enum.Material.Glass)
+		drum(npc, lens * cf(0.07, 0.25, 0.1), 0.2, 0.04, ivory)
+		part(npc, "Tee", f * cf(s * 1.35, 4.93, 0.25) * rot(-0.36, 0, 0.17 * s), v(0.73, 1.24, 1.06), ivory)
+		part(npc, "Glove", f * cf(s * 1.29, 4.53, 1.14) * rot(0.02, -0.22 * s, 0), v(0.69, 0.68, 1.5), hair)
+		part(npc, "Cuff", f * cf(s * 1.34, 4.55, 0.82), v(0.76, 0.74, 0.36), gold, metal)
+		part(npc, "Crate", o * cf(s * 5, 1.66, 2.66), v(3, 2.66, 1.72), steel, metal)
+		part(npc, "Cap", o * cf(s * 5, 3.05, 2.66), v(3.14, 0.37, 1.83), gold, metal)
+		part(npc, "Panel", o * cf(s * 5, 1.87, 3.54), v(2.41, 1.8, 0.14), slate, metal)
+		part(npc, "Seal", o * cf(s * 5, 2.65, 3.66), v(0.65, 0.92, 0.21), ivory)
+		part(npc, "Power", o * cf(s * 5, 1.55, 3.64), v(1.35, 0.18, 0.12), aqua, neon)
+	end
+end
+
 function Kit.kiosk(p: Instance, o: CFrame, title: string, color: Color3)
 	part(p, "Base", o * cf(0, 0.45, -2), v(16, 0.4, 10), steel)
 	part(p, "Back", o * cf(0, 5, -5), v(14, 9, 1), slate, metal, true)
@@ -466,13 +525,19 @@ function Kit.kiosk(p: Instance, o: CFrame, title: string, color: Color3)
 	part(p, "Roof", o * cf(0, 10.6, -1), v(13, 1.7, 10), color)
 	part(p, "Awning", o * cf(0, 9.7, 4), v(14, 0.35, 0.4), ivory, neon)
 	Build.sign("Sign", o * v(0, 12, 4.1), o.ZVector, Vector2.new(15, 2.8), title, p)
-	-- A small service robot behind the counter.
-	part(p, "Body", o * cf(0, 4, -3), v(2.6, 3, 1.6), color)
-	part(p, "Head", o * cf(0, 6.6, -3), v(3.2, 2.3, 2), steel)
-	part(p, "Visor", o * cf(0, 6.6, -1.95), v(2.8, 1.5, 0.2), slate)
-	for _, s in { -1, 1 } do
-		part(p, "Optic", o * cf(s * 0.6, 6.6, -1.8), v(0.36, 0.7, 0.15), aqua, neon)
-		part(p, "Arm", o * cf(s * 1.65, 4.8, -2) * rot(-0.8, 0, 0), v(0.8, 0.9, 2), color)
+	if p.Name == "WeaponShop" then
+		outfitter(p, o)
+	else
+		-- A small service robot behind the counter.
+		part(p, "Body", o * cf(0, 4, -3), v(2.6, 3, 1.6), color)
+		part(p, "Head", o * cf(0, 6.6, -3), v(3.2, 2.3, 2), steel)
+		part(p, "Visor", o * cf(0, 6.6, -1.95), v(2.8, 1.5, 0.2), slate)
+		for _, s in { -1, 1 } do
+			part(p, "Optic", o * cf(s * 0.6, 6.6, -1.8), v(0.36, 0.7, 0.15), aqua, neon)
+			part(p, "Arm", o * cf(s * 1.65, 4.8, -2) * rot(-0.8, 0, 0), v(0.8, 0.9, 2), color)
+		end
+		part(p, "Brim", o * cf(0, 7.85, -2.62), v(3.55, 0.28, 2.92), color)
+		drum(p, o * cf(0, 8.15, -3), 2.72, 0.63, slate)
 	end
 
 	for _, s in { -1, 1 } do
@@ -485,8 +550,6 @@ function Kit.kiosk(p: Instance, o: CFrame, title: string, color: Color3)
 	end
 	part(p, "Terminal", o * cf(-4, 4.95, 1) * rot(-0.35, 0, 0), v(3, 1.6, 0.6), dark)
 	part(p, "Screen", o * cf(-4, 5.08, 1.32) * rot(-0.35, 0, 0), v(2.6, 1.18, 0.08), teal, neon)
-	part(p, "Brim", o * cf(0, 7.85, -2.62), v(3.55, 0.28, 2.92), color)
-	drum(p, o * cf(0, 8.15, -3), 2.72, 0.63, slate)
 	for i = 0, 3 do
 		local d = o * cf(4, 4.8 + i * 1.12, -4.12)
 		part(p, "Shelf", d, v(3.3, 0.15, 1.52), steel)

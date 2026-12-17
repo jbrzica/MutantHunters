@@ -28,11 +28,25 @@ function Grounds.sides(p: Instance, o: CFrame)
 	end
 end
 
-local function bed(p: Instance, o: CFrame, length: number)
+local function bed(p: Instance, o: CFrame, length: number, side: number?)
 	part(p, "Bed", o * cf(0, 0.84, 0), v(4.6, 1.28, length), steel, metal, true)
 	part(p, "Coping", o * cf(0, 1.47, 0), v(4.85, 0.27, length + 0.25), ivory)
 	part(p, "Ground", o * cf(0, 1.62, 0), v(4.2, 0.15, length - 0.5), rgb(60, 106, 65), Enum.Material.Grass)
 	part(p, "Marker", o * cf(-2.33, 0.84, 0), v(0.13, 0.25, length * 0.43), aqua, neon)
+	if side then
+		Flora.border(p, o, side)
+		if side == 1 then
+			for i = -1, 1 do
+				local post = o * cf(-2.18, 2.45, i * 4.78)
+				part(p, "Post", post, v(0.28, 1.93, 0.33), steel, metal)
+				part(p, "Ferrule", post * cf(0, -0.62, 0), v(0.41, 0.37, 0.44), slate)
+			end
+			for _, y in { 2.16, 3.35 } do
+				part(p, "Rail", o * cf(-2.18, y, 0), v(0.29, 0.18, 9.85), slate, metal)
+			end
+		end
+		return
+	end
 	for i = 1, math.floor(length / 2) do
 		Flora.tuft(p, o * cf(math.sin(i) * 0.75, 1.66, -length / 2 + i * 2 - 1), 1.25 + i % 3 * 0.55, i, i % 2 == 0)
 	end
@@ -91,7 +105,7 @@ end
 function Grounds.plant(parent: Instance)
 	local p = group(parent, "Research Gardens")
 	for _, s in { -1, 1 } do
-		bed(p, cf(s * 13, 0, 42) * rot(0, if s == 1 then 0 else math.pi, 0), 10)
+		bed(p, cf(s * 13, 0, 42) * rot(0, if s == 1 then 0 else math.pi, 0), 10, s)
 		bed(p, cf(s * 13, 0, -10) * rot(0, if s == 1 then 0 else math.pi, 0), 8)
 		for _, z in { 37, 47 } do
 			local f = cf(s * 12.1, 0, z)
@@ -103,8 +117,9 @@ function Grounds.plant(parent: Instance)
 			Flora.tree(p, f, 18 + i * 2, rgb(93, 143, 54))
 		end
 	end
-	Flora.tree(p, cf(-21, 0, 45), 17, rgb(104, 145, 54))
-	Flora.tree(p, cf(24, 0, 47), 21, rgb(69, 135, 75))
+	Flora.tree(p, cf(-21, 0, 45), 17, rgb(104, 145, 54), 13.5)
+	Flora.tree(p, cf(24, 0, 47), 21, rgb(69, 135, 75), 15)
+	Flora.arbor(p)
 	causeway(p, v(-61, 20, -90), v(96, 20, -90))
 
 	ranger(p, cf(14, 0, 14) * rot(0, -0.65, 0), ivory)
