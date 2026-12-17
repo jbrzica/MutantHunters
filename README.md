@@ -115,7 +115,7 @@ Quick tour:
 
 Keyboard: `G` drop capsule, `Q` medkit, `R` regen serum, `M` mutants/team, `N` lab, `B` shop, `P` gear, `J` journal, `I` codex (species index + map), `K` arena, `L` lab door, `O` settings. Click to attack with a weapon equipped (1/2 to switch weapons). On mobile every action has an on-screen button.
 
-Studio test helpers: `GameConfig.Debug` in `src/shared/Config/GameConfig.luau` (`StudioStartingCoins`, `StudioStartingLevel`, `StudioGrantAllBackpacks`, `StudioStartingEnchantments`; set them back to `nil`/`false` before committing), and the in-game **DEV** panel (bottom left), which only appears in Studio with the mock store. It can start an event, give coins/XP and run mock purchases. See [docs/STUDIO_SETUP.md](docs/STUDIO_SETUP.md).
+In a local Studio session with mock data, open **MENU → Settings → DEV**. **Fast movement + jump** toggles the survey speed and jump strength. **Unlock map (test)** raises the current test hunter to the level cap and unlocks all four tiers for this session. Stop Play to start fresh. The same panel can start events, grant test coins or XP, and simulate store purchases. See [Studio setup](docs/STUDIO_SETUP.md).
 
 ### Multiplayer (on one computer)
 For an automated check, open a fresh local build and run [studio_duo_check.luau](tools/studio_duo_check.luau) from the Studio Edit command bar with plugin permissions. This launches two simulated clients, verifies lab access, tests shared boss credit and checks cleanup when one client leaves. The script ends its own test. It uses synthetic damage through the combat service.

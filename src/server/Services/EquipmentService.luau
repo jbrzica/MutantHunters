@@ -37,6 +37,7 @@
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local EquipmentConfig = require(Shared.Config.EquipmentConfig)
 local EnchantmentConfig = require(Shared.Config.EnchantmentConfig)
@@ -134,6 +135,26 @@ function EquipmentService:ApplyMovement(player: Player)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not data or not humanoid or humanoid.Health <= 0 then
 		return
+	end
+	-- A fresh character or loadout change also calls this function. Preserve the rig's own jump settings.
+	if RunService:IsStudio() and PlayerDataService:IsUsingMockStore() then
+		if player:GetAttribute("SurveyMovement") == true then
+			if humanoid:GetAttribute("SurveyOriginalPower") == nil then
+				humanoid:SetAttribute("SurveyOriginalPower", humanoid.JumpPower)
+				humanoid:SetAttribute("SurveyUsePower", humanoid.UseJumpPower)
+			end
+			humanoid.UseJumpPower = true
+			humanoid.JumpPower = GameConfig.Debug.SurveyJumpPower
+			humanoid.WalkSpeed = GameConfig.Debug.SurveySpeed
+			return
+		end
+		local normal = humanoid:GetAttribute("SurveyOriginalPower")
+		if type(normal) == "number" then
+			humanoid.JumpPower = normal
+			humanoid.UseJumpPower = humanoid:GetAttribute("SurveyUsePower") == true
+			humanoid:SetAttribute("SurveyOriginalPower", nil)
+			humanoid:SetAttribute("SurveyUsePower", nil)
+		end
 	end
 	local armor = CombatMath.getArmor(data.Equipment.EquippedArmor, CombatConfig)
 	humanoid.WalkSpeed = CombatMath.walkSpeed(

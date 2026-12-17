@@ -2,6 +2,11 @@
 
 Newest entries at the top. Record **what changed, why, and how it was verified**.
 
+## 2026-12-17 — Studio survey controls
+
+- Two optional actions in Settings → DEV use the existing server-validated Studio and mock-store guard. The movement toggle remembers each character's jump settings. Switching it off reapplies normal equipment and carry bonuses. Test map access uses the level and biome services and updates only the in-memory story data.
+- Checked all 367 CLI tests, Selene, Luau LSP and a Rojo build. Clicked both buttons in Studio. The server reported speed 192, jump power 210, level 40 and all tiers open. Respawning kept the test movement. Toggling off restored speed 16 and jump power 50. A new Play session was level 1 with only Tier 1 accessible and no shortcuts. All 150 enemies were present.
+
 ## 2026-12-17 — Wild encounter art and missing enemies
 
 - In a solo Studio session, 33 of 150 enemy models lost their physical parts. The former -100 destruction plane intersected the lower cave levels. Lowering it alone left some surface enemies under the map. The exported place now uses -320. Ground-level forest enemies in the generated map start above the rounded terrain before settling. Their home markers, combat rules and rewards are unchanged.

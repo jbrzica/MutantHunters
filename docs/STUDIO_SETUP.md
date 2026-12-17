@@ -26,8 +26,9 @@ Expected Output on Play: `[Mutant Hunters] Server started with 22 services`, a `
 summary with no problems, and `[DevService] Studio + mock store: developer commands enabled`.
 
 ## 3. Testing helpers (Studio only)
-* The **DEV** button (bottom-left) appears only in Studio while the mock data store is used: it
-  starts events, makes **[TEST] mock purchases** (never real, never saved), and gives coins and XP.
+* **MENU → Settings → DEV** is available only in Studio with the mock store. It starts events, runs simulated purchases and grants test coins or XP.
+* **Fast movement + jump** toggles movement speed 192 and jump power 210. The setting persists across a character respawn. Switching it off reapplies normal equipment and carry effects.
+* **Unlock map (test)** sets the mock hunter to the level cap, grants biome access and opens the test routes. Stop and start Play for a fresh profile before testing progression gates.
 * `GameConfig.Debug` has more Studio-only switches (starting coins / level, all backpacks). Set
   them back before committing.
 * Events in Studio run on a 10x faster schedule (`EventConfig.Schedule.StudioScale`).
