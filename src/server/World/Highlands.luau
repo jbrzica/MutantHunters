@@ -194,6 +194,19 @@ local function groundCover(x: number, y: number, z: number, old: Enum.Material):
 				return M.Ground
 			end
 		end
+		-- A worn centre widens into gravel at the ore crossing. Let the forest
+		-- floor show through between the two spoil banks farther from the road.
+		if x < -282 and abs(z + 540) < 42 + 14 * n then
+			local wear = clamp((-x - 282) / 98, 0, 1)
+			local offset = abs(z + 540 + 4 * n)
+			if offset < 2 + 8 * wear then
+				return if wear + n * 0.4 > 0.78 then M.Sandstone else M.Ground
+			end
+			if wear + n > 0.48 + offset / 92 then
+				return M.Sandstone
+			end
+			return if n + wear * 0.6 > 0.27 then M.Ground else old
+		end
 		if x < -282 and z < -424 and n + (abs(x) - 335) / 105 > 0.36 then
 			return M.Sandstone
 		end
@@ -269,12 +282,17 @@ local function summitFace(t: Terrain)
 					zFace = math.min(zFace, -1288)
 				end
 				zFace = math.min(-1253, zFace)
-				local cap = crest - y < 19 + 27 * math.sin(0.095 * x) ^ 2 + 15 * math.max(0, fissure)
-				local shelf = band > 0.42 + 0.31 * ravine and y > 156 + 40 * fissure
+				-- Snow follows sheltered channels. Exposed ribs interrupt the
+				-- horizontal strata, with pale ice between snow and bare rock.
+				local shelter = clamp(0.5 + ravine - spur + fissure * 0.35, 0, 1)
+				local drift = 12 + 44 * shelter + 11 * noise(x / 18, y / 49, 8.2)
+				local margin = drift - (crest - y)
+				local cap = margin > 0
+				local shelf = band > 0.98 - 0.63 * shelter and y > 156 + 40 * fissure
 				local runnel = ravine < 0.065 and y > 184 + spur * 47
 				local tone = if cap or shelf
 					then M.Snow
-					elseif runnel or ravine > 0.48 and y > 186 then M.Glacier
+					elseif margin > -8 or runnel or ravine > 0.48 and y > 186 then M.Glacier
 					elseif fissure > 0.16 or band < -0.76 and y > 190 then M.Limestone
 					else M.Rock
 				local length = math.ceil((zFace + 1380) / 4)
@@ -455,10 +473,13 @@ local function verge(p: Instance)
 			local f = cf(x, y, -540 + s * (31 + rng:NextNumber(-2, 6)))
 			local r = rng:NextNumber(13, 20)
 			local angle = rot(-0.2, rng:NextNumber(-0.43, 0.43), -0.18)
-			local b = part(p, "Talus", f * angle, v(1.48 * r, r, r * 1.25), rgb(122, 99, 82), M.Rock)
+			local exposure = clamp((i + 0.65 * s) / 7, 0, 1)
+			local scree = rgb(91, 104, 81):Lerp(rgb(143, 87, 60), exposure)
+			local b = part(p, "Talus", f * angle, v(1.48 * r, r, r * 1.25), scree, M.Rock)
 			b.Shape = Enum.PartType.Ball
 			if i % 2 == 0 then
-				Flora.tree(p, f * cf(0, r * 0.4, 0), 17 + i * 0.8, rgb(130, 152, 45))
+				local leaf = rgb(85, 145, 57):Lerp(rgb(203, 123, 39), exposure)
+				Flora.tree(p, f * cf(0, r * 0.4, 0), 17 + i * 0.8, leaf)
 			end
 			local bank = cf(x, y, -540 + s * 17.5)
 			for j = 0, 2 do
