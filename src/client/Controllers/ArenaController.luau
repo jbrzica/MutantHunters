@@ -149,6 +149,7 @@ local function drawLobby()
 		Parent = body,
 	})
 	UIKit.corner(rank, 9)
+	UIKit.gradient(rank, Color3.new(1, 1, 1), Color3.fromRGB(178, 185, 225), 20)
 	UIKit.label({
 		Position = UDim2.fromOffset(7, 0),
 		Size = UDim2.new(0.62, -7, 0.08, 0),
@@ -187,18 +188,21 @@ local function drawLobby()
 	end)
 
 	-- Selected team
-	local chosen = {}
+	local width = 1 / BattleConfig.TeamSize
 	for i = 1, BattleConfig.TeamSize do
-		chosen[i] = if picked[i] then speciesName(picked[i]) else "-"
+		local id = picked[i]
+		local slot = UIKit.label({
+			Size = UDim2.new(width, -5, 0.055, 0),
+			Position = UDim2.fromScale((i - 1) * width, 0.155),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = if id then C.Blue else C.PanelLight,
+			Text = string.format("%02d    %s", i, if id then speciesName(id) else "Open slot"),
+			TextColor3 = if id then C.Text else C.Muted,
+			MaxTextSize = 15,
+			Parent = body,
+		})
+		UIKit.corner(slot, 5)
 	end
-	UIKit.label({
-		Size = UDim2.fromScale(1, 0.06),
-		Position = UDim2.fromScale(0, 0.15),
-		Text = string.format("Team (%d/%d): %s", #picked, BattleConfig.TeamSize, table.concat(chosen, "  |  ")),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		MaxTextSize = 16,
-		Parent = body,
-	})
 	if queueMessage then
 		UIKit.label({
 			Size = UDim2.fromScale(1, 0.05),

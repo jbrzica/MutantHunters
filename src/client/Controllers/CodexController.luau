@@ -40,6 +40,7 @@ local grid: ScrollingFrame
 local viewport: ViewportFrame
 local detail: TextLabel
 local progressLabel: TextLabel
+local discovery: Frame
 local tabs: { [string]: TextButton } = {}
 local stageButtons: { TextButton } = {}
 local mapList: Frame
@@ -152,6 +153,7 @@ local function redrawIndex()
 		end
 	end
 	progressLabel.Text = string.format("%d / %d discovered", found, total)
+	discovery.Size = UDim2.fromScale(found / math.max(1, total), 1)
 	grid:SetAttribute("Progress", progressLabel.Text)
 	selected = selected or firstVisible
 	refreshDetail()
@@ -249,6 +251,7 @@ local function build(screen: ScreenGui)
 		MaxTextSize = 16,
 		Parent = body,
 	})
+	discovery = UIKit.meter(progressLabel, 0, C.Accent)
 	for i, name in { "Index", "Map" } do
 		tabs[name] = UIKit.button({
 			Size = UDim2.new(0.24, 0, 0, 36),

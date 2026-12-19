@@ -248,8 +248,10 @@ local function buildButtons(screen: ScreenGui)
 		{ "Store", "Store" },
 	}
 	local shortcuts: { TextButton } = {}
+	local badges: { TextLabel } = {}
 	for i, item in items do
 		shortcuts[i] = UIKit.button({
+			Name = "Open" .. item[2],
 			Text = item[1],
 			LayoutOrder = i,
 			MaxTextSize = 14,
@@ -267,7 +269,26 @@ local function buildButtons(screen: ScreenGui)
 	local function updateShortcuts()
 		local keyboard = Input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 		for i, entry in items do
-			shortcuts[i].Text = if keyboard and entry[3] then entry[1] .. "  " .. entry[3] else entry[1]
+			local button = shortcuts[i]
+			if not badges[i] then
+				local cap = UIKit.label({
+					Name = "Key",
+					Text = entry[3] or "",
+					BackgroundTransparency = 0,
+					BackgroundColor3 = C.Panel,
+					TextColor3 = C.Accent,
+					MaxTextSize = 12,
+					Position = UDim2.new(1, -26, 0.5, -11),
+					Size = UDim2.fromOffset(22, 22),
+					Parent = button,
+				})
+				UIKit.corner(cap, 5)
+				badges[i] = cap
+			end
+			local show = keyboard and entry[3] ~= nil
+			badges[i].Visible = show
+			button.Text = if show then "  " .. entry[1] else entry[1]
+			button.TextXAlignment = if show then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
 		end
 	end
 	Input:GetPropertyChangedSignal("PreferredInput"):Connect(updateShortcuts)

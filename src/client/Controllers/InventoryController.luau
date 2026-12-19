@@ -38,6 +38,9 @@ local UIKit = require(Client.UIKit)
 
 local player = Players.LocalPlayer
 local C = UIKit.Colors
+local Showcase = require(Client.GearShowcase)
+local preview: Frame
+local selection: string? = nil
 
 local InventoryController = {}
 
@@ -78,7 +81,7 @@ local function rarityName(rarity: string): string
 end
 
 -- Small stitched pack and capsule emblems, built locally at a fixed size.
-local function emblem(item: Frame, ink: Color3, pack: boolean)
+local function emblem(item: GuiObject, ink: Color3, pack: boolean)
 	local tile = UIKit.frame({
 		Name = "Emblem",
 		Position = UDim2.new(0, 0, 0.5, -21),
@@ -130,12 +133,7 @@ local function row(
 	UIKit.corner(item, 10)
 	UIKit.padding(item, if compact then 6 else 8)
 	local equipped = #buttons == 1 and buttons[1].Text == "Equipped"
-	local hasIcon = openPanel == "Gear" and category <= 2
-	local inset = if hasIcon then 52 else 4
-	local ink = if equipped then C.Accent elseif titleColor == C.Yellow then C.Yellow else Color3.fromRGB(134, 182, 239)
-	if hasIcon then
-		emblem(item, ink, category == 1)
-	end
+	local inset = 4
 	if equipped then
 		item.BackgroundColor3 = Color3.fromRGB(17, 63, 70)
 		UIKit.stroke(item, C.Accent)
@@ -145,7 +143,7 @@ local function row(
 		Size = UDim2.new(textWidth - 0.02, -inset, 0.5, 0),
 		Position = UDim2.fromOffset(inset, 0),
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = if equipped then C.Accent elseif hasIcon and titleColor == C.Muted then C.Text else titleColor,
+		TextColor3 = if equipped then C.Accent else titleColor,
 		Text = title,
 		MaxTextSize = 20,
 		Parent = item,
@@ -400,9 +398,18 @@ local function drawScientists(s: any)
 		return order
 	end
 
-	header(nextOrder(), "Research queue")
+	local queue = UIKit.label({
+		Size = UDim2.new(1, -8, 0, 35),
+		LayoutOrder = nextOrder(),
+		Text = "Research queue",
+		MaxTextSize = 17,
+		TextColor3 = C.Accent,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = list,
+	})
+	UIKit.meter(queue, #s.StoredCapsules / math.max(1, s.MaxStoredCapsules), C.Accent)
 	if #s.StoredCapsules == 0 then
-		header(nextOrder(), "Empty. Find capsules in the Contaminated Forest!")
+		header(nextOrder(), "Find capsules in the Contaminated Forest.")
 	end
 	local now = workspace:GetServerTimeNow()
 	for _, capsule in s.StoredCapsules do
@@ -527,16 +534,27 @@ local function drawShop(s: any)
 		return order
 	end
 	if category <= 2 then
-		row(nextOrder(), "Tier filter", C.Muted, "Higher tiers need the previous tier's boss.", {
-			{
-				Text = if shopShowAll then "Near tiers" else "All tiers",
-				Color = C.PanelLight,
-				OnClick = function()
-					shopShowAll = not shopShowAll
-					ClientState.Changed:Fire(ClientState.Snapshot)
-				end,
-			},
+		local bar = UIKit.frame({
+			LayoutOrder = nextOrder(),
+			Size = UDim2.new(1, -8, 0, 36),
+			BackgroundTransparency = 1,
+			Parent = list,
 		})
+		for i, name in { "Nearby tiers", "All tiers" } do
+			local all = i == 2
+			local filter = UIKit.button({
+				Name = "Filter" .. i,
+				Text = name,
+				MaxTextSize = 14,
+				Size = UDim2.fromScale(0.486, 1),
+				Position = UDim2.fromScale((i - 1) * 0.51, 0),
+				Parent = bar,
+			}, function()
+				shopShowAll = all
+				ClientState.Changed:Fire(ClientState.Snapshot)
+			end)
+			UIKit.tab(filter, shopShowAll == all)
+		end
 	end
 	if category == 1 then
 		-- Weapons ---------------------------------------------------------------------------------
@@ -738,6 +756,120 @@ local function drawShop(s: any)
 		end
 	end
 end
+local function catalog(s: any, pack: boolean)
+	local items = if pack then s.Backpacks else s.Carriers
+	local current, selected = nil, nil
+	for _, item in items do
+		if item.Equipped then
+			current = item
+		end
+		if item.Id == selection then
+			selected = item
+		end
+	end
+	local active = selected or current or items[1]
+	if not active then
+		header(1, "No equipment available.")
+		return
+	end
+	local count = if pack then #(s.Team or {}) else (tonumber(player:GetAttribute("CarriedCount")) or 0)
+	infoLabel.Text = string.format(
+		if compact
+			then "%s %d/%d   •   Safe zone only   •   Buy at Equipment Shop"
+			else "%s %d/%d   •   Equip in safe zones outside combat   •   Buy at Equipment Shop",
+		if pack then "Team" else "Capsules",
+		count,
+		if pack then s.TeamCapacity or 1 else s.CarryCapacity or 1
+	)
+	local choices: { TextButton } = {}
+	local function inspect(item: any)
+		selection = item.Id
+		for index, b in choices do
+			local picked = items[index].Id == item.Id
+			b.BackgroundColor3 = if picked then Color3.fromRGB(17, 69, 79) else C.PanelLight
+			local edge = b:FindFirstChildOfClass("UIStroke")
+			if edge then
+				edge.Color = if picked then C.Accent else C.Edge
+			end
+		end
+		local req = "Tier " .. item.Tier .. "  •  Lv. " .. item.MinLevel
+		if item.BossKey then
+			req ..= "  •  " .. bossName(item.BossKey)
+		end
+		local enabled = not item.Equipped and (item.Owned or item.BuyBlock == nil)
+		local text = if item.Equipped
+			then "Equipped"
+			elseif item.Owned then "Equip"
+			elseif item.BuyBlock then BUY_BLOCK_TEXT[item.BuyBlock] or "Locked"
+			else "Buy  " .. Format.abbreviate(item.Cost)
+		Showcase.draw(
+			preview,
+			item,
+			pack,
+			if current then current.Capacity else item.Capacity,
+			req,
+			text,
+			enabled,
+			function()
+				if not enabled then
+					return
+				end
+				if item.Owned then
+					fire(if pack then "EquipBackpack" else "EquipCarrier", item.Id)
+				else
+					fire(if pack then "BuyBackpack" else "BuyCarrier", item.Id)
+				end
+			end
+		)
+	end
+	for i, item in items do
+		local ink = if item.Grade == "Elite" then C.Yellow elseif item.Equipped then C.Accent else C.Muted
+		local b = UIKit.button({
+			Name = "Inspect" .. i,
+			Text = "",
+			Size = UDim2.new(1, -9, 0, if compact then 46 else 66),
+			LayoutOrder = i,
+			Parent = list,
+		}, function()
+			inspect(item)
+		end)
+		choices[i] = b
+		UIKit.stroke(b, C.Edge)
+		local inset = if compact then 7 else 54
+		if not compact then
+			emblem(b, ink, pack)
+		end
+		UIKit.label({
+			Text = item.DisplayName,
+			TextColor3 = if item.Grade == "Elite" then C.Yellow else C.Text,
+			Position = UDim2.new(0, inset, 0.07, 0),
+			Size = UDim2.new(1, -inset - 6, 0.45, 0),
+			MaxTextSize = 17,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = b,
+		})
+		local status = if item.Equipped
+			then "Equipped"
+			elseif item.Owned then "Owned"
+			else Format.abbreviate(item.Cost) .. " coins"
+		UIKit.label({
+			Text = string.format(
+				"%d %s   •   %s",
+				item.Capacity,
+				if item.Capacity == 1 then "slot" else "slots",
+				status
+			),
+			TextColor3 = ink,
+			Position = UDim2.new(0, inset, 0.52, 0),
+			Size = UDim2.new(1, -inset - 6, 0.38, 0),
+			MaxTextSize = 14,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = b,
+		})
+	end
+	inspect(active)
+end
+
 local function drawGear(s: any)
 	infoLabel.Text = "Equip in safe zones outside combat. Buy gear at the Equipment Shop."
 	local order = 0
@@ -748,7 +880,15 @@ local function drawGear(s: any)
 
 	if category == 4 then
 		-- Progression
-		header(nextOrder(), string.format("Level %d / %d   (Tier %d)", s.Level, s.MaxLevel or 40, s.Tier or 1))
+		local level = UIKit.label({
+			Text = string.format("Level %d / %d    •    Tier %d", s.Level, s.MaxLevel or 40, s.Tier or 1),
+			TextColor3 = C.Accent,
+			LayoutOrder = nextOrder(),
+			Size = UDim2.new(1, -9, 0, 40),
+			MaxTextSize = 18,
+			Parent = list,
+		})
+		UIKit.meter(level, s.Level / math.max(1, s.MaxLevel or 40), C.Accent)
 		for _, tier in s.Tiers or {} do
 			local unlocked = tier.LevelMet and tier.BossMet
 			local needs = {}
@@ -779,130 +919,8 @@ local function drawGear(s: any)
 			equipped = backpack
 		end
 	end
-	if category == 1 then
-		if compact then
-			infoLabel.Text = string.format(
-				"Team %d/%d   •   Safe zone only   •   Buy at Equipment Shop",
-				#(s.Team or {}),
-				s.TeamCapacity or 1
-			)
-		else
-			header(
-				nextOrder(),
-				string.format(
-					"%s    /    Team %d of %d",
-					if equipped then equipped.DisplayName else "?",
-					#(s.Team or {}),
-					s.TeamCapacity or 1
-				)
-			)
-		end
-		for _, backpack in s.Backpacks or {} do
-			local title = string.format(
-				"%s   ·   %d slot%s",
-				backpack.DisplayName,
-				backpack.Capacity,
-				if backpack.Capacity == 1 then "" else "s"
-			)
-			local reqs = { "Tier " .. backpack.Tier, "level " .. backpack.MinLevel }
-			if backpack.BossKey then
-				table.insert(reqs, bossName(backpack.BossKey))
-			end
-			local details = table.concat(reqs, ", ")
-			if #backpack.AppliedEnchantments > 0 then
-				details ..= "   (enchanted)"
-			end
-			local id = backpack.Id
-			local button: ButtonSpec
-			if backpack.Equipped then
-				button = { Text = "Equipped", Color = C.Gray, Enabled = false, OnClick = function() end } :: ButtonSpec
-			elseif backpack.Owned then
-				button = {
-					Text = "Equip",
-					Color = C.Blue,
-					OnClick = function()
-						fire("EquipBackpack", id)
-					end,
-				} :: ButtonSpec
-			else
-				local block = backpack.BuyBlock
-				button = {
-					Text = if block
-							and BUY_BLOCK_TEXT[block]
-							and block ~= "Coins"
-						then BUY_BLOCK_TEXT[block]
-						else "Buy " .. Format.abbreviate(backpack.Cost),
-					Color = C.Green,
-					Enabled = block == nil,
-					OnClick = function()
-						fire("BuyBackpack", id)
-					end,
-				} :: ButtonSpec
-			end
-			row(
-				nextOrder(),
-				title,
-				if backpack.Grade == "Elite" then C.Yellow elseif backpack.Owned then C.Text else C.Muted,
-				details,
-				{ button }
-			)
-		end
-	elseif category == 2 then
-		local carried = player:GetAttribute("CarriedCount")
-		-- Capsule carriers (v4: capsules are carried here, the backpack holds the mutant team)
-		header(
-			nextOrder(),
-			string.format(
-				"Capsule carrier  (%d/%d capsules carried)",
-				if type(carried) == "number" then carried else 0,
-				s.CarryCapacity or 1
-			)
-		)
-		for _, carrier in s.Carriers or {} do
-			local reqs = { "Tier " .. carrier.Tier, "level " .. carrier.MinLevel }
-			if carrier.BossKey then
-				table.insert(reqs, bossName(carrier.BossKey))
-			end
-			local id = carrier.Id
-			local button: ButtonSpec
-			if carrier.Equipped then
-				button = { Text = "Equipped", Color = C.Gray, Enabled = false, OnClick = function() end } :: ButtonSpec
-			elseif carrier.Owned then
-				button = {
-					Text = "Equip",
-					Color = C.Blue,
-					OnClick = function()
-						fire("EquipCarrier", id)
-					end,
-				} :: ButtonSpec
-			else
-				local block = carrier.BuyBlock
-				button = {
-					Text = if block
-							and BUY_BLOCK_TEXT[block]
-							and block ~= "Coins"
-						then BUY_BLOCK_TEXT[block]
-						else "Buy " .. Format.abbreviate(carrier.Cost),
-					Color = C.Green,
-					Enabled = block == nil,
-					OnClick = function()
-						fire("BuyCarrier", id)
-					end,
-				} :: ButtonSpec
-			end
-			row(
-				nextOrder(),
-				string.format(
-					"%s  -  %d capsule slot%s",
-					carrier.DisplayName,
-					carrier.Capacity,
-					if carrier.Capacity == 1 then "" else "s"
-				),
-				if carrier.Owned then C.Text else C.Muted,
-				table.concat(reqs, ", "),
-				{ button }
-			)
-		end
+	if category <= 2 then
+		catalog(s, category == 1)
 	else
 		-- Enchantments
 		local bonuses = s.ActiveBonuses or {}
@@ -974,7 +992,15 @@ local function redraw()
 	infoLabel.Size = UDim2.new(1, 0, 0, if compact and labels then 22 else 30)
 	infoLabel.Position = UDim2.fromOffset(0, 34)
 	list.Position = UDim2.fromOffset(0, top)
-	list.Size = UDim2.new(1, 0, 1, -top)
+	local compare = name == "Gear" and category <= 2
+	preview.Visible = compare
+	local split = if compact then 0.41 else 0.54
+	preview.Position = UDim2.new(split, 4, 0, top)
+	preview.Size = UDim2.new(1 - split, -4, 1, -top)
+	list.Size = UDim2.new(if compare then split else 1, 0, 1, -top)
+	if not compare then
+		UIKit.clearList(preview)
+	end
 	for i, b in tabs do
 		b.Visible = labels ~= nil
 		b.Position = UDim2.new((i - 1) * 0.25, 0, 0, if compact then 58 else 67)
@@ -996,12 +1022,14 @@ function InventoryController.Toggle(name: string)
 	if openPanel == name or not DRAWERS[name] then
 		openPanel = nil
 		panel.Visible = false
+		UIKit.clearList(preview)
 		return
 	end
 	if not DRAWERS[name] then
 		return
 	end
 	category = 1
+	selection = nil
 	list.CanvasPosition = Vector2.zero
 	openPanel = name
 	panel.Visible = true
@@ -1052,6 +1080,7 @@ local function build()
 			Parent = panel,
 		}, function()
 			category = i
+			selection = nil
 			list.CanvasPosition = Vector2.zero
 			redraw()
 		end)
@@ -1077,6 +1106,11 @@ local function build()
 		Parent = panel,
 	})
 
+	preview = UIKit.frame({ Name = "Showcase", Visible = false, Parent = panel })
+	UIKit.corner(preview, 12)
+	UIKit.stroke(preview, C.Edge)
+	preview.BackgroundColor3 = Color3.new(1, 1, 1)
+	UIKit.gradient(preview, Color3.fromRGB(37, 76, 97), C.Panel, 80)
 	list = Instance.new("ScrollingFrame")
 	list.Size = UDim2.new(1, 0, 1, -74)
 	list.Position = UDim2.fromOffset(0, 72)
@@ -1112,7 +1146,7 @@ function InventoryController.Start()
 		if openPanel then
 			wallet.Text = Format.abbreviate(coins()) .. " coins"
 		end
-		if openPanel and openPanel ~= "Mutants" and os.clock() - lastCoinRedraw > 1 then
+		if openPanel and openPanel ~= "Mutants" and openPanel ~= "Gear" and os.clock() - lastCoinRedraw > 1 then
 			lastCoinRedraw = os.clock()
 			redraw()
 		end

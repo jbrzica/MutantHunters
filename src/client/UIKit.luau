@@ -261,6 +261,26 @@ function UIKit.empty(parent: GuiObject, order: number, title: string, hint: stri
 	})
 end
 
+-- Keep quantitative feedback at the edge so it never covers a label.
+function UIKit.meter(parent: GuiObject, fraction: number, ink: Color3): Frame
+	local track = UIKit.frame({
+		Name = "Track",
+		Size = UDim2.new(1, 0, 0, 4),
+		Position = UDim2.new(0, 0, 1, -4),
+		BackgroundColor3 = C.Gray,
+		Parent = parent,
+	})
+	UIKit.corner(track, 2)
+	local fill = UIKit.frame({
+		Name = "Fill",
+		Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1),
+		BackgroundColor3 = ink,
+		Parent = track,
+	})
+	UIKit.corner(fill, 2)
+	return fill
+end
+
 function UIKit.tab(button: TextButton, active: boolean)
 	button.BackgroundColor3 = if active then C.Accent else C.PanelLight
 	button.TextColor3 = if active then C.Panel else C.Muted

@@ -70,12 +70,28 @@ local function rankings()
 				Parent = list,
 			})
 			UIKit.corner(r, 8)
+			local medal = UIKit.label({
+				Size = UDim2.fromOffset(26, 26),
+				Position = UDim2.fromOffset(4, 6),
+				BackgroundTransparency = 0,
+				BackgroundColor3 = if i == 1
+					then C.Yellow
+					elseif i == 2 then C.Muted
+					elseif i == 3 then Color3.fromRGB(238, 155, 96)
+					else C.Gray,
+				Text = tostring(i),
+				TextColor3 = if i <= 3 then C.Panel else C.Text,
+				MaxTextSize = 14,
+				Parent = r,
+			})
+			UIKit.corner(medal, 13)
 			if pl == player then
 				UIKit.stroke(r, C.Accent)
 			end
 			UIKit.label({
-				Size = UDim2.fromScale(0.53, 1),
-				Text = string.format("%02d   %s", i, pl.DisplayName),
+				Size = UDim2.new(0.53, -33, 1, 0),
+				Position = UDim2.fromOffset(33, 0),
+				Text = pl.DisplayName,
 				TextColor3 = if i == 1 and pl ~= player then C.Yellow else C.Text,
 				MaxTextSize = 15,
 				Parent = r,

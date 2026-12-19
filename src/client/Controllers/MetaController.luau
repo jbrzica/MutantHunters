@@ -245,6 +245,10 @@ local function buildSettings(screen: ScreenGui)
 		MaxTextSize = 16,
 		Parent = body,
 	})
+	help.BackgroundTransparency = 0.25
+	help.BackgroundColor3 = C.PanelLight
+	UIKit.corner(help, 9)
+	UIKit.padding(help, 7)
 	local function updateTips()
 		local controls = if Input.PreferredInput == Enum.PreferredInput.Touch
 			then "Tap a weapon, then tap a mutant to attack."
@@ -327,10 +331,11 @@ local function buildStore(screen: ScreenGui)
 			Parent = card,
 		})
 		local buy = UIKit.button({
+			BackgroundColor3 = if configured then C.Yellow else C.Gray,
 			Size = UDim2.fromScale(1, 0.34),
 			Position = UDim2.fromScale(0, 0.66),
 			MaxTextSize = 16,
-			Text = "BUY",
+			Text = "Buy",
 			Parent = card,
 		}, onBuy)
 		if not configured then

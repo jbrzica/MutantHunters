@@ -195,7 +195,10 @@ local function drawQuests(journal: Types.JournalView)
 		for _, line in quest.Lines do
 			local mark = if line.Done then "✓   " else "○   "
 			local count = if line.Goal > 1 then string.format(" (%d/%d)", line.Progress, line.Goal) else ""
-			row(mark .. line.Text .. count, if line.Done then C.Green else C.Text)
+			local objective = row(mark .. line.Text .. count, if line.Done then C.Green else C.Text, 32)
+			if line.Goal > 1 then
+				UIKit.meter(objective, line.Progress / line.Goal, if line.Done then C.Green else C.Accent)
+			end
 		end
 		local questId = quest.Id
 		UIKit.button({
@@ -255,7 +258,7 @@ local function redraw()
 	end
 	UIKit.clearList(list)
 	order = 0
-	panelTitle.Text = "JOURNAL"
+	panelTitle.Text = "Field Journal"
 	for name, button in tabs do
 		UIKit.tab(button, name == tab)
 	end
@@ -265,6 +268,9 @@ local function redraw()
 		row("Loading...", C.Muted)
 		return
 	end
+	tabs.Quests.Text = string.format("Quests   %d", #journal.Quests)
+	tabs.Clues.Text = string.format("Clues   %d", #journal.Clues)
+	tabs.Eggs.Text = string.format("Eggs   %d", #journal.Eggs)
 	if tab == "Quests" then
 		drawQuests(journal)
 	elseif tab == "Clues" then
