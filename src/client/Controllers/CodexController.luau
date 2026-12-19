@@ -109,7 +109,7 @@ local function refreshDetail()
 	end
 	for i, button in stageButtons do
 		button.Visible = entry.Discovered
-		button.BackgroundColor3 = if i == previewStage then C.Accent else C.Gray
+		UIKit.tab(button, i == previewStage)
 	end
 	viewport.Size = UDim2.new(0.46, 0, 0.7, if entry.Discovered then -42 else -4)
 	showPreview(entry.SpeciesId, entry.Discovered)
@@ -132,12 +132,15 @@ local function redrawIndex()
 			local button = UIKit.button({
 				Size = UDim2.fromScale(0.31, 0.1),
 				LayoutOrder = order,
-				Text = if entry.Discovered then (entry.Name or entry.SpeciesId) else "???",
+				Text = if entry.Discovered then (entry.Name or entry.SpeciesId) else string.format("#%03d", order),
 				BackgroundColor3 = if entry.SpeciesId == selected
 					then C.Accent
 					elseif entry.Discovered then C.PanelLight
 					else C.Panel,
-				TextColor3 = if entry.Discovered then C.Text else C.Muted,
+				TextColor3 = if entry.SpeciesId == selected
+					then C.Panel
+					elseif entry.Discovered then C.Text
+					else C.Muted,
 				MaxTextSize = 14,
 				Parent = grid,
 			}, function()
@@ -145,7 +148,7 @@ local function redrawIndex()
 				previewStage = 1
 				redrawIndex()
 			end)
-			UIKit.stroke(button)
+			button.Name = "Entry" .. order
 		end
 	end
 	progressLabel.Text = string.format("%d / %d discovered", found, total)
@@ -223,7 +226,7 @@ end
 
 local function redraw()
 	for name, button in tabs do
-		button.BackgroundColor3 = if name == tab then C.Blue else C.PanelLight
+		UIKit.tab(button, name == tab)
 	end
 	progressLabel.Visible = tab == "Index"
 	indexPage.Visible = tab == "Index"
@@ -237,7 +240,7 @@ end
 
 local function build(screen: ScreenGui)
 	local body: Frame
-	panel, body = UIKit.window("Codex", "FIELD CODEX", screen)
+	panel, body = UIKit.window("Codex", "Field Codex", screen)
 	panel.Size = UIKit.FieldWindowSize
 	progressLabel = UIKit.label({
 		Size = UDim2.new(0.46, 0, 0, 36),
@@ -269,12 +272,13 @@ local function build(screen: ScreenGui)
 	grid.Size = UDim2.fromScale(0.52, 1)
 	grid.BackgroundTransparency = 1
 	grid.BorderSizePixel = 0
-	grid.ScrollBarThickness = 6
+	grid.ScrollBarThickness = 4
+	grid.ScrollBarImageColor3 = C.Accent
 	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	grid.CanvasSize = UDim2.new()
 	grid.Parent = indexPage
 	local layout = Instance.new("UIGridLayout")
-	layout.CellSize = UDim2.new(0.31, 0, 0, 34)
+	layout.CellSize = UDim2.new(0.31, 0, 0, 42)
 	layout.CellPadding = UDim2.new(0.02, 0, 0, 6)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = grid
@@ -288,7 +292,8 @@ local function build(screen: ScreenGui)
 	viewport.LightColor = Color3.fromRGB(255, 245, 230)
 	viewport.LightDirection = Vector3.new(-1, -1, -1)
 	viewport.Parent = indexPage
-	UIKit.corner(viewport, 8)
+	UIKit.corner(viewport, 12)
+	UIKit.stroke(viewport, C.Edge)
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 40
 	camera.Parent = viewport

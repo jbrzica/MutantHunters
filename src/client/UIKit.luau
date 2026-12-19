@@ -10,30 +10,23 @@ local Players = game:GetService("Players")
 
 local UIKit = {}
 
---[[
-	Theme: an industrial field-terminal look (original, not copied from any game).
-	  * dark slate panels in two layers (Panel, PanelLight)
-	  * warm off-white text, muted grey-green secondary text
-	  * teal (Accent) = research / interaction / primary buttons
-	  * amber (Yellow / Amber) = danger, warnings, events
-	  * green / red only for success / failure states, always next to a text label
-	Keep the old key names (Blue, Yellow...) so every controller picks up the theme automatically:
-	Blue is now the primary (teal) button colour.
-]]
+-- Night blue field kit. Bright inks are for text, deep fills for buttons.
+local rgb = Color3.fromRGB
 UIKit.Colors = {
-	Panel = Color3.fromRGB(21, 25, 30), -- dark slate
-	PanelLight = Color3.fromRGB(35, 42, 49), -- raised surface
-	Edge = Color3.fromRGB(62, 74, 82), -- thin outlines
-	Text = Color3.fromRGB(236, 230, 218), -- warm neutral
-	Muted = Color3.fromRGB(150, 160, 158),
-	Accent = Color3.fromRGB(38, 166, 160), -- teal
-	Amber = Color3.fromRGB(232, 158, 52),
-	Green = Color3.fromRGB(86, 182, 112),
-	Red = Color3.fromRGB(206, 82, 70),
-	Yellow = Color3.fromRGB(232, 158, 52), -- amber (old key)
-	Blue = Color3.fromRGB(30, 132, 128), -- primary button (teal, old key)
-	Gray = Color3.fromRGB(66, 74, 82), -- secondary / disabled button
+	Panel = rgb(12, 21, 37),
+	PanelLight = rgb(29, 46, 68),
+	Edge = rgb(63, 87, 111),
+	Text = rgb(243, 249, 255),
+	Muted = rgb(179, 199, 220),
+	Accent = rgb(68, 234, 206),
+	Amber = rgb(255, 185, 76),
+	Yellow = rgb(255, 201, 101),
+	Green = rgb(104, 238, 172),
+	Red = rgb(217, 69, 89),
+	Blue = rgb(12, 116, 117),
+	Gray = rgb(46, 64, 88),
 }
+local C = UIKit.Colors
 
 -- Reserve both lower corners for the Roblox movement and jump controls on landscape phones.
 UIKit.FieldWindowSize = UDim2.fromScale(0.72, 0.94)
@@ -64,6 +57,15 @@ function UIKit.getScreen(): ScreenGui
 	gui.IgnoreGuiInset = false
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	local shade = Instance.new("Frame")
+	shade.Name = "Backdrop"
+	shade.Size = UDim2.fromScale(1, 1)
+	shade.BackgroundColor3 = rgb(2, 7, 18)
+	shade.BackgroundTransparency = 0.36
+	shade.BorderSizePixel = 0
+	shade.Visible = false
+	shade.ZIndex = 0
+	shade.Parent = gui
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	screenGui = gui
 	return gui
@@ -96,17 +98,20 @@ function UIKit.hud(): ScreenGui
 		Dialogue = true,
 		Rankings = true,
 	} :: { [string]: boolean }
+	local shade = panels:WaitForChild("Backdrop") :: Frame
 	local function sync()
 		for _, w in panels:GetChildren() do
 			if w:IsA("GuiObject") and windows[w.Name] and w.Visible then
+				shade.Visible = true
 				hud.Enabled = false
 				return
 			end
 		end
+		shade.Visible = false
 		hud.Enabled = true
 	end
 	local function watch(w: Instance)
-		if w:IsA("GuiObject") then
+		if w:IsA("GuiObject") and windows[w.Name] then
 			w:GetPropertyChangedSignal("Visible"):Connect(sync)
 		end
 		sync()
@@ -145,7 +150,9 @@ function UIKit.frame(props: { [string]: any }): Frame
 			(f :: any)[k] = v
 		end
 	end
-	if props.Stroke then
+	if props.Name == "Buttons" and props.Parent == hudScreen then
+		UIKit.surface(f)
+	elseif props.Stroke then
 		UIKit.stroke(f, if typeof(props.Stroke) == "Color3" then props.Stroke else nil)
 	end
 	return f
@@ -161,11 +168,104 @@ function UIKit.stroke(parent: GuiObject, color: Color3?, thickness: number?): UI
 	return st
 end
 
---[[
-	A titled window panel: dark body, a teal accent bar and a title line. Returns (panel, body);
-	put content in `body`. Used by the newer screens (settings, store); older screens keep their
-	own layout but share the colours above.
-]]
+function UIKit.gradient(parent: GuiObject, first: Color3, last: Color3, angle: number)
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new(first, last)
+	g.Rotation = angle
+	g.Parent = parent
+end
+
+function UIKit.surface(panel: Frame)
+	panel.BackgroundColor3 = Color3.new(1, 1, 1)
+	panel.BackgroundTransparency = 0
+	UIKit.gradient(panel, rgb(20, 41, 62), rgb(8, 15, 30), 68)
+	UIKit.stroke(panel, rgb(79, 116, 144), 1.4)
+end
+
+-- Three cut marks form the Hunters insignia. Reserve a fixed gutter for it.
+function UIKit.masthead(panel: Frame, title: TextLabel, ink: Color3)
+	UIKit.surface(panel)
+	local x = title.Position.X.Offset
+	local y = title.Position.Y.Offset
+	title.Position += UDim2.fromOffset(40, 0)
+	title.Size -= UDim2.fromOffset(40, 0)
+	title.Font = UIKit.Fonts.Title
+	for i = 0, 2 do
+		local mark = UIKit.frame({
+			Name = "Claw",
+			Position = UDim2.fromOffset(x + 5 + i * 8, y + 6 + i * 3),
+			Size = UDim2.fromOffset(5, 22 - i * 3),
+			Rotation = 19,
+			BackgroundColor3 = ink,
+			Parent = panel,
+		})
+		UIKit.corner(mark, 2)
+	end
+end
+
+-- A compass and a short objective give empty pages a destination.
+function UIKit.empty(parent: GuiObject, order: number, title: string, hint: string)
+	local card = UIKit.frame({
+		Name = "Objective",
+		LayoutOrder = order,
+		Size = UDim2.new(1, -8, 0, 108),
+		BackgroundColor3 = C.PanelLight,
+		Parent = parent,
+	})
+	UIKit.corner(card, 12)
+	local ring = UIKit.frame({
+		Position = UDim2.new(0, 16, 0.5, -24),
+		Size = UDim2.fromOffset(48, 48),
+		BackgroundColor3 = C.Panel,
+		Parent = card,
+	})
+	UIKit.corner(ring, 24)
+	UIKit.stroke(ring, C.Accent)
+	for i = 0, 3 do
+		local a = i * math.pi / 2
+		UIKit.frame({
+			Size = UDim2.fromOffset(2, 5),
+			Position = UDim2.fromOffset(23 + 20 * math.sin(a), 21 - 20 * math.cos(a)),
+			Rotation = i * 90,
+			BackgroundColor3 = C.Muted,
+			Parent = ring,
+		})
+	end
+	for _, side in { -1, 1 } do
+		UIKit.frame({
+			Size = UDim2.fromOffset(6, 15),
+			Position = UDim2.fromOffset(21 + side * 4, 16 - side * 6),
+			Rotation = 34,
+			BackgroundColor3 = if side == 1 then C.Accent else C.Edge,
+			Parent = ring,
+		})
+	end
+	UIKit.label({
+		Position = UDim2.fromOffset(80, 16),
+		Size = UDim2.new(1, -92, 0, 29),
+		Text = title,
+		MaxTextSize = 20,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = card,
+	})
+	UIKit.label({
+		Position = UDim2.fromOffset(80, 46),
+		Size = UDim2.new(1, -92, 0, 46),
+		Text = hint,
+		MaxTextSize = 16,
+		Font = Enum.Font.Gotham,
+		TextColor3 = C.Muted,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Parent = card,
+	})
+end
+
+function UIKit.tab(button: TextButton, active: boolean)
+	button.BackgroundColor3 = if active then C.Accent else C.PanelLight
+	button.TextColor3 = if active then C.Panel else C.Muted
+end
+
 function UIKit.window(name: string, titleText: string, parent: Instance): (Frame, Frame)
 	local panel = UIKit.frame({
 		Name = name,
@@ -173,7 +273,6 @@ function UIKit.window(name: string, titleText: string, parent: Instance): (Frame
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.5, 0.62),
 		Visible = false,
-		Stroke = true,
 		Parent = parent,
 	})
 	local size = Instance.new("UISizeConstraint")
@@ -181,14 +280,7 @@ function UIKit.window(name: string, titleText: string, parent: Instance): (Frame
 	size.MinSize = Vector2.new(300, 240)
 	size.Parent = panel
 	UIKit.corner(panel, 10)
-	local bar = UIKit.frame({
-		Name = "AccentBar",
-		Size = UDim2.new(1, 0, 0, 4),
-		BackgroundColor3 = UIKit.Colors.Accent,
-		Parent = panel,
-	})
-	UIKit.corner(bar, 2)
-	UIKit.label({
+	local title = UIKit.label({
 		Name = "Title",
 		Size = UDim2.new(0.8, 0, 0, 30),
 		Position = UDim2.fromOffset(12, 8),
@@ -198,6 +290,7 @@ function UIKit.window(name: string, titleText: string, parent: Instance): (Frame
 		MaxTextSize = 24,
 		Parent = panel,
 	})
+	UIKit.masthead(panel, title, if name == "Store" then C.Yellow else C.Accent)
 	UIKit.button({
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
@@ -252,11 +345,37 @@ function UIKit.button(props: { [string]: any }, onClick: () -> ()): TextButton
 			(b :: any)[k] = v
 		end
 	end
+	local isClose = props.Text == "X"
+	if isClose then
+		b.Text = "×"
+		b.Name = "Close"
+		b.BackgroundColor3 = C.Gray
+		b.TextColor3 = C.Text
+	elseif
+		not props.TextColor3
+		and (b.BackgroundColor3 == C.Green or b.BackgroundColor3 == C.Accent or b.BackgroundColor3 == C.Yellow)
+	then
+		b.TextColor3 = C.Panel
+	end
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = props.MaxTextSize or 20
+	limit.MaxTextSize = if isClose then 24 else props.MaxTextSize or 20
 	limit.MinTextSize = 8
 	limit.Parent = b
-	UIKit.corner(b, 6)
+	UIKit.corner(b, 8)
+	if b.Text ~= "" then
+		local edge = UIKit.stroke(b, C.Edge)
+		edge.Transparency = 0.45
+		b.MouseEnter:Connect(function()
+			if b.AutoButtonColor and not b:GetAttribute("Disabled") then
+				edge.Color = C.Accent
+				edge.Transparency = 0
+			end
+		end)
+		b.MouseLeave:Connect(function()
+			edge.Color = C.Edge
+			edge.Transparency = 0.45
+		end)
+	end
 	b.Activated:Connect(function()
 		if b:GetAttribute("Disabled") then
 			return

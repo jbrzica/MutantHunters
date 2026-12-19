@@ -118,7 +118,7 @@ local function clearBody()
 		timerLabel = nil
 	end
 	forfeitButton.Visible = false
-	title.Size = UDim2.new(1, -48, 0, 34)
+	title.Size = UDim2.new(1, -88, 0, 34)
 	if not battle or battle.Over then
 		viewport = nil
 		viewportKey = ""
@@ -142,16 +142,24 @@ local function drawLobby()
 		UIKit.label({ Size = UDim2.fromScale(1, 0.1), Text = "Loading...", TextColor3 = C.Muted, Parent = body })
 		return
 	end
+	local rank = UIKit.frame({
+		Name = "Season",
+		Size = UDim2.fromScale(0.64, 0.145),
+		BackgroundColor3 = C.PanelLight,
+		Parent = body,
+	})
+	UIKit.corner(rank, 9)
 	UIKit.label({
-		Size = UDim2.fromScale(0.62, 0.08),
+		Position = UDim2.fromOffset(7, 0),
+		Size = UDim2.new(0.62, -7, 0.08, 0),
 		Text = string.format("%s  -  %d RP", tostring(s.Label), tonumber(s.Rp) or 0),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = C.Yellow,
 		Parent = body,
 	})
 	UIKit.label({
-		Size = UDim2.fromScale(0.62, 0.06),
-		Position = UDim2.fromScale(0, 0.08),
+		Size = UDim2.new(0.62, -7, 0.06, 0),
+		Position = UDim2.new(0, 7, 0.08, 0),
 		Text = string.format(
 			"Season %d ends in %s  |  W %d  L %d  D %d  |  season matches %d",
 			tonumber(s.Season) or 0,
@@ -331,7 +339,8 @@ local function unitCard(parent: Instance, unit: any, isActive: boolean, pos: UDi
 		BackgroundColor3 = if isActive then C.PanelLight else C.Panel,
 		Parent = parent,
 	})
-	UIKit.corner(card, 6)
+	UIKit.corner(card, 9)
+	UIKit.padding(card, 4)
 	local hp = tonumber(unit.Hp) or 0
 	local maxHp = math.max(1, tonumber(unit.MaxHp) or 1)
 	UIKit.label({
@@ -402,6 +411,7 @@ end
 local function drawLog(lines: { string })
 	local log = Instance.new("ScrollingFrame")
 	log.Name = "TurnLog"
+	log.ScrollBarImageColor3 = C.Amber
 	log.Size = UDim2.fromScale(0.78, 0.143)
 	log.Position = UDim2.fromScale(0.11, 0.484)
 	log.BackgroundTransparency = 1
@@ -444,7 +454,7 @@ local function drawBattle()
 		rival ..= " (" .. tostring(view.OpponentRank) .. ")"
 	end
 	title.Text = string.format("%s vs %s    %d/%d", tostring(view.Mode), rival, view.Turn, BattleConfig.MaxTurns)
-	title.Size = UDim2.new(0.59, 0, 0, 34)
+	title.Size = UDim2.new(0.65, -40, 0, 34)
 	timerLabel = UIKit.label({
 		Name = "TurnClock",
 		Size = UDim2.new(0.1, 0, 0, 34),
@@ -628,6 +638,7 @@ local function buildPanel(screen: ScreenGui)
 	UIKit.corner(panel, 10)
 	UIKit.padding(panel, 8)
 	title = UIKit.label({ Size = UDim2.new(1, -48, 0, 34), TextXAlignment = Enum.TextXAlignment.Left, Parent = panel })
+	UIKit.masthead(panel, title, C.Amber)
 	forfeitButton = UIKit.button({
 		Name = "Forfeit",
 		Size = UDim2.new(0.28, -48, 0, 34),

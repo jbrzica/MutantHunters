@@ -14,7 +14,7 @@ local player = Players.LocalPlayer
 local C = UIKit.Colors
 local Deck = {}
 local function rankings()
-	local panel, body = UIKit.window("Rankings", "SERVER RANKS", UIKit.getScreen())
+	local panel, body = UIKit.window("Rankings", "Server Rankings", UIKit.getScreen())
 	panel.AnchorPoint = Vector2.new(1, 0.5)
 	panel.Position = UDim2.fromScale(0.984, 0.5)
 	panel.Size = UDim2.fromScale(0.46, 0.76)
@@ -40,6 +40,7 @@ local function rankings()
 	list.Position = UDim2.fromOffset(0, 25)
 	list.BackgroundTransparency = 1
 	list.ScrollBarThickness = 4
+	list.ScrollBarImageColor3 = C.Accent
 	list.BorderSizePixel = 0
 	list.CanvasSize = UDim2.new()
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
@@ -68,10 +69,14 @@ local function rankings()
 				BackgroundColor3 = if pl == player then C.Blue else C.PanelLight,
 				Parent = list,
 			})
-			UIKit.corner(r, 7)
+			UIKit.corner(r, 8)
+			if pl == player then
+				UIKit.stroke(r, C.Accent)
+			end
 			UIKit.label({
 				Size = UDim2.fromScale(0.53, 1),
 				Text = string.format("%02d   %s", i, pl.DisplayName),
+				TextColor3 = if i == 1 and pl ~= player then C.Yellow else C.Text,
 				MaxTextSize = 15,
 				Parent = r,
 			})

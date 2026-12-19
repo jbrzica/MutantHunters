@@ -129,7 +129,7 @@ local function buildDialogue(screen: ScreenGui)
 	size.MaxSize = Vector2.new(720, 230)
 	size.Parent = dialogueFrame
 	UIKit.corner(dialogueFrame, 10)
-	UIKit.padding(dialogueFrame, 8)
+	UIKit.padding(dialogueFrame, 14)
 	dialogueName = UIKit.label({
 		Size = UDim2.fromScale(1, 0.2),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -137,6 +137,7 @@ local function buildDialogue(screen: ScreenGui)
 		MaxTextSize = 18,
 		Parent = dialogueFrame,
 	})
+	UIKit.masthead(dialogueFrame, dialogueName, C.Yellow)
 	dialogueText = UIKit.label({
 		Size = UDim2.fromScale(1, 0.5),
 		Position = UDim2.fromScale(0, 0.22),
@@ -165,27 +166,34 @@ end
 ---------------------------------------------------------------------------------------------------
 
 local function row(text: string, color: Color3?, height: number?): TextLabel
-	return UIKit.label({
-		Size = UDim2.new(1, -8, 0, height or 26),
+	local heading = color == C.Yellow
+	local card = UIKit.label({
+		Size = UDim2.new(1, -8, 0, (height or 26) + 10),
+		BackgroundTransparency = if heading then 0 else 0.32,
+		BackgroundColor3 = if heading then C.PanelLight else C.Panel,
+
 		Text = text,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = color or C.Text,
-		Font = Enum.Font.Gotham,
-		MaxTextSize = 16,
+		Font = if heading then UIKit.Fonts.Body else Enum.Font.Gotham,
+		MaxTextSize = if heading then 17 else 15,
 		LayoutOrder = nextOrder(),
 		Parent = list,
 	})
+	UIKit.corner(card, 7)
+	UIKit.padding(card, 6)
+	return card
 end
 
 local function drawQuests(journal: Types.JournalView)
 	if #journal.Quests == 0 then
-		row("No active quests. Explore the cave and talk to the people you meet.", C.Muted, 44)
+		UIKit.empty(list, nextOrder(), "No active quests", "Explore the cave and talk to the people you meet.")
 	end
 	for _, quest in journal.Quests do
 		row(quest.Name .. (if quest.Ready then "  (return to " .. tostring(quest.GiverName) .. ")" else ""), C.Yellow)
 		row(quest.Summary, C.Muted, 40)
 		for _, line in quest.Lines do
-			local mark = if line.Done then "[x] " else "[ ] "
+			local mark = if line.Done then "✓   " else "○   "
 			local count = if line.Goal > 1 then string.format(" (%d/%d)", line.Progress, line.Goal) else ""
 			row(mark .. line.Text .. count, if line.Done then C.Green else C.Text)
 		end
@@ -212,7 +220,7 @@ local function drawClues(journal: Types.JournalView)
 		row("Titles: " .. table.concat(journal.Titles, ", "), C.Green)
 	end
 	if #journal.Clues == 0 then
-		row("No clues yet.", C.Muted)
+		UIKit.empty(list, nextOrder(), "No clues yet", "Clues you collect will appear here.")
 	end
 	for _, clue in journal.Clues do
 		row(clue, C.Text, 60)
@@ -249,7 +257,7 @@ local function redraw()
 	order = 0
 	panelTitle.Text = "JOURNAL"
 	for name, button in tabs do
-		button.BackgroundColor3 = if name == tab then C.Blue else C.PanelLight
+		UIKit.tab(button, name == tab)
 	end
 	local snapshot = ClientState.Snapshot
 	local journal = snapshot and snapshot.Journal
@@ -286,9 +294,10 @@ local function buildPanel(screen: ScreenGui)
 	size.MaxSize = Vector2.new(620, 560)
 	size.Parent = panel
 	UIKit.corner(panel, 10)
-	UIKit.padding(panel, 8)
+	UIKit.padding(panel, 13)
 	panelTitle =
 		UIKit.label({ Size = UDim2.new(1, -50, 0, 34), TextXAlignment = Enum.TextXAlignment.Left, Parent = panel })
+	UIKit.masthead(panel, panelTitle, C.Yellow)
 	UIKit.button({
 		Size = UDim2.fromOffset(40, 34),
 		Position = UDim2.new(1, -40, 0, 0),
@@ -317,7 +326,8 @@ local function buildPanel(screen: ScreenGui)
 	list.Position = UDim2.fromOffset(0, 84)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
-	list.ScrollBarThickness = 6
+	list.ScrollBarThickness = 4
+	list.ScrollBarImageColor3 = C.Yellow
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.CanvasSize = UDim2.new()
 	list.Parent = panel

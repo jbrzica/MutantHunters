@@ -69,7 +69,8 @@ local function applySettings()
 	soundGroup("Effects").Volume = settings.SfxVolume or 0.8
 	local motion = settingsButtons.ReducedMotion
 	if motion then
-		motion.Text = if settings.ReducedMotion then "Reduced motion: ON" else "Reduced motion: OFF"
+		motion.Text = if settings.ReducedMotion then "Reduced motion     •     ON" else "Reduced motion     /     OFF"
+		UIKit.tab(motion, settings.ReducedMotion == true)
 	end
 	for key, label in volumeLabels do
 		volumeFills[key].Size = UDim2.fromScale(math.clamp(settings[key] or 0, 0, 1), 1)
@@ -105,14 +106,15 @@ local function buildTutorial(screen: ScreenGui)
 		Position = UDim2.new(0.012, 0, 0, 110),
 		BackgroundTransparency = 0.15,
 		Visible = false,
-		Stroke = C.Accent,
+
 		Parent = screen,
 	})
 	local size = Instance.new("UISizeConstraint")
 	size.MaxSize = Vector2.new(260, 64)
 	size.MinSize = Vector2.new(182, 58)
 	size.Parent = tutorialCard
-	UIKit.corner(tutorialCard)
+	UIKit.corner(tutorialCard, 10)
+	UIKit.surface(tutorialCard)
 	UIKit.padding(tutorialCard, 6)
 	tutorialTitle = UIKit.label({
 		Name = "Step",
@@ -173,7 +175,7 @@ local function row(index: number): UDim2
 end
 
 local function buildSettings(screen: ScreenGui)
-	local panel, body = fieldWindow("Settings", "SETTINGS & HELP", screen)
+	local panel, body = fieldWindow("Settings", "Settings & Help", screen)
 	settingsPanel = panel
 	settingsButtons.ReducedMotion = UIKit.button({
 		Size = UDim2.fromScale(1, 0.16),
@@ -194,7 +196,7 @@ local function buildSettings(screen: ScreenGui)
 			Parent = body,
 		})
 		local rail = UIKit.frame({
-			Size = UDim2.new(0.48, 0, 0, 5),
+			Size = UDim2.new(0.48, 0, 0, 7),
 			Position = y + UDim2.fromScale(0, 0.13),
 			BackgroundColor3 = C.Gray,
 			Parent = body,
@@ -271,10 +273,11 @@ local function sortedKeys(map: { [string]: any }): { string }
 end
 
 local function buildStore(screen: ScreenGui)
-	local panel, body = fieldWindow("Store", "STORE", screen)
+	local panel, body = fieldWindow("Store", "Hunter Store", screen)
 	storePanel = panel
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "Offers"
+	list.ScrollBarImageColor3 = C.Yellow
 	list.Size = UDim2.fromScale(1, 0.86)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
@@ -304,11 +307,13 @@ local function buildStore(screen: ScreenGui)
 			Parent = list,
 		})
 		UIKit.corner(card, 6)
-		UIKit.padding(card, 4)
+		UIKit.padding(card, 8)
+		UIKit.stroke(card, C.Edge)
 		UIKit.label({
 			Size = UDim2.fromScale(1, 0.23),
 			MaxTextSize = 18,
 			Text = title,
+			TextColor3 = C.Yellow,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = card,
 		})
@@ -389,7 +394,7 @@ end
 ---------------------------------------------------------------------------------------------------
 
 local function buildDev(screen: ScreenGui)
-	local panel, body = fieldWindow("DevPanel", "[TEST] DEV TOOLS (Studio only)", screen)
+	local panel, body = fieldWindow("DevPanel", "Developer tools   /   Studio", screen)
 	devPanel = panel
 	local commands: { { Label: string, Run: () -> () } } = {}
 	for _, eventId in EventConfig.Order do
