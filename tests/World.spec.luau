@@ -139,8 +139,8 @@ return function(t)
 			t.expect(zoneAt({ 0, 19, -520 }).Region).toBe("C")
 		end)
 		t.it("Tier 2 is east, Tier 3 is west, Tier 4 is furthest north and highest", function()
-			t.expect(zoneAt({ 600, 3, -200 }).Tier).toBe(2)
-			t.expect(zoneAt({ -600, 3, -200 }).Tier).toBe(3)
+			t.expect(zoneAt({ -600, 3, -200 }).Tier).toBe(2)
+			t.expect(zoneAt({ 600, 3, -200 }).Tier).toBe(3)
 			local t4 = zoneAt({ 0, WorldConfig.Tier4Height, -1000 })
 			t.expect(t4.Tier).toBe(4)
 			t.expect(WorldConfig.Tiers[4].Bounds.Min[2] > WorldConfig.Tiers[1].Bounds.Min[2]).toBeTruthy()
@@ -488,14 +488,14 @@ return function(t)
 			end
 		end)
 		t.it("the route Tier 1 -> 2 -> ridge -> 3 -> trail -> 4 is a chain of zones", function()
-			t.expect(zoneAt({ 440, 43, -540 }).Tier).toBe(2) -- just past the Tier 1 east gate
+			t.expect(zoneAt({ -440, 43, -540 }).Tier).toBe(2) -- just past the Tier 1 west gate
 			t.expect(zoneAt({ 0, 55, -690 }).Name).toBe("NorthernRidge")
-			t.expect(zoneAt({ -440, 67, -680 }).Tier).toBe(3) -- west end of the ridge
-			t.expect(zoneAt({ -490, 76, -780 }).Name).toBe("SummitTrail")
-			t.expect(zoneAt({ -490, 83, -880 }).Tier).toBe(4) -- top of the trail
+			t.expect(zoneAt({ 440, 67, -680 }).Tier).toBe(3) -- east end of the ridge
+			t.expect(zoneAt({ 490, 76, -780 }).Name).toBe("SummitTrail")
+			t.expect(zoneAt({ 490, 83, -880 }).Tier).toBe(4) -- top of the trail
 			-- the ridge needs Tier 2, the trail Tier 3: neither is a free skip
 			t.expect(zoneAt({ 0, 55, -690 }).Tier).toBe(2)
-			t.expect(zoneAt({ -490, 76, -780 }).Tier).toBe(3)
+			t.expect(zoneAt({ 490, 76, -780 }).Tier).toBe(3)
 		end)
 		t.it("canyons stay inside Tier 3 and miss arenas and guardians", function()
 			for _, canyon in WorldConfig.Canyons do

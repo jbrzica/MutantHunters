@@ -197,7 +197,7 @@ function Suit.fit(character: Model)
 	end
 
 	-- The ampoule motif repeats on the pack, lab and starter tool. It is not a collected capsule.
-	local origin = cf(0, cs.Y * 0.5 - 0.88 * scale, cs.Z * 0.5 + 0.45 * scale)
+	local origin = cf(0, cs.Y * 0.5 - 0.82 * scale, cs.Z * 0.5 + 0.42 * scale)
 	local function pack(
 		name: string,
 		c: CFrame,
@@ -208,10 +208,11 @@ function Suit.fit(character: Model)
 	): Part
 		return shell(chest, name, origin * cf(c.Position * scale) * c.Rotation, sz * scale, color, mat, shape)
 	end
-	pack("Carrier", cf(), v(1.59, 1.8, 0.73), graphite)
-	pack("Pack", cf(0, 0.04, 0.18), v(1.39, 1.59, 0.66), cloth)
-	pack("Hood", cf(0, 0.81, 0.12), v(1.51, 0.22, 0.68), trim, metal)
-	pack("Scanner", cf(0, 0.22, 0.54), v(0.85, 0.96, 0.145), rgb(13, 91, 95), metal)
+	pack("Carrier", cf(), v(1.58, 1.71, 0.68), graphite)
+	pack("Pack", cf(0, 0.04, 0.18), v(1.39, 1.59, 0.66), rgb(29, 82, 82), Enum.Material.Fabric)
+	pack("Hood", cf(0, 0.79, 0.12), v(1.27, 0.28, 0.68), trim, metal)
+	pack("Scanner rim", cf(0, 0.22, 0.519), v(0.98, 1.08, 0.115), graphite, metal)
+	pack("Scanner", cf(0, 0.22, 0.57), v(0.83, 0.94, 0.083), rgb(15, 103, 105), metal)
 	for i = 0, 5 do
 		local a = i * 0.96
 		for _, s in { -1, 1 } do
@@ -220,20 +221,25 @@ function Suit.fit(character: Model)
 			pack(
 				"Helix",
 				cf(x + dx / 2, y - 0.072, 0.63) * rot(0, 0, math.atan2(dx, 0.144)),
-				v(0.035, math.sqrt(dx * dx + 0.144 * 0.144) + 0.015, 0.035),
+				v(0.047, math.sqrt(dx * dx + 0.144 * 0.144) + 0.015, 0.043),
 				cyan,
 				neon
 			)
 		end
 	end
+	for i = 0, 2 do
+		pack("Base pair", cf(0, 0.573 - 0.448 * i, 0.629), v(0.32, 0.022, 0.026), cyan, neon)
+	end
 	for _, s in { -1, 1 } do
 		pack("SideWebbing", cf(s * 0.605, 0.04, 0.527), v(0.136, 1.35, 0.085), graphite, Enum.Material.Fabric)
 		pack("Guard", cf(s * 0.74, 0.03, 0.36), v(0.15, 1.42, 0.19), trim, metal)
-		pack("Pod", cf(s * 0.86, -0.22, 0.12), v(0.26, 0.65, 0.49), silver)
+		pack("Pod", cf(s * 0.86, -0.22, 0.12), v(0.26, 0.65, 0.49), trim, metal)
+		pack("Clasp", cf(s * 0.68, 0.738, 0.19) * rot(0, 0, -s * 0.71), v(0.21, 0.36, 0.59), silver, metal)
 		pack("Gauge", cf(s * 0.74, 0.21, 0.47), v(0.08, 0.27, 0.055), cyan, neon)
 		pack("Tab", cf(s * 0.61, 0.66, 0.5), v(0.195, 0.17, 0.14), gold)
 	end
-	local canister = cf(-0.59, -0.72, 0.77) * rot(0, 0, -0.18)
+	-- The case hangs from a short carry bar, with a clear view of the sample.
+	local canister = cf(-0.57, -0.82, 0.82) * rot(0, 0, -0.15)
 	local function ring(y: number, h: number, d: number, col: Color3, mat: Enum.Material): Part
 		return pack(
 			"Sample",
@@ -244,8 +250,12 @@ function Suit.fit(character: Model)
 			Enum.PartType.Cylinder
 		)
 	end
-	ring(0, 0.8, 0.68, cyan, Enum.Material.Glass).Transparency = 0.47
-	ring(0, 0.61, 0.49, rgb(27, 139, 145), metal)
+	ring(0, 0.8, 0.74, cyan, Enum.Material.Glass).Transparency = 0.59
+	ring(0, 0.66, 0.49, rgb(18, 83, 92), metal)
+	pack("Carry bar", canister * cf(0, 0.688, 0), v(0.49, 0.08, 0.095), silver, metal)
+	for _, s in { -1, 1 } do
+		pack("Hinge", canister * cf(s * 0.201, 0.57, 0), v(0.083, 0.24, 0.09), trim, metal)
+	end
 	pack(
 		"Embryo",
 		canister * cf(0, 0.025, 0.26) * rot(0, 0, -0.46),
@@ -273,8 +283,8 @@ function Suit.fit(character: Model)
 	end
 	pack("Handle", cf(0, 1.05, 0.23), v(0.74, 0.1, 0.1), trim, metal)
 	for _, s in { -1, 1 } do
-		ring(0.42 * s, 0.18, 0.77, trim, metal)
-		ring(0.315 * s, 0.047, 0.74, cyan, neon)
+		ring(0.42 * s, 0.17, 0.83, trim, metal)
+		ring(0.315 * s, 0.055, 0.78, cyan, neon)
 	end
 	suit.Parent = character
 end

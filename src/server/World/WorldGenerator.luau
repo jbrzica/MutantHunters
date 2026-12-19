@@ -33,6 +33,9 @@ local Kit = require(script.Parent.HubKit)
 local FrontierArt = require(script.Parent.FrontierArt)
 local Build = require(script.Parent.Build)
 local Markers = require(script.Parent.Markers)
+local Highlands = require(script.Parent.Highlands)
+local Districts = require(script.Parent.AlpineDistricts)
+local Valley = require(script.Parent.MountainValley)
 local TierWorld = require(script.Parent.TierWorld)
 
 local Tags = Markers.Tags
@@ -152,7 +155,7 @@ local function groundY(x: number, z: number): number
 	local ridge = WorldConfig.ExtraZones[1]
 	if inBoxXZ(ridge, x, z) then
 		return WorldConfig.Tiers[2].Surface.A
-			+ (420 - x) / 840 * (WorldConfig.Tiers[3].Surface.A - WorldConfig.Tiers[2].Surface.A)
+			+ (420 + x) / 840 * (WorldConfig.Tiers[3].Surface.A - WorldConfig.Tiers[2].Surface.A)
 	end
 	for regionIndex = #WorldConfig.RegionOrder, 1, -1 do
 		local region = WorldConfig.RegionOrder[regionIndex]
@@ -306,7 +309,7 @@ end
 local REGION_MATERIAL = {
 	A = Enum.Material.Grass,
 	B = Enum.Material.LeafyGrass,
-	C = Enum.Material.Mud,
+	C = Enum.Material.Grass,
 }
 
 local function buildTier1Terrain()
@@ -330,42 +333,24 @@ local function buildTier1Terrain()
 		fillOriented(cf, Vector3.new(24, 6, length), Enum.Material.Ground)
 		keepClear(Vector3.new(x, 0, -430), 35)
 	end
-	-- The east gate is cut through the boundary by TierWorld once both plateaux exist.
+	-- The waterline turns both sides of the campus into coves.
 	local b = t1.Bounds
-	local thick = 40
-	fillBox(
-		Vector3.new(b.Min[1] - thick, SURFACE_BOTTOM, b.Min[3] - thick),
-		Vector3.new(b.Min[1], WALL_HEIGHT, b.Max[3] + thick),
-		Enum.Material.Rock
-	)
-	fillBox(
-		Vector3.new(b.Max[1], SURFACE_BOTTOM, b.Min[3] - thick),
-		Vector3.new(b.Max[1] + thick, WALL_HEIGHT, b.Max[3] + thick),
-		Enum.Material.Rock
-	)
-	fillBox(
-		Vector3.new(b.Min[1], SURFACE_BOTTOM, b.Min[3] - thick),
-		Vector3.new(b.Max[1], WALL_HEIGHT, b.Min[3]),
-		Enum.Material.Rock
-	)
-	fillBox(
-		Vector3.new(b.Min[1], SURFACE_BOTTOM, b.Max[3]),
-		Vector3.new(b.Max[1], WALL_HEIGHT, b.Max[3] + thick),
-		Enum.Material.Rock
-	)
-	-- Rounded peaks on the walls so the edge reads as mountains, not a box
-	for _ = 1, 40 do
-		local side = rng:NextInteger(1, 4)
-		local px = if side == 1
-			then b.Min[1] - 20
-			elseif side == 2 then b.Max[1] + 20
-			else rng:NextNumber(b.Min[1], b.Max[1])
-		local pz = if side == 3
-			then b.Min[3] - 20
-			elseif side == 4 then b.Max[3] + 20
-			else rng:NextNumber(b.Min[3], b.Max[3])
-		fillBall(Vector3.new(px, WALL_HEIGHT - 5, pz), rng:NextNumber(25, 45), Enum.Material.Rock)
+	for _, s in { -1, 1 } do
+		local x = if s < 0 then -452 else 420
+		fillBox(Vector3.new(x, SURFACE_BOTTOM, -660), Vector3.new(x + 32, 66, 100), Enum.Material.Rock)
+		for j = 0, 15 do
+			local z = -624 + j * 45
+			if math.abs(z + 540) > 49 or s > 0 then
+				fillBall(
+					Vector3.new(442 * s, 48 + 12 * math.cos(j * 2.7), z),
+					22 + 9 * math.sin(1.7 * j),
+					Enum.Material.Rock
+				)
+			end
+		end
 	end
+	-- Low gorge lip keeps the viaduct visible from the valley floor.
+	fillBox(Vector3.new(-420, SURFACE_BOTTOM, -630), Vector3.new(420, 20, -620), Enum.Material.Rock)
 	-- A walkable forest track in the same terrain as the forest floor. Breaks at the bridge.
 	for z = -360, -160, 16 do
 		local offset = math.sin(z / 31) * 2
@@ -420,6 +405,7 @@ local function buildTier1Features(t1Folder: Instance)
 	for i = 1, 14 do
 		local p = Vector3.new(-360 + rng:NextNumber(-25, 25), 0, -320 + i * 22)
 		fillBall(p, rng:NextNumber(4, 7), Enum.Material.Rock)
+		keepClear(p, 8)
 	end
 	-- Region signs (recommended levels)
 	local function regionSign(position: Vector3, facing: Vector3, region: string)
@@ -567,7 +553,9 @@ local function scatter(
 			and not nearHazard(x, z, 6)
 		if tier == 1 then
 			-- keep clear of the river and the deep cliff edge
-			ok = ok and not (z > -398 and z < -366) and not (z > -470 and z < -450)
+			ok = ok and math.abs(x) < 385 and not (z > -398 and z < -366) and not (z > -470 and z < -450)
+		elseif tier == 2 or tier == 3 then
+			ok = ok and math.abs(x) > 464
 		elseif tier == 4 then
 			-- keep clear of the terrace cliff edges and their ramps
 			ok = ok and not (z > -962 and z < -938) and not (z > -1112 and z < -1088)
@@ -748,7 +736,7 @@ local function buildVegetation(t1Folder: Instance)
 	local b = WorldConfig.Tiers[1].Bounds
 	local placed, tries = 0, 0
 	local hub = MapLayout.HubZone
-	while placed < 222 and tries < 4000 do
+	while placed < 261 and tries < 4000 do
 		tries += 1
 		local x = rng:NextNumber(b.Min[1] + 12, b.Max[1] - 12)
 		local z = rng:NextNumber(b.Min[3] + 12, b.Max[3] - 12)
@@ -756,7 +744,7 @@ local function buildVegetation(t1Folder: Instance)
 		local inRiver = z > -400 and z < -364
 		local nearCliff = z > -476 and z < -444
 		local p = Vector3.new(x, groundY(x, z), z)
-		if not inHub and not inRiver and not nearCliff and not nearAvoid(p, 12) then
+		if math.abs(x) < 392 and z < 32 and not inHub and not inRiver and not nearCliff and not nearAvoid(p, 12) then
 			placed += 1
 			local region = if z < -460 then "C" elseif z < -300 or math.abs(x) > 300 then "B" else "A"
 			if region == "B" and rng:NextNumber() < 0.35 then
@@ -771,17 +759,7 @@ local function buildVegetation(t1Folder: Instance)
 					Material = Enum.Material.SmoothPlastic,
 					Parent = trees,
 				})
-				Build.part({
-					Name = "MushroomCap",
-					Shape = Enum.PartType.Ball,
-					Size = Vector3.new(11, 5, 11),
-					Position = p + Vector3.new(0, stem + 1, 0),
-					Color = Color3.fromRGB(120, 255, 120),
-					Material = Enum.Material.Neon,
-					CanCollide = false,
-					CanQuery = false,
-					Parent = trees,
-				})
+				Flora.mushroom(trees, CFrame.new(p + Vector3.new(0, stem, 0)), placed)
 			elseif region == "C" and rng:NextNumber() < 0.4 then
 				-- radioactive crystal (Deep forest landmark)
 				local hgt = rng:NextNumber(6, 14)
@@ -800,7 +778,13 @@ local function buildVegetation(t1Folder: Instance)
 					Parent = trees,
 				})
 			else
-				local height = rng:NextNumber(14, 30)
+				local height = rng:NextNumber(19, 38)
+				-- Vary the canopy in groves, keeping sightlines to the upper tiers along the trail.
+				local grove = math.sin(x / 54) * math.cos(z / 61)
+				local clearing = math.abs(x) < 58 or math.abs(z + 382) < 50
+				if region ~= "C" then
+					height *= if clearing then 0.63 else 1.08 + 0.27 * grove
+				end
 				local width = rng:NextNumber(1.6, 2.6)
 				Build.part({
 					Name = "Trunk",
@@ -812,14 +796,42 @@ local function buildVegetation(t1Folder: Instance)
 					Parent = trees,
 				})
 				if region ~= "C" then
-					local canopy = rng:NextNumber(15, 25)
-					Flora.crown(
-						trees,
-						CFrame.new(p + Vector3.new(0, height, 0)),
-						canopy,
-						Color3.fromHSV(rng:NextNumber(0.17, 0.34), 0.63, rng:NextNumber(0.4, 0.69)),
-						placed % 4 == 0
-					)
+					local canopy = rng:NextNumber(23, 38) * (if clearing then 0.72 else 1)
+					local hue = rng:NextNumber(0.18, 0.31)
+					local brightness = rng:NextNumber(0.48, 0.76)
+					-- Keep every trunk, collider and RNG draw. Vary only the canopy.
+					-- The central clearing widens into a fan towards the mill and river.
+					local corridor = math.clamp(1 - math.abs(x) / (68 + math.max(0, -z - 170) * 0.43), 0, 1)
+					local glade = math.clamp(1 - math.abs(z + 351) / 95, 0, 1)
+					local opening = math.max(corridor, glade)
+					if placed % 5 == 1 and not clearing then
+						Flora.fir(trees, CFrame.new(p), height * (1.46 - 0.31 * opening))
+					else
+						local tint = if placed % 23 == 0
+							then Color3.fromRGB(211, 120, 67)
+							else Color3.fromHSV(
+								math.clamp(hue + 0.038 * grove, 0.17, 0.29),
+								0.70,
+								brightness + 0.04
+							)
+						local top = CFrame.new(p + Vector3.new(0, height, 0))
+						-- Follow the approaches to the foundry and the crystal valley.
+						-- Reuse the grove noise so no spawn or tree draw shifts.
+						local edge = math.clamp((math.abs(x) - 235 + grove * 45) / 162, 0, 1)
+						local autumn = if x < 0 then Color3.fromRGB(191, 119, 51) else Color3.fromRGB(65, 118, 123)
+						tint = tint:Lerp(autumn, edge * 0.72)
+						local spread = canopy * (0.94 - 0.34 * opening + 0.08 * grove)
+						Flora.crown(trees, top, spread, tint, placed % 4 == 0 and opening < 0.65)
+						if placed % 3 == 0 and opening < 0.38 then
+							Flora.crown(
+								trees,
+								top * CFrame.new(5, -height * 0.26, 3),
+								spread * 0.56,
+								tint:Lerp(Color3.fromRGB(49, 113, 61), 0.4),
+								false
+							)
+						end
+					end
 				else
 					Flora.fir(trees, CFrame.new(p), height * 1.4)
 				end
@@ -838,8 +850,8 @@ end
 
 -- Gate geometry per connection: the direction you walk INTO the destination, and the opening width.
 local GATE_SHAPES = {
-	T1_T2_Gate = { Into = Vector3.new(1, 0, 0), Width = 32 },
-	T2_T3_Ridge = { Into = Vector3.new(-1, 0, 0), Width = 52 },
+	T1_T2_Gate = { Into = Vector3.new(-1, 0, 0), Width = 32 },
+	T2_T3_Ridge = { Into = Vector3.new(1, 0, 0), Width = 52 },
 	T3_T4_Path = { Into = Vector3.new(0, 0, -1), Width = 40 },
 } :: { [string]: { Into: Vector3, Width: number } }
 
@@ -929,7 +941,7 @@ local function buildReserved(world: Instance)
 	local reserved = folder("ReservedExpansionAreas", world)
 	for _, area in WorldConfig.ReservedAreas do
 		local min, max = v(area.Min), v(area.Max)
-		fillBox(Vector3.new(min.X, SURFACE_BOTTOM, min.Z), Vector3.new(max.X, 0, max.Z), Enum.Material.Ground)
+
 		Markers.create(
 			Tags.Reserved,
 			area.Id,
@@ -1473,17 +1485,36 @@ end
 -- Builds Workspace.World. Returns it. `terrainAllowed` = the place's terrain was empty.
 function WorldGenerator.generate(terrainAllowed: boolean): Model
 	writeTerrain = terrainAllowed
+	if writeTerrain then
+		if not terrain:FindFirstChildOfClass("Clouds") then
+			local clouds = Instance.new("Clouds")
+			clouds.Name = "Valley clouds"
+			clouds.Cover = 0.48
+			clouds.Density = 0.58
+			clouds.Color = Color3.fromRGB(255, 244, 238)
+			clouds.Parent = terrain
+		end
+		terrain.WaterColor = Color3.fromRGB(27, 128, 150)
+		terrain.WaterTransparency = 0.36
+		terrain.WaterWaveSize = 0.13
+		terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(101, 151, 66))
+		terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(78, 133, 64))
+		terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromRGB(99, 80, 129))
+		terrain:SetMaterialColor(Enum.Material.Basalt, Color3.fromRGB(97, 76, 119))
+		terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromRGB(149, 173, 202))
+		terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromRGB(148, 88, 59))
+	end
 	local sun = game:GetService("Lighting")
 	sun.GlobalShadows = true
 	sun.ShadowSoftness = 0.39
-	sun.OutdoorAmbient = Color3.fromRGB(177, 170, 182)
-	sun.Ambient = Color3.fromRGB(126, 128, 148)
+	sun.OutdoorAmbient = Color3.fromRGB(152, 157, 184)
+	sun.Ambient = Color3.fromRGB(116, 113, 139)
 	sun.EnvironmentDiffuseScale = 0.42
-	sun.EnvironmentSpecularScale = 0.35
-	sun.Brightness = 2.64
-	sun.ClockTime = 13.75
+	sun.EnvironmentSpecularScale = 0.3
+	sun.Brightness = 2.86
+	sun.ClockTime = 15.32
 	sun.GeographicLatitude = 28
-	sun.ExposureCompensation = 0.32
+	sun.ExposureCompensation = 0.095
 
 	avoid = {}
 	clearAreas = {}
@@ -1492,17 +1523,23 @@ function WorldGenerator.generate(terrainAllowed: boolean): Model
 	world:SetAttribute("MH_Generated", true)
 	world.Parent = workspace
 	buildHub(world)
-	Flora.horizon(world)
 	local biomes = folder("Biomes", world)
 	local t1 = folder("Tier1", biomes)
 	local zones = WorldLogic.buildZones(MapLayout.HubZone, WorldConfig, CaveConfig)
+	fillBox(Vector3.new(-956, -20, 44), Vector3.new(956, -9, 890), Enum.Material.Sand)
+	fillBox(Vector3.new(-956, -9, 44), Vector3.new(956, -3, 890), Enum.Material.Water)
 	buildTier1Terrain()
 	-- Replace grass only on newly generated terrain, below the paved district.
 	fillBox(Vector3.new(-148, -8, -148), Vector3.new(148, 4, 212), Enum.Material.Air)
 	fillBox(Vector3.new(-150, -16, 206), Vector3.new(150, 0, 300), Enum.Material.LeafyGrass)
 	buildCave(world) -- before scatter: cave entrances and courses are avoid points
 	buildTier1Features(t1)
-	keepClear(Vector3.new(380, 16, -540), 60)
+	Valley.build(t1, writeTerrain)
+	Valley.bluffs(t1, fillBall)
+
+	keepClear(Vector3.new(132, 0, -398), 24)
+	keepClear(Vector3.new(154, 0, -382), 18)
+	keepClear(Vector3.new(-380, 16, -540), 60)
 	reserveGameplaySpots() -- before the Tier 2-4 scenery, so props never land on arenas or NPCs
 	TierWorld.build({
 		fillBox = fillBox,
@@ -1518,7 +1555,13 @@ function WorldGenerator.generate(terrainAllowed: boolean): Model
 		surfaceBottom = SURFACE_BOTTOM,
 		wallHeight = WALL_HEIGHT,
 	}, biomes)
+
 	buildGameplay(biomes, zones)
+	Districts.build(biomes, fillBall, nearAvoid, terrainAllowed)
+	if writeTerrain then
+		Highlands.terrain(terrain)
+		Highlands.dress(biomes)
+	end
 	buildVegetation(t1)
 	buildConnections(world)
 	buildReserved(world)

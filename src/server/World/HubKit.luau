@@ -156,6 +156,7 @@ end
 local function portal(parent: Instance)
 	local p = group(parent, "Arena Gate")
 	local o = cf(43, 0, -46) * rot(0, -0.55, 0)
+	Grounds.stadium(p, o)
 	local mid = o * cf(0, 11, 0)
 	drum(p, o * cf(0, 1.34, 0), 29, 2.2, steel, metal, true)
 	drum(p, o * cf(0, 2.5, 0), 29.3, 0.24, ivory)
@@ -178,7 +179,15 @@ local function portal(parent: Instance)
 	end
 	local pad = drum(p, o * cf(0, 2.71, 5), 12, 0.1, blue, neon)
 	Build.prompt(pad, "Open Arena", "Mutant Arena", 0, 12).Name = "MH_ArenaPortal"
-	badge(p, o * cf(0, 22, 5.7), size(15, 4.3), "ARENA")
+	badge(p, o * cf(0, 22.4, 5.7), size(15, 4.6), "ARENA")
+	local crest = o * cf(0, 27, 5.6)
+	drum(p, crest * rot(math.pi / 2, 0, 0), 7.8, 0.65, slate, metal)
+	for _, s in { -1, 1 } do
+		local blade = crest * cf(0, 0, 0.5) * rot(0, 0, s * 0.75)
+		part(p, "Blade", blade * cf(0, 0.53, 0), v(0.54, 4.15, 0.23), ivory, metal)
+		part(p, "Hilt", blade * cf(0, -1.47, 0), v(1.7, 0.38, 0.4), gold, metal)
+		part(p, "Handle", blade * cf(0, -2.16, 0), v(0.38, 1.16, 0.29), ivory)
+	end
 	for _, s in { -1, 1 } do
 		local f = o * cf(s * 13.8, 0, 0)
 		part(p, "Pylon", f * cf(0, 8, 0), v(4.6, 16, 10), steel, metal)
@@ -222,6 +231,19 @@ end
 -- Wrap the sight baffles, without removing their cover or narrowing either path around them.
 local function exit(parent: Instance, o: CFrame)
 	local p = group(parent, "Forest Approach")
+	-- Follow the perimeter gate with a timber trailhead on the forest side.
+	for _, s in { -1, 1 } do
+		local post = o * cf(12.8 * s, 0, 168)
+		part(p, "Oak", post * cf(0, 6.6, 0), v(1.35, 14, 1.35), rgb(104, 75, 46), Enum.Material.Wood)
+		part(p, "Boot", post * cf(0, 2, 0), v(1.9, 4.2, 1.9), steel, metal)
+		part(p, "Lantern", post * cf(0, 10, 0), v(1.54, 2.3, 1.54), gold, neon)
+		rod(p, post * v(0, 13, 0), post * v(s * 2.9, 18.4, -18), 0.95, slate, metal)
+		part(p, "Guide rail", post * cf(0, 4, 8), v(0.58, 0.62, 16), rgb(102, 74, 43), Enum.Material.Wood)
+		part(p, "End", post * cf(0, 2.3, 16), v(1.12, 5.6, 1.12), rgb(102, 74, 43), Enum.Material.Wood)
+		Flora.tuft(p, post * cf(s * 2, 2, 0), 3.7, 2, true)
+		Flora.vine(p, o * cf(s * 12, 18, 147.45), 1.2)
+	end
+
 	local back = o * cf(0, 0, 95)
 	part(p, "Cladding", back * cf(0, 6, -1.15), v(40, 12, 0.32), steel, metal)
 	part(p, "Coping", back * cf(0, 12, 0), v(41, 0.7, 3), ivory)
@@ -265,20 +287,22 @@ function Kit.plaza(parent: Instance)
 					"Stone",
 					f * cf(k * 6, 0.268, 13 + j * 6),
 					v(5.91, 0.065, 5.91),
-					tone:Lerp(rgb(211, 185, 173), 0.38),
+					tone:Lerp(rgb(220, 199, 186), 0.54),
 					Enum.Material.Pavement
 				)
 			end
 		end
 		for _, s in { -1, 1 } do
 			part(p, "Lane", f * cf(9.68 * s, 0.27, 48), v(1.25, 0.06, 76), steel)
-			for j = 1, 36 do
+			local bars = if i == 0 then 36 else 24
+			local spacing = 72 / bars
+			for j = 1, bars do
 				part(
 					p,
 					"Inlay",
-					f * cf(9.68 * s, 0.32, 10 + j * 2),
-					v(1, 0.06, 1.68),
-					if j % 6 == 0 then gold else ivory
+					f * cf(9.68 * s, 0.32, 11 + (j - 0.5) * spacing),
+					v(1, 0.06, spacing - 0.32),
+					if j % (bars / 6) == 0 then gold else ivory
 				)
 			end
 		end
@@ -317,6 +341,7 @@ end
 
 function Kit.gardens(parent: Instance)
 	local p = group(parent, "South Gardens")
+	Grounds.waterfront(parent)
 	part(p, "Foundation", cf(0, -0.32, 179), v(300, 1.04, 62), stone, Enum.Material.Concrete, true)
 	for i = 0, 11 do
 		local f = cf(0, 0, 92 + i * 10)
@@ -397,6 +422,20 @@ function Kit.lab(p: Instance, o: CFrame, s: number, h: number)
 		Enum.Material.Glass
 	)
 	part(p, "Eave", top * cf(0, height, 0), v(27, 1.4, if species then 30 else 26), ivory)
+	-- Rounded end caps on the service deck, behind the existing number plate.
+	-- The canopy is decorative. Door jambs, roof collision and lab volume stay put.
+	local edge = if species then 15 else 13
+	local lip = top * cf(0, height, edge)
+	part(p, "Cornice", lip * cf(0, 0.12, -0.36), v(24, 1.76, 1.38), ivory, metal)
+	part(p, "Copper seam", lip * cf(0, -0.94, -0.06), v(24, 0.24, 0.52), gold, metal)
+	for _, slope in { -1, 1 } do
+		local corner = lip * cf(12 * slope, 0, -1.85)
+		drum(p, corner, 5.1, 2.1, ivory, metal)
+		drum(p, corner * cf(0, -1.01, 0), 5.24, 0.33, gold, metal)
+		local elbow = lip * cf(slope * 10.86, -1.72, -0.52) * rot(0, 0, -slope * math.pi / 4)
+		part(p, "Corner shield", elbow, v(1.35, 4.36, 1.06), steel, metal)
+		part(p, "Window return", elbow * cf(-slope * 0.67, 0, 0), v(0.17, 4.12, 0.58), aqua, neon)
+	end
 	part(p, "LabBand", top * cf(0, height - 1, 12), v(23, 0.32, 0.5), aqua, neon)
 	badge(p, top * cf(0, height, if species then 15.36 else 13.2), size(12, 2.85), string.format("LAB  %02d", id))
 	if species then
@@ -448,14 +487,18 @@ function Kit.lab(p: Instance, o: CFrame, s: number, h: number)
 		part(p, "Corner", o * cf(15.25 * side, 11.6, r + 0.85) * rot(0, 0, -side * 0.75), v(4, 1.42, 1.5), steel)
 		part(p, "Inlay", o * cf(11 * side, 11.4, r + 0.48), v(9, 0.65, 0.38), slate)
 		part(p, "Plinth", o * cf(11 * side, 1.6, r + 0.48), v(10, 2.65, 0.4), stone)
-		part(p, "RoofUnit", top * cf(side * 9, height + 0.98, -4), v(7, 1.5, 10), slate)
-		for j = -1, 1 do
-			part(p, "Grille", top * cf(side * 9, height + 1.8, -4 + j * 2.3), v(5, 0.3, 0.76), steel)
-		end
 		part(p, "Liner", o * cf(side * (r - 0.52), 3, 0), v(0.13, 5.6, s - 1), steel)
 		part(p, "LinerTrim", o * cf(side * (r - 0.4), 5.65, 0), v(0.14, 0.28, s - 1), teal)
 	end
-	Flora.vine(p, top * cf(if id % 2 == 0 then 12 else -12, height, 13.45), 1.25)
+	Grounds.rooftop(p, top * cf(0, height, 0), id)
+	local flank = if id % 2 == 0 then 1 else -1
+	Flora.vine(p, lip * cf(flank * 12, 0.96, 0.72), 1.25)
+	if id <= 3 or id == 8 or id == 9 then
+		local planter = lip * cf(flank * 10.6, 1.38, -0.69)
+		part(p, "Roof box", planter, v(5.2, 0.84, 2), teal, metal)
+		Flora.tuft(p, planter * cf(0, 0.39, 0), 1.68, id, true)
+		Flora.vine(p, planter * cf(flank * 0.88, 0.47, 1.34), 0.94)
+	end
 	local inside = o * cf(0, 8, -r + 0.68)
 	part(p, "LabPanel", inside, v(s - 2, 11, 0.5), slate, metal)
 	part(p, "LabStripe", inside * cf(0, 4, 0.3), v(s - 3, 0.35, 0.2), aqua, neon)

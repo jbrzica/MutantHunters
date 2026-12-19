@@ -12,45 +12,47 @@ local bark = rgb(88, 63, 52)
 local leaf = { rgb(38, 99, 70), rgb(76, 138, 63), rgb(136, 169, 57), rgb(171, 192, 67) }
 local blooms = { rgb(255, 131, 45), rgb(255, 194, 61), rgb(188, 108, 235), rgb(242, 94, 83) }
 
--- A staggered crown with sunlit upper clusters, sloping boughs and a shaded underside.
+-- Broad, overlapping leaf fans. Flattened crowns leave daylight below the
+-- upper layer, with warm edges on the sky-facing side and a cool underside.
+local function fan(p: Instance, f: CFrame, size: Vector3, tint: Color3)
+	local b = part(p, "Crown", f, size, tint, Enum.Material.Grass)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = b
+end
 function Flora.crown(p: Instance, o: CFrame, width: number, shade: Color3, rich: boolean)
-	local layers = if rich then 10 else 5
-	for i = 1, layers do
-		local t = i / layers
-		local branch = o * rot(0, i * 2.4 + width * 0.52, 0)
-		local reach = if i == layers then 0 else width * (0.55 - 0.31 * t)
-		local height = width * (t * 0.43 - 0.1)
-		local d = width * (0.74 + 0.17 * math.cos(2.7 * i))
-		if (rich and i <= 4) or (not rich and i <= 2) then
-			rod(p, branch * v(0, -width * 0.4, 0), branch * v(0, height, reach), width * 0.08, bark, Enum.Material.Wood)
+	-- Spend the extra leaf clusters only at eye level in the central gardens.
+	-- The outer forest keeps its spread, using fewer, broader fans per tree.
+	local garden = math.abs(o.X) < 157 and math.abs(o.Z) < 157
+	local count = if rich then (if garden then 8 else 6) else 5
+	local seed = math.sin(o.X * 0.49 + o.Z * 0.23) * 3
+	local shadow = shade:Lerp(rgb(26, 84, 65), 0.56)
+	local light = shade:Lerp(rgb(210, 205, 61), 0.48)
+	for i = 1, count do
+		local t = i / count
+		local angle = i * 2.4 + seed
+		local pivot = o * rot(0, angle, 0)
+		local d = width * ((if garden then 0.68 else 0.724) + 0.098 * math.sin(1.8 * i + seed))
+		local reach = if i == count then 0 else width * (0.50 - 0.31 * t)
+		local y = width * (t * 0.43 - 0.11 + 0.057 * math.cos(angle * 2))
+		local f = pivot * cf(0, y, reach) * rot(0.13 * math.cos(angle), 0, 0.12 * math.sin(angle))
+		if i <= (if garden and rich then 4 else 2) then
+			rod(p, o * v(0, -width * 0.34, 0), f.Position, width * 0.068, bark, Enum.Material.Wood)
 		end
-		local b = part(
-			p,
-			"Crown",
-			branch * cf(0, height, reach) * rot(0.18 * math.cos(i), 0, 0.15),
-			v(d, d * 0.67, d * 0.88),
-			shade:Lerp(if t < 0.35 then leaf[1] else leaf[4], if t < 0.35 then 0.6 else (t - 0.35) * 0.8),
-			Enum.Material.Grass
-		)
-		-- Sphere mesh keeps the broad, flattened shape (Ball parts snap to a sphere).
-		local canopy = Instance.new("SpecialMesh")
-		canopy.MeshType = Enum.MeshType.Sphere
-		canopy.Parent = b
-		if rich and i <= 5 then
-			local tip = branch * cf(0, height, reach)
+		local hue = if t < 0.44 then shadow:Lerp(shade, t / 0.44) else shade:Lerp(light, (t - 0.44) * 1.58)
+		fan(p, f, v(d * 1.14, d * (0.44 + 0.1 * t), d * 0.86), hue)
+		if rich and (if garden then i % 2 == 0 else i == 4) then
+			-- Smaller outer lobes break up the round silhouette without a mesh asset.
 			for _, side in { -1, 1 } do
-				local tuft = tip * cf(side * d * 0.19, d * 0.13, d * 0.26) * rot(0.23, side * 0.48, 0.12)
-				wedge(
-					p,
-					tuft,
-					v(d * 0.36, d * 0.22, d * 0.52),
-					shade:Lerp(leaf[4], 0.25 + 0.07 * i),
-					Enum.Material.Grass
-				)
+				local offset = f
+					* cf(d * 0.31 * side, d * (0.16 + side * 0.049), d * 0.13)
+					* rot(0.14, side * 0.7, -0.13 * side)
+				fan(p, offset, v(d * 0.67, d * 0.27, d * 0.45), hue:Lerp(light, 0.49 + side * 0.21))
 			end
 		end
 	end
 end
+
 function Flora.tree(p: Instance, o: CFrame, height: number, shade: Color3, span: number?)
 	local f = o * rot(0, height, 0)
 	local top = f * v(1.6, height, 0)
@@ -81,6 +83,20 @@ local function oval(parent: Instance, name: string, f: CFrame, size: Vector3, co
 	mesh.Parent = b
 end
 
+-- The original solid stem stays in the same position; only the cap is ornamental.
+function Flora.mushroom(p: Instance, o: CFrame, seed: number)
+	local tint = if seed % 3 == 0 then rgb(13, 157, 154) else rgb(80, 169, 94)
+	local f = o * rot(0, seed, 0.12 * math.sin(seed))
+	oval(p, "MushroomCap", f * cf(0, 1, 0), v(10.7, 4.8, 10.7), tint)
+	local skirt = drum(p, f * cf(0, -0.23, 0), 9.2, 0.37, rgb(146, 251, 184), neon)
+	skirt.Transparency = 0.18
+	drum(p, f * cf(0, -0.64, 0), 6.4, 0.47, rgb(223, 202, 151), Enum.Material.Wood)
+	for i = 0, 5 do
+		local q = f * rot(0, 1.047 * i, 0) * cf(0, 2.85, 3.2) * rot(0.39, 0, 0)
+		oval(p, "Spot", q, v(1.6, 0.4, 1.28), rgb(218, 243, 156))
+	end
+end
+
 local function twig(p: Instance, start: Vector3, finish: Vector3, seed: number)
 	rod(p, start, finish, 0.16, bark, Enum.Material.Wood)
 	local axis = CFrame.lookAt(start, finish)
@@ -107,9 +123,20 @@ function Flora.arbor(p: Instance)
 		twig(p, start, start + v(2.84, -0.65 + math.sin(i * 1.4) * 0.58, if i % 2 == 0 then -1.6 else 0.6), i)
 	end
 	twig(p, knot, v(-3.2, 13.6, 42.7), 6)
+	-- The foreground bough arches over the lane. Keep the centre and the
+	-- right-hand view to the snow peak clear at player height.
+	local tip = v(-7.3, 15.2, 39.6)
+	rod(p, elbow, tip, 0.45, bark, Enum.Material.Wood)
+	for i = 0, 4 do
+		local joint = elbow:Lerp(tip, i / 4)
+		twig(p, joint, joint + v(2.76, 0.48 + 0.84 * math.sin(i * 1.85), -1.42), i + 2)
+	end
+	twig(p, knot, v(-5.4, 14.83, 39.2), 3)
 	local fork = v(15, 15.2, 39.3)
 	rod(p, v(24, 9.3, 47), fork, 0.65, bark, Enum.Material.Wood)
 	twig(p, fork, v(12.1, 14.35, 39.2), 2)
+	twig(p, fork, v(11.9, 15.15, 37.1), 5)
+	twig(p, fork, v(17.2, 15.25, 40.86), 8)
 	twig(p, fork, v(15.7, 13.5, 37.4), 7)
 	twig(p, fork, v(18.9, 14.4, 36.8), 4)
 	twig(p, fork, v(19.8, 13.4, 39.3), 9)
@@ -218,23 +245,45 @@ local function slope(p: Instance, o: CFrame, w: number, h: number, depth: number
 	end
 end
 
-function Flora.fir(p: Instance, o: CFrame, h: number)
-	rod(p, o.Position, o * v(0, h * 0.8, 0), h * 0.085, bark)
-	for j = 0, 2 do
-		local d = h * (0.55 - 0.105 * j)
-		local layer = o * cf(0, h * (0.36 + j * 0.22), 0) * rot(0, j * 1.5, 0)
-		local green = rgb(31 + j * 12, 76 + j * 14, 69 + j * 5)
-		for _, s in { -1, 1 } do
-			wedge(
+-- Each fan is three pointed boughs, offset by a sixth of a turn from the
+-- next fan. The high corner of a CornerWedge is at (+X,-Z) in local space.
+-- Two fans keep the six foliage parts of the old distant silhouette.
+function Flora.fir(p: Instance, o: CFrame, h: number, frost: boolean?)
+	local seed = math.sin(o.X * 0.71 + o.Z * 0.28)
+	local snowbound = if frost ~= nil then frost else o.Z < -833 and o.Y > 79
+	local rise = if h >= 38 then 3 else 2
+	local span = h * (0.208 + 0.022 * seed)
+	local root = o * rot(0.021 * seed, seed * 2.7, 0.038 * math.cos(o.Z))
+	rod(p, o.Position, root * v(0, h * 0.84, 0), h * 0.076, bark, Enum.Material.Wood)
+	for j = 1, rise do
+		local t = (j - 1) / (rise - 1)
+		local bottom = h * (0.154 + t * 0.356)
+		local length = h * (0.41 + t * 0.08)
+		local w = span * (1.14 - t * 0.45)
+		local tier = root * cf(0, bottom + length / 2, 0) * rot(0, j * 1.047, 0)
+		local low = rgb(24, 78, 65):Lerp(rgb(51, 102, 79), t)
+		local sun = rgb(87, 141, 76):Lerp(rgb(118, 166, 88), t)
+		local cap = snowbound and j == rise
+		for side = 0, 2 do
+			local twist = math.sin(1.91 * side + 3.2 * seed + j)
+			local axis = tier * rot(0, side * math.pi * 2 / 3 + twist * 0.082, 0)
+			local spread = w * (1 + 0.18 * twist)
+			local lift = if cap then 0 else h * 0.048 * twist
+			local light = math.clamp(0.35 + 0.51 * axis.LookVector.X + 0.17 * seed, 0, 1)
+			local tint = if cap then rgb(164, 196, 220):Lerp(rgb(237, 246, 253), light) else low:Lerp(sun, light)
+			local b = part(
 				p,
-				layer * rot(0, s * math.pi / 2, 0) * cf(0, 0, -d * 0.25),
-				v(d * 0.6, h * 0.46, d * 0.5),
-				green,
-				Enum.Material.Grass
+				if cap then "Rime" else "Bough",
+				axis * cf(-0.47 * spread, lift / 2, 0.47 * w),
+				v(spread, length - lift, w),
+				tint,
+				if cap then Enum.Material.Snow else Enum.Material.Grass
 			)
+			b.Shape = Enum.PartType.CornerWedge
 		end
 	end
 end
+
 local function refinery(p: Instance, o: CFrame)
 	local bronze = rgb(158, 90, 54)
 	for i = 0, 3 do
@@ -272,51 +321,238 @@ end
 -- No collisions at the falls or on the old climbing route.
 function Flora.falls(parent: Instance)
 	local p = group(parent, "Cascade")
-	for i = -5, 5 do
-		local z = -96 + i * 1.92
-		local h = 43 + math.sin(i * 1.89)
-		local f = cf(-401.84 + 0.41 * math.cos(i * 1.47), h / 2, z)
-		part(
-			p,
-			"Rush",
-			f * rot(0, 0, -0.021),
-			v(0.55, h, 1.52),
-			if i % 3 == 0 then ivory else rgb(131, 220, 236),
-			Enum.Material.Ice
-		).Transparency =
-			0.44
-		part(
-			p,
-			"Foam",
-			cf(-400.6, 1.1, z) * rot(0.26, i * 1.3, 0.34),
-			v(4.6, 2.4, 3.8),
-			rgb(197, 235, 248),
-			Enum.Material.SmoothPlastic
-		).Transparency =
-			0.24
-		if i % 2 == 0 then
-			local spark = part(p, "Spindrift", f * cf(0.69, math.sin(i) * 7, 0), v(0.07, 8 + i, 0.32), ivory, neon)
-			spark.Transparency = 0.37
+	-- Spring just under the treeline, set back into the cliff. All decoration
+	-- stays outside the centre lane behind the original translucent curtain.
+	local function bank(f: CFrame, w: number, h: number, d: number, tone: Color3, mat: Enum.Material)
+		local stone = part(p, "Waterworn ledge", f, v(w, h, d), tone, mat)
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = stone
+		return stone
+	end
+	local wet = rgb(72, 92, 102)
+	local fern = rgb(111, 149, 62)
+	local pool = rgb(107, 195, 205)
+	local white = rgb(206, 239, 241)
+	local water = bank(cf(-406, 43.48, -96), 11, 1.56, 24, pool, Enum.Material.Ice)
+	water.Transparency = 0.16
+	for _, s in { -1, 1 } do
+		for i = 0, 4 do
+			local h = 52 - 8 * i + 4 * math.sin(1.7 * i + s)
+			local z = -96 + s * (14 + i * 2.35)
+			local base = cf(-406 + 1.86 * i, 0, z) * rot(0.06 * s, 0.27 * math.sin(i + s), -0.09)
+			local tip = base * cf(0, h, 0)
+			local w = 10.4 - 0.75 * i
+			part(
+				p,
+				"Schist",
+				base * cf(0, h * 0.39, 0),
+				v(w, h * 1.14, 8.2),
+				wet:Lerp(rgb(109, 115, 128), i / 5),
+				Enum.Material.Rock
+			)
+			wedge(
+				p,
+				base * cf(w * 0.47, h * 0.33, 0) * rot(0, -math.pi / 2, 0),
+				v(7, h * 0.9, w * 0.93),
+				wet,
+				Enum.Material.Slate
+			)
+			bank(tip * cf(0, -1.98, 0), w * 1.33, 6.6, 10.6, wet, Enum.Material.Rock)
+			bank(tip * cf(0, 0.34, 0), w * 1.22, 2.7, 9.4, fern, Enum.Material.Grass)
+			if i == 1 or i == 4 then
+				Flora.fir(p, cf(tip.Position), 14 + i + s)
+			else
+				Flora.tuft(p, tip * cf(1, 1, 1), 3.7, i + 4, i == 2)
+			end
+			if i < 3 then
+				Flora.vine(p, tip * cf(w * 0.57, 0.7, 0) * rot(0, math.pi / 2, 0), 1.9)
+			end
+		end
+		for j = 0, 4 do
+			local f = cf(-398 + j * 3.1, 1.1, -96 + s * (15.6 + 1.1 * math.sin(j + s))) * rot(-0.15 * s, 0.33 * j, 0.16)
+			local size = if j == 0 then 11 else 4 + 2 * math.cos(j + s) ^ 2
+			bank(f, 7.3, size, 6.4, wet, Enum.Material.Rock)
+			bank(f * cf(0, 0.41 * size, 0), 5.4, size * 0.24, 5.1, fern, Enum.Material.Grass)
+			Flora.tuft(p, f * cf(0, size * 0.46, 0), 2.6, j + 2, j % 2 == 1)
+		end
+	end
+	-- The original see-through curtain stays behind the water. Three curved
+	-- tongues spill off the lip at different depths and broaden into the pool.
+	local function froth(f: CFrame, w: number, h: number, d: number, opacity: number)
+		local foam = bank(f, w, h, d, white, Enum.Material.SmoothPlastic)
+		foam.Name = "Foam"
+		foam.Transparency = 1 - opacity
+		foam.CastShadow = false
+	end
+	local function spill(z: number, width: number, reach: number, drift: number, shade: Color3)
+		-- One continuous untextured beam per channel also works when motion
+		-- is disabled. Local weather only adds the fast highlights and mist.
+		local function knot(pos: Vector3, tangent: Vector3)
+			local node = Instance.new("Attachment")
+			node.CFrame = CFrame.fromMatrix(pos - water.Position, tangent.Unit, -Vector3.zAxis)
+			node.Parent = water
+			return node
+		end
+		local lip = v(-403.58, 44.12, -96 + z)
+		local last = v(-404.1 + reach, -0.4, -96 + z + drift)
+		local sheet = Instance.new("Beam")
+		sheet.Name = "Spring veil"
+		sheet.Attachment0 = knot(lip, v(1, -0.14, 0))
+		sheet.Attachment1 = knot(last, v(reach / 85, -1, 0))
+		sheet.Width0 = width * 1.12
+		sheet.Width1 = width * 1.32
+		sheet.Segments = 14
+		-- Horizontal launch and gravity give a round lip and a steep lower fall.
+		sheet.CurveSize0 = reach / 3
+		sheet.CurveSize1 = 28.6
+		sheet.LightInfluence = 0.56
+		sheet.LightEmission = 0.055
+		sheet.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, white),
+			ColorSequenceKeypoint.new(0.18, shade),
+			ColorSequenceKeypoint.new(0.63, shade:Lerp(rgb(199, 224, 241), 0.38)),
+			ColorSequenceKeypoint.new(1, rgb(232, 249, 255)),
+		})
+		sheet.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.18),
+			NumberSequenceKeypoint.new(0.45, 0.34),
+			NumberSequenceKeypoint.new(1, 0.14),
+		})
+		sheet.Parent = water
+		froth(cf(lip), 2.85, 0.78, width * 1.18, 0.62)
+		for i = -2, 2 do
+			local offset = math.sin(2.23 * i + z)
+			local f = cf(last + v(0.44 + offset, 0.56 + 0.43 * offset, width * i * 0.21))
+			froth(f, 4.4, 1.72 + offset, width * 0.55, 0.7)
+			froth(f * cf(2.46, -0.5, 0.34), 4.2, 0.57, 3.64, 0.53)
+			local wake = f * cf(5.2 + 1.55 * offset, -0.69 - 0.43 * offset, i * 0.64)
+			froth(wake * rot(0, -0.19 * i, 0), 1.46, 0.17, 3.17, 0.57)
+		end
+	end
+	spill(-7.12, 7.3, 5.3, -1.1, rgb(81, 154, 183))
+	spill(-0.9, 10.1, 9.2, 0.73, rgb(98, 189, 207))
+	spill(6.88, 6.4, 6.4, 1.2, rgb(85, 163, 187))
+	-- Split the outside flow with dark, wet rock and trailing vegetation.
+	for index, ledge in { { -8, 34, 7 }, { 9.2, 23, 8.6 }, { -10.5, 10, 11 }, { 10.1, 4, 8 } } do
+		local f = cf(-401.1, ledge[2], -96 + ledge[1]) * rot(0.19 * math.sin(index), 0.34 * index, -0.18)
+		local size = ledge[3]
+		bank(f, size, size * 0.86, size * 0.85, wet, Enum.Material.Slate)
+		bank(f * cf(0.3, size * 0.32, 0), size * 0.78, 1.5, size * 0.72, fern, Enum.Material.Grass)
+		Flora.tuft(p, f * cf(0.32, size * 0.42, 0), 1.95, index + 2, false)
+	end
+end
+
+-- Stone pavers gradually give way to forest dirt. Root flares on the two
+-- gateway trees leave the middle free for the trail and shoulder camera.
+local function greenway(p: Instance)
+	local granite = rgb(126, 127, 116)
+	local rng = Random.new(64931)
+	for i = 0, 11 do
+		for _, s in { -1, 1 } do
+			local x = s * (2.9 + rng:NextNumber(-0.4, 0.4))
+			local f = cf(x, 1.88, -152 - 3.74 * i) * rot(0, rng:NextNumber(-0.09, 0.09), 0)
+			if i < 6 or i % 3 == s + 1 then
+				part(
+					p,
+					"Worn paver",
+					f,
+					v(5.5 - i * 0.15, 0.63, 3.57 - i * 0.048),
+					granite:Lerp(rgb(137, 112, 81), i / 12),
+					Enum.Material.Cobblestone
+				)
+			end
 		end
 	end
 	for _, s in { -1, 1 } do
-		for i = 0, 5 do
-			local base = cf(-403 + i * 3.3, 1, -96 + s * (14 + i * 1.5))
-			local h = if i < 2 then 26 - i * 9 else 4 + math.sin(i) * 1.3
-			part(
-				p,
-				"Boulder",
-				base * cf(0, h * 0.35, 0) * rot(0.14, i * 1.7, -0.12),
-				v(6.6, h, 7.8),
-				rgb(79, 98, 102),
-				Enum.Material.Slate
-			)
-			Flora.tuft(p, base * cf(1, h * 0.81, 0), 2.86, i + 2, i % 2 == 0)
+		local f = cf(17 * s, 1.53, if s == 1 then -187 else -171)
+		local base = f * cf(0, 1, 0)
+		local elbow = f * cf(-s * 2, 11, 0)
+		local head = elbow * cf(-s * 4, 9, -2)
+		rod(p, base.Position, elbow.Position, 4.2, bark, Enum.Material.Wood)
+		rod(p, elbow.Position, head.Position, 2.85, bark, Enum.Material.Wood)
+		for j = 0, 5 do
+			local f2 = f * rot(0, j * math.pi / 3, 0)
+			rod(p, f2 * v(0, 6, 0), f2 * v(0, 1.4, 4.5), 1.7, bark, Enum.Material.Wood)
+			rod(p, f2 * v(0, 1.4, 4.5), f2 * v(0, -0.2, 8.5), 1.1, bark, Enum.Material.Wood)
+			local stem = f2 * cf(0, 0.55, 5)
+			Flora.tuft(p, stem, 2.9, j, j % 2 == 0)
+		end
+		local leafTip = head * v(-s * 8, 1.4, -3)
+		rod(p, head.Position, leafTip, 1.35, bark, Enum.Material.Wood)
+		Flora.crown(p, head * cf(0, 3, 0), 17, leaf[3], true)
+		Flora.crown(p, cf(leafTip), 11, leaf[2], false)
+		for j = 0, 3 do
+			local a = head.Position:Lerp(leafTip, 0.18 + j * 0.19)
+			twig(p, a, a + v(-s, 0.52, 4), j)
+		end
+		for j = 0, 8 do
+			local z = -212 - j * 15
+			local edge = cf(s * (7.6 + 1.6 * math.cos(j)), 2.1, z)
+			for k = 0, 2 do
+				local bed = edge * cf(s * rng:NextNumber(0, 2.5), -0.18, 3 * k)
+				local height = rng:NextNumber(0.75, 2)
+				local body = bed * rot(0.15, j * 0.22, 0.27)
+				part(p, "Stone", body, v(3, height, 3.2), granite, Enum.Material.Rock)
+				part(p, "Moss cap", body * cf(0, height / 2, 0), v(3, 0.29, 3.2), leaf[2 + j % 2], Enum.Material.Grass)
+			end
+			if j % 2 == 0 then
+				Flora.tuft(p, edge * cf(0, 0.6, 2), 1.83, j, true)
+			end
+		end
+	end
+	local deck = cf(0, 0.81, -382)
+	for j = -8, 8 do
+		part(
+			p,
+			"Plank",
+			deck * cf(0, 0, j * 2.08),
+			v(13.6, 0.13, 2.01),
+			if j % 3 == 0 then rgb(153, 101, 61) else rgb(130, 87, 56),
+			Enum.Material.Wood
+		)
+	end
+end
+
+-- Low reed beds and broken foam lines mark the water level at the bridge.
+-- The two fords, the mill wheel and the entire centre channel stay open.
+local function riverMargin(p: Instance)
+	local rng = Random.new(9604)
+	local ripple = rgb(179, 226, 228)
+	for _, side in { -1, 1 } do
+		for i, x in { -166, -116, -98, -54, -35, -18, 21, 34, 72, 95, 172, 211 } do
+			local root = cf(x + 2 * math.cos(i * 2), -1.6, -382 + side * 9.2)
+			local toward = if side > 0 then math.pi else 0
+			local bank = root * rot(0, toward, 0)
+			local ledge = bank * cf(0, 0, -0.6) * rot(0.23, rng:NextNumber(-0.3, 0.3), 0.17)
+			part(p, "Waterline", ledge, v(rng:NextNumber(5, 9), 3.7, 4.2), rgb(83, 95, 89), Enum.Material.Rock)
+			local tip = bank * cf(2, 0.3, 1)
+			for j = -1, 1 do
+				local stem = tip * cf(j * 0.68, 0, rng:NextNumber(-0.7, 0.5))
+				local endPoint = stem * v(0.35 * j, rng:NextNumber(2.3, 4.8), 0.4)
+				rod(p, stem.Position, endPoint, 0.13, leaf[2], Enum.Material.Grass)
+				oval(p, "Reed", cf(endPoint) * rot(0.13, 0, -0.11 * j), v(0.36, 1.42, 0.36), rgb(177, 106, 56))
+			end
+			for j = 0, 1 do
+				local foam = part(
+					p,
+					"Eddy",
+					bank * cf(-1 + j * 2, 0.23, 1.5 + j * 0.79) * rot(0, 0.16 - j * 0.28, 0),
+					v(6.7 - j * 2, 0.19, 0.53),
+					ripple,
+					Enum.Material.Ice
+				)
+				foam.Shape = Enum.PartType.Cylinder
+				foam.Transparency = 0.31 + 0.18 * j
+				foam.CastShadow = false
+			end
 		end
 	end
 end
 function Flora.trail(paths: Instance)
+	riverMargin(group(paths, "Reed beds"))
 	local p = group(paths, "Survey Trail")
+	greenway(p)
 	for _, s in { -1, 1 } do
 		local rail = cf(s * 6.92, 2.64, -382)
 		part(p, "Rail", rail, v(0.42, 0.44, 36), bark, Enum.Material.Wood)
@@ -352,95 +588,6 @@ function Flora.trail(paths: Instance)
 	end
 end
 
-function Flora.horizon(world: Instance)
-	local p = group(world, "NorthernRange")
-	for i = -4, 4 do
-		local h = if i == 2 then 360 else 145 + math.abs(math.sin(i * 1.73)) * 98
-		local f = cf(i * 85, 50, -651)
-		slope(p, f, if i == 2 then 216 else 146, h, 12, rgb(88, 123, 168), 0.38)
-		slope(p, f * cf(-26, 0, 9), 98, h * 0.8, 9, rgb(87, 124, 164), 0.32)
-		slope(p, f * cf(15, 0, 16), 96, h * 0.64, 6, rgb(74, 109, 136), 0.14)
-		for j = 0, 3 do
-			local y = 70 + math.sin(i * 1.87 + j * 0.64) * 28
-			local base = f * cf(j * 22 - 34, y * 0.5, 24)
-			part(p, "Foothill", base * rot(0.02, 0.07, 0.07), v(31, y, 12), rgb(74, 114, 80), Enum.Material.Rock)
-			Flora.fir(p, base * cf(0, y * 0.5 - 5, 0), 28 + 7 * math.cos(j * i))
-		end
-	end
-	-- Snow shelves interrupt the straight edges of the peak. The falls descend to
-	-- the rock boundary, behind the playable forest and in front of the ridge path.
-	for i = -3, 3 do
-		local f = cf(184 + i * 25, 145, -636)
-		local h = 218 - math.abs(i) * 23 + 12 * math.sin(1.65 * i)
-		slope(p, f, 76, h, 6, rgb(97, 129, 169), 0.27 + 0.06 * math.cos(1.4 * i))
-	end
-	for i = 0, 6 do
-		local h = 105 + 8 * math.cos(i * 1.6)
-		local flow = cf(205 + i * 6, 71 + h * 0.5, -620) * rot(0, 0, 0.024 * math.sin(i))
-		part(
-			p,
-			"Waterfall",
-			flow,
-			v(8, h, 3),
-			if i % 2 == 0 then rgb(115, 192, 226) else rgb(168, 222, 247),
-			Enum.Material.Ice
-		)
-		part(p, "Spray", flow * cf(-2, 0, 1.61), v(0.76, h, 0.4), ivory, neon).Transparency = 0.36
-	end
-	-- Broken snowfields and buttresses in front of the distant ridgeline.
-	for i = -6, 6 do
-		local h = 210 - 12 * math.abs(i) + 18 * math.cos(i * 2.7)
-		local f = cf(159 + 23 * i, 110, -629) * rot(0, 0, i * -0.048)
-		slope(p, f, 38, h, 5, rgb(82, 109, 151), 0.17 + 0.12 * math.sin(1.7 * i))
-		local lip = f * cf(-4, h * 0.58, 3) * rot(0, 0, 0.22 * math.sin(i))
-		wedge(p, lip * rot(0, 1.57, 0), v(1.5, 15, 51), rgb(209, 226, 242), Enum.Material.Snow)
-	end
-	local summit = cf(170, 409, -651)
-	drum(p, summit * cf(0, 12, 0), 12, 30, steel, metal)
-	drum(p, summit * cf(0, 28, 0), 2, 42, aqua, neon)
-	A.rim(p, summit * cf(0, 20, 0), 26, 1, 1, 16, aqua, neon)
-	-- Visible frontier installations above the passes. Real routes wind around the cliffs.
-	for _, s in { -1, 1 } do
-		local f = cf(s * 329, 62, -646)
-		for i = -3, 3 do
-			local h = (if s < 0 then 171 else 132) + math.cos(i * 2.7) * 11
-			local foot = f * cf(i * 32, h * 0.5, 0)
-			part(
-				p,
-				"Terrace",
-				foot * rot(0.05, 0.06, 0.05),
-				v(38, h, 21),
-				if s < 0 then rgb(154, 105, 80) else rgb(122, 94, 155),
-				Enum.Material.Rock
-			)
-			part(
-				p,
-				"Lip",
-				foot * cf(0, h * 0.5, 0),
-				v(39, 7, 23),
-				if s < 0 then rgb(102, 132, 73) else rgb(142, 102, 178),
-				Enum.Material.Slate
-			)
-		end
-	end
-	refinery(p, cf(-395, 230, -646))
-	refinery(p, cf(-329, 232, -633) * rot(0, -0.24, 0))
-	geode(p, cf(260, 193, -646))
-	-- Side ridges are in the same compass direction as the playable tiers.
-	for _, s in { -1, 1 } do
-		for i = 0, 8 do
-			local z = -490 + i * 65
-			if (i ~= 6 or s > 0) and (i ~= 0 or s < 0) then
-				local f = cf(437 * s, 45, z) * rot(0, -s * math.pi / 2, 0)
-				local height = 65 + 47 * math.sin(i * 2.1) ^ 2
-				slope(p, f, 104, height, 17, rgb(84, 101, 108), 0)
-				if i % 2 == 0 then
-					Flora.fir(p, f * cf(-22, height * 0.48, 6), 29)
-				end
-			end
-		end
-	end
-end
 Flora.peak = slope
 Flora.geode = geode
 Flora.refinery = refinery

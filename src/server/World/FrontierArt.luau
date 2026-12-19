@@ -15,6 +15,7 @@ local Art = {}
 -- Taper the tall prisms with two facets and carry their colour down into the rock.
 function Art.gem(p: Instance, crystal: BasePart)
 	local o = crystal.CFrame
+	local frost = crystal.Name == "GiantCrystal"
 	local d = crystal.Size.X
 	local h = crystal.Size.Y
 	for _, s in { -1, 1 } do
@@ -27,7 +28,14 @@ function Art.gem(p: Instance, crystal: BasePart)
 			Enum.Material.Glass
 		)
 	end
-	part(p, "Facet", o * cf(d * 0.34, h * 0.08, d * 0.51), v(d * 0.08, h * 0.8, 0.09), iris, neon)
+	part(
+		p,
+		"Facet",
+		o * cf(d * 0.34, h * 0.08, d * 0.51),
+		v(d * 0.08, h * 0.8, 0.09),
+		if frost then aqua else iris,
+		neon
+	)
 	if d > 2.5 then
 		local base = o * cf(0, 1.5 - h / 2, 0)
 		for _, s in { -1, 1 } do
@@ -36,7 +44,7 @@ function Art.gem(p: Instance, crystal: BasePart)
 				"Shard",
 				base * cf(s * d * 0.57, 0, 0) * rot(0, 0, -s * 0.53),
 				v(d * 0.46, d * 1.85, d * 0.52),
-				purple,
+				if frost then crystal.Color else purple,
 				Enum.Material.Glass
 			)
 		end
@@ -90,7 +98,7 @@ end
 
 function Art.foundry(parent: Instance, y: number)
 	local p = group(parent, "Oxide Works")
-	local a, b = v(620, y + 62, -290), v(780, y + 62, -370)
+	local a, b = v(-620, y + 62, -290), v(-780, y + 62, -370)
 	local truss = CFrame.lookAt((a + b) * 0.5, b)
 	local length = (b - a).Magnitude
 	for _, side in { -1, 1 } do
@@ -128,10 +136,10 @@ function Art.foundry(parent: Instance, y: number)
 	end
 	-- Put the far installations on the north and east perimeter instead of the combat floor.
 	-- The perimeter cliff is around 30 studs tall. Raise the broken factory above it.
-	part(p, "FactoryFooting", cf(798, y + 11, -710), v(190, 23, 14), rgb(86, 68, 67), Enum.Material.Rock)
-	mill(p, cf(798, y + 22, -710))
-	Flora.refinery(p, cf(593, y + 25, -722))
-	Flora.refinery(p, cf(927, y + 24, -432) * rot(0, -math.pi / 2, 0))
+	part(p, "FactoryFooting", cf(-798, y + 11, -710), v(190, 23, 14), rgb(86, 68, 67), Enum.Material.Rock)
+	mill(p, cf(-798, y + 22, -710))
+	Flora.refinery(p, cf(-593, y + 25, -722))
+	Flora.refinery(p, cf(-927, y + 24, -432) * rot(0, math.pi / 2, 0))
 end
 
 function Art.expanse(parent: Instance, y: number)
@@ -139,7 +147,7 @@ function Art.expanse(parent: Instance, y: number)
 	-- Arch and eroded lip on the outer canyon wall, away from the floor and research bridges.
 	for i = 0, 13 do
 		local h = 57 + 24 * math.cos(i * 1.77)
-		local f = cf(-929, y - 6, -668 + i * 53) * rot(0, math.pi / 2, 0)
+		local f = cf(929, y - 6, -668 + i * 53) * rot(0, -math.pi / 2, 0)
 		part(
 			p,
 			"Escarpment",
@@ -149,11 +157,11 @@ function Art.expanse(parent: Instance, y: number)
 			Enum.Material.Rock
 		)
 		part(p, "Strata", f * cf(0, h - 4, 0), v(59, 5, 17), purple, Enum.Material.Slate)
-		if i % 3 == 1 then
+		if i == 2 or i == 9 then
 			Flora.geode(p, f * cf(-42, h - 7, 0))
 		end
 	end
-	for _, x in { -810, -652 } do
+	for _, x in { 810, 652 } do
 		local f = cf(x, y, -712)
 		for _, s in { -1, 1 } do
 			part(p, "Vault", f * cf(s * 49, 47, 0) * rot(0, 0, s * 0.09), v(21, 101, 15), purple, Enum.Material.Slate)
@@ -164,7 +172,7 @@ function Art.expanse(parent: Instance, y: number)
 	end
 	-- Faceted spurs and hanging shards frame the two natural arches.
 	for i = 0, 7 do
-		local t = cf(-867 + i * 38, y + 12, -703) * rot(0, 0.22, 0.49 * math.sin(1.85 * i))
+		local t = cf(867 - i * 38, y + 12, -703) * rot(0, 0.22, 0.49 * math.sin(1.85 * i))
 		local h = 26 + 13 * math.cos(1.63 * i)
 		local spike = part(
 			p,
@@ -176,7 +184,7 @@ function Art.expanse(parent: Instance, y: number)
 		)
 		Art.gem(p, spike)
 	end
-	for _, x in { -810, -652 } do
+	for _, x in { 810, 652 } do
 		for j = -2, 2 do
 			local tip = cf(x + 7 * j, y + 103, -703) * rot(0.13, j, 0.08 * j)
 			local h = 10 + 8 * math.cos(j * 2.7)
@@ -184,10 +192,10 @@ function Art.expanse(parent: Instance, y: number)
 			A.wedge(p, tip * cf(0, -h - 3, 0) * rot(math.pi, 0, 0), v(3.9, 6.1, 3.8), iris, neon)
 		end
 	end
-	Flora.geode(p, cf(-903, y, -706))
-	Flora.geode(p, cf(-926, y, -381) * rot(0, -math.pi / 2, 0))
+	Flora.geode(p, cf(764, y, -706))
+	Flora.geode(p, cf(926, y, -381) * rot(0, math.pi / 2, 0))
 	for i = 0, 5 do
-		local f = cf(-825 + i * 46, y + 6, -705)
+		local f = cf(825 - i * 46, y + 6, -705)
 		local h = 39 + 23 * math.sin(1.7 * i)
 		part(p, "Basalt", f * cf(0, h / 2 - 5, 0) * rot(0, 0.05, 0.04), v(48, h, 14), purple, Enum.Material.Rock)
 		part(p, "Shelf", f * cf(0, h - 4, 0), v(51, 5, 16), rgb(158, 105, 205), Enum.Material.Slate)
@@ -249,26 +257,12 @@ end
 function Art.summit(parent: Instance, top: number)
 	local p = group(parent, "Polar Observatory")
 	for i = -5, 5 do
-		local h = if i == 0 then 237 else 112 + 65 * math.cos(1.6 * i) ^ 2
 		local f = cf(i * 76, top, -1284)
-		Flora.peak(p, f, 137, h, 32, rgb(106, 137, 167), 0.49)
-		Flora.peak(p, f * cf(-24, 0, 18), 79, h * 0.71, 12, rgb(77, 102, 135), 0.24)
 		for j = 0, 1 do
 			Flora.fir(p, f * cf(j * 37, 9, 25), 25 + 14 * math.cos(i * 0.65 + j) ^ 2)
 		end
 	end
 	station(p, cf(166, top + 10, -1268))
-	local peak = cf(0, top + 234, -1284)
-	drum(p, peak, 22, 18, slate, metal)
-	drum(p, peak * cf(0, 16, 0), 5, 36, ivory, metal)
-	A.rim(p, peak * cf(0, 15, 0), 26, 1.4, 1.45, 20, aqua, neon)
-	for _, s in { -1, 1 } do
-		local x = if s < 0 then -575 else 417
-		for j = 0, 4 do
-			local f = cf(x, top - 32, -900 - j * 72) * rot(0, s * math.pi / 2, 0)
-			Flora.peak(p, f, 90, 116 + 47 * math.sin(j * 1.6), 13, rgb(102, 131, 162), 0.38)
-		end
-	end
 end
 
 function Art.gate(parent: Instance, o: CFrame, width: number, tier: number)

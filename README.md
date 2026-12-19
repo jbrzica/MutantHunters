@@ -2,7 +2,22 @@
 
 **A co-op creature collecting RPG built with Luau, Roblox Studio and Rojo.** A server supports up to 16 hunters, each with a personal laboratory. The world, outfits and 28 species are built from code when the session starts.
 
-![In-game view from the research campus, facing the helix, labs, arena and the mountains](docs/campus.jpg)
+![Frostveil in Roblox Studio. The research campus faces the DNA tower, the arena and the snowy summit.](docs/frostveil/hub.jpg)
+
+<details>
+<summary>Explore Frostveil · valley and waterfall screenshots</summary>
+
+From the campus, the Foundry rises above the trees to the west. Follow the northern ridge east to the crystal terraces, then climb the switchbacks to the observatory.
+
+![The Foundry, snowy observatory and crystal terraces seen from above the campus](docs/frostveil/valley.jpg)
+
+At the western waterfall, three streams split around the rocks. Reduced Motion keeps the water visible while disabling the moving highlights and mist.
+
+![The western forest waterfall and its pool](docs/frostveil/falls.jpg)
+
+[Previous campus view](docs/campus.jpg)
+
+</details>
 
 Leave the research campus, recover capsules in four biomes and bring them back to your scientists. Each creature can earn income, evolve through three stages and join your team. The open world is cooperative. Players can compete in a separate turn-based arena by opting in.
 
