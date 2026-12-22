@@ -428,7 +428,85 @@ local function arboretum(parent: Instance)
 	end
 end
 
+-- Use the planted beds as plinths. The centre of each lane stays clear.
+local function conservatory(parent: Instance)
+	local p = group(parent, "Glasshouse walk")
+	local mist = rgb(162, 226, 217)
+	local coral = rgb(245, 97, 111)
+	local jade = rgb(42, 123, 88)
+	local lime = rgb(176, 216, 81)
+	local function leaf(o: CFrame, w: number, h: number, tone: Color3)
+		local blade = part(p, "Blade", o * cf(0, h * 0.5, 0), v(w, h, w * 0.41), tone, Enum.Material.SmoothPlastic)
+		local m = Instance.new("SpecialMesh")
+		m.MeshType = Enum.MeshType.Sphere
+		m.Parent = blade
+	end
+	local function vitrine(at: CFrame, kind: number)
+		local ink = if kind == 1 then coral elseif kind == 2 then aqua else gold
+		A.drum(p, at * cf(0, 0.84, 0), 3.64, 1.66, slate, metal)
+		A.drum(p, at * cf(0, 1.7, 0), 3.92, 0.21, ivory, metal)
+		A.drum(p, at * cf(0, 1.86, 0), 3.74, 0.09, ink, neon)
+		local base = at * cf(0, 1.96, 0)
+		local glass = A.drum(p, base * cf(0, 1.92, 0), 3.62, 3.8, mist, Enum.Material.SmoothPlastic)
+		glass.Transparency = 0.81
+		local lid = part(p, "Dome", base * cf(0, 3.82, 0), v(3.62, 3.62, 3.62), mist, Enum.Material.SmoothPlastic)
+		lid.Shape = Enum.PartType.Ball
+		lid.Transparency = 0.8
+		A.drum(p, base * cf(0, 3.85, 0), 3.77, 0.14, steel, metal)
+		A.drum(p, base * cf(0, 5.55, 0), 1.31, 0.12, ink, neon)
+		for i = 0, 5 do
+			local root = base * rot(0, i * math.pi / 3, 0)
+			if i % 2 == 0 then
+				part(p, "Spine", root * cf(0, 1.9, 1.8), v(0.11, 4, 0.13), steel, metal)
+			end
+			leaf(root * rot(0, 0, 0.8 + 0.16 * (i % 2)), 0.67, 1.86, if i % 2 == 0 then jade else lime)
+		end
+		if kind == 1 then
+			rod(p, base.Position, (base * cf(0, 3.2, 0)).Position, 0.17, jade, metal)
+			for i = 0, 5 do
+				leaf(
+					base * cf(0, 3.12, 0) * rot(0, i * math.pi / 3, 1.1),
+					0.97,
+					1.51,
+					if i % 2 == 0 then coral else rgb(255, 154, 151)
+				)
+			end
+			leaf(base * cf(0, 3.22, 0), 0.9, 1.13, gold)
+		elseif kind == 2 then
+			for i = -1, 1 do
+				local f = base * cf(i * 0.61, 0, 0) * rot(0, 0, -0.23 * i)
+				local h = if i == 0 then 4.12 else 2.67
+				leaf(f, 1.08, h, jade)
+				leaf(f * cf(0, h - 0.18, 0), 0.49, 0.51, coral)
+			end
+		else
+			for i = 0, 7 do
+				local f = base * cf(0, 0.34 * i, 0) * rot(0, i * 2.39, 1 - i * 0.064)
+				leaf(f, 0.82, 1.86, if i % 2 == 0 then lime else jade)
+			end
+		end
+	end
+	vitrine(cf(-13.65, 1.71, 44.6), 1)
+	vitrine(cf(13.65, 1.71, 44.6), 2)
+	vitrine(cf(-13, 1.71, -10), 3)
+	vitrine(cf(13, 1.71, -10), 1)
+	-- Folded pennants echo the orange port and teal field stations.
+	for _, s in { -1, 1 } do
+		local ink = if s < 0 then rgb(242, 119, 50) else rgb(31, 157, 153)
+		local root = cf(12.12 * s, 0, 37)
+		part(p, "Mast", root * cf(0, 7.77, 0), v(0.22, 10, 0.22), steel, metal)
+		part(p, "Crossbar", root * cf(1.51 * s, 12.53, 0), v(3.5, 0.18, 0.26), ivory, metal)
+		for i = 1, 3 do
+			local flag = root * cf(i * 0.78 * s, 9.82, 0.12 * math.sin(1.9 * i)) * rot(0, 0.17 * math.sin(i * 2), 0)
+			part(p, "Banner", flag, v(0.84, 3.78 + 0.32 * i, 0.12), ink, Enum.Material.Fabric)
+			part(p, "Stripe", flag * cf(0, -1.47, 0), v(0.85, 0.27, 0.16), ivory, metal)
+			part(p, "Claw", flag * cf(0, 0.51, 0.11) * rot(0, 0, -0.24), v(0.24, 2.1 - 0.23 * i, 0.08), ivory, metal)
+		end
+	end
+end
+
 function Grounds.plant(parent: Instance)
+	conservatory(parent)
 	compass(parent)
 	arboretum(parent)
 	Grounds.perimeter(parent)

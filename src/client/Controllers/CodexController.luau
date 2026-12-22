@@ -116,6 +116,7 @@ local function refreshDetail()
 	showPreview(entry.SpeciesId, entry.Discovered)
 end
 
+local filter = 1
 local function redrawIndex()
 	UIKit.clearList(grid)
 	local snapshot = ClientState.Snapshot
@@ -123,13 +124,22 @@ local function redrawIndex()
 		return
 	end
 	local found, total = 0, 0
+	if selected then
+		local current = entryFor(selected)
+		if not current or filter == 3 and current.Discovered or filter == 2 and not current.Discovered then
+			selected = nil
+		end
+	end
 	local firstVisible: string? = nil
 	for order, entry in snapshot.Index do
 		local secret = entry.Origin == "Exiled" and not entry.Discovered
 		total += if secret then 0 else 1
 		found += if entry.Discovered then 1 else 0
-		if not secret then
+		if
+			not secret and (filter == 1 or (filter == 2 and entry.Discovered) or (filter == 3 and not entry.Discovered))
+		then
 			firstVisible = firstVisible or entry.SpeciesId
+			selected = selected or firstVisible
 			local button = UIKit.button({
 				Size = UDim2.fromScale(0.31, 0.1),
 				LayoutOrder = order,
@@ -156,7 +166,16 @@ local function redrawIndex()
 	discovery.Size = UDim2.fromScale(found / math.max(1, total), 1)
 	grid:SetAttribute("Progress", progressLabel.Text)
 	selected = selected or firstVisible
-	refreshDetail()
+	if not firstVisible then
+		viewport.Visible = false
+		for _, b in stageButtons do
+			b.Visible = false
+		end
+		detail.Text = if filter == 2 then "Research a capsule to discover a species." else "No entries in this filter."
+	else
+		viewport.Visible = true
+		refreshDetail()
+	end
 end
 
 local function bossName(bossKey: string?): string
@@ -272,7 +291,30 @@ local function build(screen: ScreenGui)
 		Parent = body,
 	})
 	grid = Instance.new("ScrollingFrame")
-	grid.Size = UDim2.fromScale(0.52, 1)
+	grid.Size = UDim2.new(0.52, 0, 1, -37)
+	grid.Position = UDim2.fromOffset(0, 37)
+	local filters: { TextButton } = {}
+	for i, label in { "All", "Found", "Missing" } do
+		local b = UIKit.button({
+			Name = "Filter" .. i,
+			Size = UDim2.new(0.17, -4, 0, 31),
+			Position = UDim2.fromScale((i - 1) * 0.17, 0),
+			Text = label,
+			MaxTextSize = 13,
+			Parent = indexPage,
+		}, function()
+			filter = i
+			selected = nil
+			previewStage = 1
+			grid.CanvasPosition = Vector2.zero
+			for j, button in filters do
+				UIKit.tab(button, i == j)
+			end
+			redrawIndex()
+		end)
+		filters[i] = b
+		UIKit.tab(b, filter == i)
+	end
 	grid.BackgroundTransparency = 1
 	grid.BorderSizePixel = 0
 	grid.ScrollBarThickness = 4

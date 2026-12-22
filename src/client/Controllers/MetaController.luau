@@ -209,7 +209,8 @@ local function buildSettings(screen: ScreenGui)
 			UIKit.button({
 				Size = UDim2.fromScale(0.23, 0.16),
 				Position = y + UDim2.fromScale(0.52 + (j - 1) * 0.25, 0),
-				Text = if delta < 0 then "-" else "+",
+				Text = if delta < 0 then "− 10%" else "+ 10%",
+				MaxTextSize = 15,
 				BackgroundColor3 = C.PanelLight,
 				Parent = body,
 			}, function()
@@ -282,7 +283,31 @@ local function buildStore(screen: ScreenGui)
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "Offers"
 	list.ScrollBarImageColor3 = C.Yellow
-	list.Size = UDim2.fromScale(1, 0.86)
+	list.Size = UDim2.new(1, 0, 0.86, -38)
+	list.Position = UDim2.fromOffset(0, 38)
+	local tabs: { TextButton } = {}
+	for i, label in { "All offers", "Boosts", "Passes" } do
+		local b = UIKit.button({
+			Name = "Offers" .. i,
+			Text = label,
+			Size = UDim2.new(1 / 3, -6, 0, 32),
+			Position = UDim2.fromScale((i - 1) / 3, 0),
+			MaxTextSize = 14,
+			Parent = body,
+		}, function()
+			for j, t in tabs do
+				UIKit.tab(t, i == j)
+			end
+			for _, card in list:GetChildren() do
+				if card:IsA("Frame") then
+					card.Visible = i == 1 or card:GetAttribute("Group") == i
+				end
+			end
+			list.CanvasPosition = Vector2.zero
+		end)
+		tabs[i] = b
+		UIKit.tab(b, i == 1)
+	end
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.ScrollBarThickness = 4
@@ -303,6 +328,7 @@ local function buildStore(screen: ScreenGui)
 	list:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 	resize()
 
+	local offerGroup = 2
 	local function item(order: number, title: string, text: string, configured: boolean, onBuy: () -> ()): TextLabel
 		local card = UIKit.frame({
 			Name = "Offer" .. order,
@@ -310,7 +336,8 @@ local function buildStore(screen: ScreenGui)
 			LayoutOrder = order,
 			Parent = list,
 		})
-		UIKit.corner(card, 6)
+		card:SetAttribute("Group", offerGroup)
+		UIKit.corner(card, 9)
 		UIKit.padding(card, 8)
 		UIKit.stroke(card, C.Edge)
 		UIKit.label({
@@ -358,6 +385,7 @@ local function buildStore(screen: ScreenGui)
 			end
 		)
 	end
+	offerGroup = 3
 	for _, key in sortedKeys(MonetizationConfig.Passes) do
 		local pass = MonetizationConfig.Passes[key]
 		order += 1
@@ -450,7 +478,8 @@ local function buildDev(screen: ScreenGui)
 			Size = UDim2.fromScale(0.49, 0.145),
 			Position = UDim2.fromScale(column * 0.51, line * 0.17),
 			Text = entry.Label,
-			BackgroundColor3 = C.Amber,
+			BackgroundColor3 = if entry.Label:find("Mock") then C.PanelLight else C.Amber,
+			TextColor3 = if entry.Label:find("Mock") then C.Text else C.Panel,
 			Parent = body,
 		}, entry.Run)
 	end

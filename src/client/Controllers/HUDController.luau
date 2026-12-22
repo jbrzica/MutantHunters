@@ -255,7 +255,7 @@ local function buildButtons(screen: ScreenGui)
 			Text = item[1],
 			LayoutOrder = i,
 			MaxTextSize = 14,
-			BackgroundColor3 = if i == 5 then C.Blue else C.PanelLight,
+			BackgroundColor3 = if i == 4 then C.Blue else C.PanelLight,
 			Parent = tray,
 		}, function()
 			shut()
@@ -266,6 +266,18 @@ local function buildButtons(screen: ScreenGui)
 			end
 		end)
 	end
+	local function labCount()
+		local data = ClientState.Snapshot
+		if not data or not data.StoredCapsules then
+			return
+		end
+		local count = #data.StoredCapsules
+		local lab = shortcuts[4]
+		local text = if count > 0 then "Lab (" .. count .. ")" else "Lab"
+		items[4][1] = text
+		lab.Text = if badges[4] and badges[4].Visible then "  " .. text else text
+	end
+	ClientState.Changed:Connect(labCount)
 	local function updateShortcuts()
 		local keyboard = Input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 		for i, entry in items do
@@ -293,6 +305,7 @@ local function buildButtons(screen: ScreenGui)
 	end
 	Input:GetPropertyChangedSignal("PreferredInput"):Connect(updateShortcuts)
 	updateShortcuts()
+	labCount()
 end
 
 local NOTIFY_COLORS = { Info = C.PanelLight, Success = C.Green, Warning = C.Yellow, Error = C.Red }

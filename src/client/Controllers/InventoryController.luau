@@ -52,6 +52,8 @@ local TITLES = {
 }
 
 local pages: { [string]: { string } } = {
+	Scientists = { "Overview", "Queue", "Staff", "Income" },
+	Mutants = { "All", "Team", "In lab", "Favorites" },
 	Gear = { "Backpacks", "Carriers", "Enchants", "Progress" },
 	Shop = { "Weapons", "Armor", "Supplies", "Loot" },
 }
@@ -292,7 +294,21 @@ local function drawMutants(s: any)
 	)
 
 	-- Team first, then lab, then storage (the server already sorts by lab + income).
-	local ordered = table.clone(s.Mutants)
+	local ordered: { any } = {}
+	for _, m in s.Mutants do
+		if
+			category == 1
+			or (category == 2 and m.InTeam)
+			or (category == 3 and m.Placed)
+			or (category == 4 and m.Favorite)
+		then
+			table.insert(ordered, m)
+		end
+	end
+	if #ordered == 0 then
+		UIKit.empty(list, 2, "No matching mutants", "Open All to assign a mutant or mark a favorite.")
+		return
+	end
 	table.sort(ordered, function(a: any, b: any): boolean
 		local function group(m: any): number
 			return if m.InTeam then 0 elseif m.Placed then 1 else 2
@@ -386,50 +402,251 @@ local function drawMutants(s: any)
 	end
 end
 
+local redraw: () -> ()
 local function drawScientists(s: any)
-	infoLabel.Text = string.format(
-		"Capsules in storage: %d/%d. Research pauses while you are offline.",
-		#s.StoredCapsules,
-		s.MaxStoredCapsules
-	)
 	local order = 0
 	local function nextOrder(): number
 		order += 1
 		return order
 	end
 
-	local queue = UIKit.label({
-		Size = UDim2.new(1, -8, 0, 35),
-		LayoutOrder = nextOrder(),
-		Text = "Research queue",
-		MaxTextSize = 17,
-		TextColor3 = C.Accent,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Parent = list,
-	})
-	UIKit.meter(queue, #s.StoredCapsules / math.max(1, s.MaxStoredCapsules), C.Accent)
-	if #s.StoredCapsules == 0 then
-		header(nextOrder(), "Find capsules in the Contaminated Forest.")
+	local busy, placed, blocked = 0, 0, 0
+	for _, sci in s.Scientists do
+		if sci.ResearchingCapsuleId then
+			busy += 1
+		end
 	end
-	local now = workspace:GetServerTimeNow()
-	for _, capsule in s.StoredCapsules do
-		local title = string.format("%s capsule (Tier %d)", rarityName(capsule.Rarity), capsule.Tier)
-		local details: string
-		local prefix = ""
-		if capsule.State == "RESEARCHING" and capsule.FinishAt then
-			prefix = "Researching... "
-			details = prefix .. Format.time(capsule.FinishAt - now)
-		elseif capsule.Blocked then
-			details = "Waiting: " .. capsule.Blocked
+	for _, m in s.Mutants do
+		if m.Placed then
+			placed += 1
+		end
+	end
+	for _, cap in s.StoredCapsules do
+		if cap.Blocked then
+			blocked += 1
+		end
+	end
+	infoLabel.Text = string.format(
+		"Staff  %d    •    Capsules  %d    •    Research pauses offline",
+		#s.Scientists,
+		#s.StoredCapsules
+	)
+	local function jump(target: number)
+		category = target
+		list.CanvasPosition = Vector2.zero
+		redraw()
+	end
+	if category == 1 then
+		local band = UIKit.frame({
+			Name = "LabSummary",
+			Size = UDim2.new(1, -8, 0, if compact then 66 else 94),
+			BackgroundTransparency = 1,
+			LayoutOrder = nextOrder(),
+			Parent = list,
+		})
+		local function tile(i: number, title: string, value: string, frac: number, ink: Color3)
+			local card = UIKit.button({
+				Name = "LabPage" .. i,
+				Text = "",
+				BackgroundColor3 = C.PanelLight,
+				Size = UDim2.new(1 / 3, -6, 1, 0),
+				Position = UDim2.fromScale((i - 1) / 3, 0),
+				Parent = band,
+			}, function()
+				jump(i + 1)
+			end)
+			UIKit.stroke(card, C.Edge)
+			UIKit.gradient(card, Color3.new(1, 1, 1), ink:Lerp(Color3.new(1, 1, 1), 0.54), 35)
+			UIKit.label({
+				Text = title,
+				TextColor3 = C.Muted,
+				Size = UDim2.fromScale(1, 0.28),
+				Position = UDim2.fromScale(0, 0.08),
+				MaxTextSize = 13,
+				Parent = card,
+			})
+			UIKit.label({
+				Text = value,
+				TextColor3 = ink,
+				Font = UIKit.Fonts.Title,
+				Size = UDim2.fromScale(1, 0.49),
+				Position = UDim2.fromScale(0, 0.35),
+				MaxTextSize = 31,
+				Parent = card,
+			})
+			UIKit.meter(card, frac, ink)
+		end
+		tile(
+			1,
+			"STORAGE",
+			string.format("%d / %d", #s.StoredCapsules, s.MaxStoredCapsules),
+			#s.StoredCapsules / math.max(1, s.MaxStoredCapsules),
+			C.Accent
+		)
+		tile(
+			2,
+			"BUSY STAFF",
+			string.format("%d / %d", busy, #s.Scientists),
+			busy / math.max(1, #s.Scientists),
+			Color3.fromRGB(155, 191, 255)
+		)
+		tile(
+			3,
+			"COINS / MIN",
+			"+" .. Format.abbreviate(s.IncomePerSecond * 60),
+			placed / math.max(1, s.MutantSlots),
+			C.Yellow
+		)
+		if blocked > 0 then
+			row(nextOrder(), string.format("%d blocked", blocked), C.Yellow, "Check the queue for the reason.", {
+				{
+					Text = "Review",
+					Color = C.Yellow,
+					OnClick = function()
+						jump(2)
+					end,
+				},
+			})
+		elseif #s.StoredCapsules == 0 then
+			row(nextOrder(), "Ready for a sample", C.Text, "Carry a capsule to the glowing intake pad in your lab.", {
+				{
+					Text = "Field Codex",
+					Color = C.Blue,
+					OnClick = function()
+						ClientState.PanelRequested:Fire("Codex")
+					end,
+				},
+			})
 		else
-			details = "Waiting for a free scientist"
+			row(
+				nextOrder(),
+				string.format("Assigned samples   /   %d", busy),
+				C.Text,
+				"Review the queue for countdowns and waiting samples.",
+				{ {
+					Text = "Queue",
+					Color = C.Blue,
+					OnClick = function()
+						jump(2)
+					end,
+				} }
+			)
 		end
-		local label = row(nextOrder(), title, rarityColor(capsule.Rarity), details, {})
-		if capsule.State == "RESEARCHING" and capsule.FinishAt then
-			table.insert(timerLabels, { Label = label, FinishAt = capsule.FinishAt, Prefix = prefix })
+		header(nextOrder(), "Research team")
+		for i, sci in s.Scientists do
+			local busyNow = sci.ResearchingCapsuleId ~= nil
+			row(
+				nextOrder(),
+				string.format("%02d    %s Scientist    /    Lv. %d", i, rarityName(sci.Rarity), sci.Level),
+				if busyNow then C.Accent else C.Text,
+				if busyNow then "Research in progress" else "Idle   •   Ready for a capsule",
+				{ {
+					Text = "Manage",
+					Color = C.Blue,
+					OnClick = function()
+						jump(3)
+					end,
+				} }
+			)
 		end
-	end
+		header(nextOrder(), "Containment")
+		row(
+			nextOrder(),
+			string.format("%d of %d pods occupied", placed, s.MutantSlots),
+			C.Yellow,
+			"Place mutants in your lab to generate coins.",
+			{
+				{
+					Text = "Mutants",
+					Color = C.Blue,
+					OnClick = function()
+						ClientState.PanelRequested:Fire("Mutants")
+					end,
+				},
+			}
+		)
+		return
+	elseif category == 4 then
+		header(
+			nextOrder(),
+			string.format(
+				"+%s coins/min    •    %d/%d pods    •    Offline limit %s",
+				Format.abbreviate(s.IncomePerSecond * 60),
+				placed,
+				s.MutantSlots,
+				Format.time(s.OfflineIncomeCapSeconds or 0)
+			)
+		)
+		row(nextOrder(), "Manage your collection", C.Text, "Place or store mutants in the collection.", {
+			{
+				Text = "Mutants",
+				Color = C.Blue,
+				OnClick = function()
+					ClientState.PanelRequested:Fire("Mutants")
+				end,
+			},
+		})
+		local pods: { [number]: any } = {}
+		for _, m in s.Mutants do
+			if m.Placed and m.Slot then
+				pods[m.Slot] = m
+			end
+		end
+		for i = 1, s.MutantSlots do
+			local m = pods[i]
+			if m then
+				row(
+					nextOrder(),
+					string.format("POD %02d    %s", i, m.StageName or m.Species),
+					rarityColor(m.Rarity),
+					string.format("Lv. %d    •    +%s coins/min", m.Level or 1, Format.abbreviate(m.Income * 60)),
+					{}
+				)
+			else
+				header(nextOrder(), string.format("POD %02d    /    Available", i))
+			end
+		end
+		return
+	elseif category == 2 then
+		local queue = UIKit.label({
+			Size = UDim2.new(1, -8, 0, 35),
+			LayoutOrder = nextOrder(),
+			Text = "Research queue",
+			MaxTextSize = 17,
+			TextColor3 = C.Accent,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = list,
+		})
+		UIKit.meter(queue, #s.StoredCapsules / math.max(1, s.MaxStoredCapsules), C.Accent)
+		if #s.StoredCapsules == 0 then
+			UIKit.empty(
+				list,
+				nextOrder(),
+				"Queue clear",
+				"Find capsules in the Contaminated Forest, then deposit them in your lab."
+			)
+		end
+		local now = workspace:GetServerTimeNow()
+		for _, capsule in s.StoredCapsules do
+			local title = string.format("%s capsule (Tier %d)", rarityName(capsule.Rarity), capsule.Tier)
+			local details: string
+			local prefix = ""
+			if capsule.State == "RESEARCHING" and capsule.FinishAt then
+				prefix = "Researching... "
+				details = prefix .. Format.time(capsule.FinishAt - now)
+			elseif capsule.Blocked then
+				details = "Waiting: " .. capsule.Blocked
+			else
+				details = "Waiting for a free scientist"
+			end
+			local label = row(nextOrder(), title, rarityColor(capsule.Rarity), details, {})
+			if capsule.State == "RESEARCHING" and capsule.FinishAt then
+				table.insert(timerLabels, { Label = label, FinishAt = capsule.FinishAt, Prefix = prefix })
+			end
+		end
 
+		return
+	end
 	header(nextOrder(), "Scientists")
 	for _, sci in s.Scientists do
 		local title = string.format("%s Scientist  Lv %d", rarityName(sci.Rarity), sci.Level)
@@ -551,7 +768,8 @@ local function drawShop(s: any)
 				Parent = bar,
 			}, function()
 				shopShowAll = all
-				ClientState.Changed:Fire(ClientState.Snapshot)
+				list.CanvasPosition = Vector2.zero
+				redraw()
 			end)
 			UIKit.tab(filter, shopShowAll == all)
 		end
@@ -978,17 +1196,18 @@ end
 local DRAWERS: { [string]: (any) -> () } =
 	{ Mutants = drawMutants, Scientists = drawScientists, Shop = drawShop, Gear = drawGear }
 
-local function redraw()
+redraw = function()
 	local name = openPanel
 	local snapshot = ClientState.Snapshot
 	if not name then
 		return
 	end
+	UIKit.emblem(panel, name, C.Accent)
 	titleLabel.Text = TITLES[name] or name
 	wallet.Text = Format.abbreviate(coins()) .. " coins"
 	local labels = pages[name]
 	compact = panel.AbsoluteSize.Y < 360
-	local top = if labels then (if compact then 99 else 108) else 68
+	local top = if labels then (if compact then 105 else 114) else 68
 	infoLabel.Size = UDim2.new(1, 0, 0, if compact and labels then 22 else 30)
 	infoLabel.Position = UDim2.fromOffset(0, 34)
 	list.Position = UDim2.fromOffset(0, top)
@@ -1073,7 +1292,7 @@ local function build()
 	for i = 1, 4 do
 		tabs[i] = UIKit.button({
 			Name = "Category" .. i,
-			Size = UDim2.new(0.25, -5, 0, 34),
+			Size = UDim2.new(0.25, -6, 0, 40),
 			Position = UDim2.new((i - 1) * 0.25, 0, 0, 67),
 			Text = "Category",
 			MaxTextSize = 15,
@@ -1163,7 +1382,9 @@ function InventoryController.Start()
 			task.wait(1)
 			local now = workspace:GetServerTimeNow()
 			for _, entry in timerLabels do
-				entry.Label.Text = entry.Prefix .. Format.time(entry.FinishAt - now)
+				local left = math.max(0, entry.FinishAt - now)
+				entry.Label.Text = entry.Prefix .. Format.time(left)
+				entry.Label.TextColor3 = if left <= 10 then C.Yellow else C.Muted
 			end
 		end
 	end)

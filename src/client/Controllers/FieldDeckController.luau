@@ -23,21 +23,28 @@ local function rankings()
 		bounds.MinSize = Vector2.new(282, 125)
 		bounds.MaxSize = Vector2.new(396, 492)
 	end
+	local sorting = "Level"
+	local draw: () -> ()
+	local headings: { TextButton } = {}
 	for i, label in { "HUNTER", "LEVEL", "COINS" } do
 		local left = if i == 1 then 0 elseif i == 2 then 0.53 else 0.72
 		local width = if i == 1 then 0.51 elseif i == 2 then 0.18 else 0.25
-		UIKit.label({
+		headings[i] = UIKit.button({
+			Name = "Sort" .. i,
 			Position = UDim2.fromScale(left, 0),
-			Size = UDim2.new(width, 0, 0, 19),
+			Size = UDim2.new(width, 0, 0, 30),
 			Text = label,
 			TextColor3 = Color3.fromRGB(163, 202, 214),
 			MaxTextSize = 12,
 			Parent = body,
-		})
+		}, function()
+			sorting = if i == 1 then "Hunter" elseif i == 2 then "Level" else "Coins"
+			draw()
+		end)
 	end
 	local list = Instance.new("ScrollingFrame")
-	list.Size = UDim2.new(1, 0, 1, -26)
-	list.Position = UDim2.fromOffset(0, 25)
+	list.Size = UDim2.new(1, 0, 1, -36)
+	list.Position = UDim2.fromOffset(0, 36)
 	list.BackgroundTransparency = 1
 	list.ScrollBarThickness = 4
 	list.ScrollBarImageColor3 = C.Accent
@@ -49,14 +56,27 @@ local function rankings()
 	layout.Padding = UDim.new(0, 4)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
-	local function draw()
+	draw = function()
+		for i, b in headings do
+			UIKit.tab(
+				b,
+				(i == 1 and sorting == "Hunter") or (i == 2 and sorting == "Level") or (i == 3 and sorting == "Coins")
+			)
+		end
 		UIKit.clearList(list)
 		local rows = Players:GetPlayers()
 		if bounds then
-			bounds.MaxSize = Vector2.new(396, math.clamp(91 + #rows * 42, 133, 492))
+			bounds.MaxSize = Vector2.new(396, math.clamp(103 + #rows * 42, 145, 492))
 		end
 		table.sort(rows, function(a: Player, b: Player)
-			local x, y = tonumber(a:GetAttribute("Level")) or 0, tonumber(b:GetAttribute("Level")) or 0
+			if sorting == "Hunter" then
+				local aName, bName = string.lower(a.DisplayName), string.lower(b.DisplayName)
+				if aName ~= bName then
+					return aName < bName
+				end
+				return a.UserId < b.UserId
+			end
+			local x, y = tonumber(a:GetAttribute(sorting)) or 0, tonumber(b:GetAttribute(sorting)) or 0
 			if x ~= y then
 				return x > y
 			end

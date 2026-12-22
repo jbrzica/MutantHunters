@@ -116,12 +116,15 @@ function Showcase.draw(
 	end
 	aim()
 	view:GetPropertyChangedSignal("AbsoluteSize"):Connect(aim)
+	local function turn(step: number)
+		angle = (angle + step) % (math.pi * 2)
+		host:SetAttribute("Angle", angle)
+		aim()
+	end
 	local rotate = UI.button(
 		{ Name = "Rotate", Size = view.Size, BackgroundTransparency = 1, Text = "", Parent = host, ZIndex = 2 },
 		function()
-			angle = (angle + math.pi / 3) % (math.pi * 2)
-			host:SetAttribute("Angle", angle)
-			aim()
+			turn(math.pi / 3)
 		end
 	)
 	local tag = UI.label({
@@ -133,6 +136,22 @@ function Showcase.draw(
 		Parent = rotate,
 	})
 	tag.ZIndex = 2
+	if not short then
+		for _, dir in { -1, 1 } do
+			UI.button({
+				Name = if dir == 1 then "NextAngle" else "PreviousAngle",
+				Size = UDim2.fromOffset(36, 38),
+				Position = UDim2.new(if dir == 1 then 1 else 0, if dir == 1 then -43 else 7, 0.28, -19),
+				Text = if dir == 1 then ">" else "<",
+				BackgroundColor3 = C.Panel,
+				TextColor3 = C.Accent,
+				Parent = host,
+				ZIndex = 3,
+			}, function()
+				turn(dir * math.pi / 3)
+			end)
+		end
+	end
 	local body = UI.frame({
 		Size = if short then UDim2.fromScale(0.61, 1) else UDim2.fromScale(1, 0.44),
 		Position = if short then UDim2.fromScale(0.39, 0) else UDim2.fromScale(0, 0.56),

@@ -520,10 +520,104 @@ local function canopyDrift(effects: Instance)
 	end
 end
 
+-- A survey dirigible drifts over the eastern ridge. Its full silhouette
+-- is local scenery, with no physics or streamed server assemblies.
+local function airship(effects: Instance)
+	local ship = Instance.new("Model")
+	ship.Name = "Meridian"
+	local cream, orange, navy = rgb(255, 230, 179), rgb(235, 90, 35), rgb(31, 53, 76)
+	local mint = rgb(102, 253, 232)
+	local cf, angles = CFrame.new, CFrame.Angles
+	local function piece(at: CFrame, size: Vector3, tone: Color3, kind: Enum.PartType?)
+		local b = Instance.new("Part")
+		b.Name = "Hull"
+		b.Anchored = true
+		b.CanCollide = false
+		b.CanTouch = false
+		b.CanQuery = false
+		b.CastShadow = false
+		b.Size = size
+		b.CFrame = at
+		b.Color = tone
+		b.Shape = kind or Enum.PartType.Block
+		b.Material = if tone == mint then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		b.Parent = ship
+		return b
+	end
+	local function ellipsoid(
+		x: number,
+		y: number,
+		z: number,
+		length: number,
+		height: number,
+		width: number,
+		tint: Color3
+	)
+		local shell = piece(cf(x, y, z), v(length, height, width), tint)
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = shell
+	end
+	ellipsoid(0, 0, 0, 103, 34, 32, cream)
+	ellipsoid(-31, 0, 0, 47, 27.7, 26, orange)
+	ellipsoid(36, 0, 0, 34, 24, 22.4, orange)
+	-- Rib diameters follow the changing radius of the envelope.
+	for _, x in { -34, -26, 24, 32 } do
+		local d = 34.55 * math.sqrt(1 - (x / 51.5) ^ 2)
+		piece(cf(x, 0, 0), v(1.3, d, d), navy, Enum.PartType.Cylinder)
+	end
+	piece(cf(0, -14, 0), v(63, 3.8, 9), navy)
+	piece(cf(1, -23, 0), v(29, 6, 9), cream)
+	piece(cf(1, -25.9, 0), v(31, 1.3, 10), navy)
+	piece(cf(1, -19.8, 0), v(32, 1, 10.5), orange)
+	piece(cf(15.7, -22, 0), v(0.5, 3.6, 8), mint)
+	for _, s in { -1, 1 } do
+		for i = -2, 2 do
+			piece(cf(1 + 5.25 * i, -22.3, 4.58 * s), v(4.3, 2.8, 0.28), navy)
+			piece(cf(1 + 5.25 * i, -22.3, 4.77 * s), v(3.6, 2.05, 0.1), mint)
+		end
+		for _, j in { -1, 1 } do
+			local a, b = v(22 * j, -12, 8 * s), v(11 * j, -20, 4 * s)
+			piece(CFrame.lookAt((a + b) / 2, b), v(0.58, 0.58, (a - b).Magnitude), navy)
+		end
+		piece(cf(-17, -14, s * 9) * angles(0, 0, 0.12), v(8, 3, 14), navy)
+		piece(cf(-17, -14, s * 14), v(13, 6, 6), orange, Enum.PartType.Cylinder)
+		piece(cf(-23.6, -14, s * 14), v(1.2, 5.2, 5.2), navy, Enum.PartType.Cylinder)
+		piece(cf(-24.4, -14, s * 14), v(0.45, 3.2, 3.2), mint, Enum.PartType.Cylinder)
+		for i = -1, 1 do
+			piece(cf(i * 3.1, 0, s * 16.1) * angles(0, 0, -0.33), v(1.6, 7 - i, 0.33), navy)
+		end
+	end
+	for i = 0, 3 do
+		local fin = angles(i * math.pi / 2, 0, 0) * cf(-44, 13, 0) * angles(0, 0, 0.36)
+		piece(fin, v(12, 18, 1.35), orange)
+		piece(fin * cf(0, 7, 0), v(12.1, 1.55, 1.5), cream)
+	end
+	ship.WorldPivot = CFrame.identity
+	local function pose(t: number)
+		ship:PivotTo(
+			cf(-117 + 16 * math.sin(t * 0.035), 78 + 2.6 * math.sin(t * 0.22), -151 + 10 * math.cos(t * 0.035))
+				* angles(0, 0.48 + 0.12 * math.sin(t * 0.035), 0.025 * math.cos(t * 0.18))
+		)
+	end
+	pose(0)
+	ship.Parent = effects
+	local moving = false
+	return function(on: boolean)
+		if on then
+			pose(workspace:GetServerTimeNow())
+		elseif moving then
+			pose(0)
+		end
+		moving = on
+	end
+end
+
 local function run(world: Instance, group: SoundGroup)
 	local effects = Instance.new("Folder")
 	effects.Name = "LocalWeather"
 	effects.Parent = workspace
+	local updateShip = airship(effects)
 	local updateMill = millDrive(world, effects)
 	local updateLeaves = canopyDrift(effects)
 	local updateVista, vista = entranceVista(effects)
@@ -578,6 +672,7 @@ local function run(world: Instance, group: SoundGroup)
 		local surface = root and root:IsA("BasePart") and root.Position.Y > -2 and (tier > 0 or zone == "Hub")
 		local pos = if surface and root and root:IsA("BasePart") then root.Position else v(0, -1000, 0)
 		updateMill(not reduced and (pos - v(138, 7, -385)).Magnitude < 180)
+		updateShip(not reduced and (pos - v(-117, 78, -151)).Magnitude < 700)
 		updateLeaves(not reduced and zone == "Hub" and (pos - v(0, 3, 36)).Magnitude < 49)
 		updateVista(if zone == "Hub" then pos else v(0, -1000, 0))
 		local falls = math.clamp(1 - (pos - sprayAt).Magnitude / 86, 0, 1)

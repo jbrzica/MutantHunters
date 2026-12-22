@@ -182,25 +182,65 @@ function UIKit.surface(panel: Frame)
 	UIKit.stroke(panel, rgb(79, 116, 144), 1.4)
 end
 
--- Three cut marks form the Hunters insignia. Reserve a fixed gutter for it.
+-- Single-colour pixel emblems. Merge horizontal runs to keep the instance count low.
+local emblems: { [string]: { string } } = {
+	Scientists = { "0111110", "0010100", "0010100", "0100010", "0111010", "1111111", "0111110" },
+	Gear = { "0011100", "0100010", "1111111", "1000001", "1011101", "1011101", "1111111" },
+	Mutants = { "0100010", "1010101", "0100010", "0001000", "0011100", "0111110", "0100010" },
+	Shop = { "0000001", "0000011", "0000110", "1001100", "0111000", "0110000", "1001000" },
+	Journal = { "0111111", "0100001", "1111101", "0100001", "1111101", "0100001", "0111111" },
+	Rankings = { "1111111", "1101011", "1111111", "0111110", "0011100", "0001000", "0111110" },
+	Arena = { "1000001", "1100011", "0110110", "0011100", "1010101", "0100010", "1010101" },
+	Codex = { "1110111", "1001001", "1001001", "1001001", "1111111", "0001000", "0000000" },
+	Store = { "0001000", "0111110", "1101011", "1111111", "0111110", "0110110", "0111110" },
+	Settings = { "0011100", "1100011", "1001001", "1011101", "1001001", "1100011", "0011100" },
+	Dialogue = { "1111111", "1000001", "1011101", "1000001", "1111111", "0101000", "0110000" },
+	DevPanel = { "0011000", "0001100", "1000111", "0100011", "1000111", "0001100", "0011000" },
+}
+local colors: { [string]: Color3 } = {
+	Scientists = C.Accent,
+	Shop = C.Yellow,
+	Mutants = rgb(193, 162, 255),
+	Codex = rgb(135, 194, 255),
+	Arena = rgb(255, 135, 94),
+	Rankings = C.Yellow,
+	Journal = C.Yellow,
+}
+function UIKit.emblem(panel: Frame, key: string, default: Color3)
+	local badge = panel:FindFirstChild("Insignia")
+	if not badge or not badge:IsA("Frame") or badge:GetAttribute("Key") == key then
+		return
+	end
+	badge:SetAttribute("Key", key)
+	UIKit.clearList(badge)
+	local ink = colors[key] or default
+	badge.BackgroundColor3 = C.Panel:Lerp(ink, 0.16)
+	for i, line in emblems[key] or emblems.Gear do
+		local cursor = 1
+		while cursor <= 7 do
+			local first, last = string.find(line, "1+", cursor)
+			if not first or not last then
+				break
+			end
+			UIKit.frame({
+				Size = UDim2.fromOffset((last - first + 1) * 3, 3),
+				Position = UDim2.fromOffset(6 + (first - 1) * 3, 6 + (i - 1) * 3),
+				BackgroundColor3 = ink,
+				Parent = badge,
+			})
+			cursor = last + 1
+		end
+	end
+end
 function UIKit.masthead(panel: Frame, title: TextLabel, ink: Color3)
 	UIKit.surface(panel)
-	local x = title.Position.X.Offset
-	local y = title.Position.Y.Offset
-	title.Position += UDim2.fromOffset(40, 0)
-	title.Size -= UDim2.fromOffset(40, 0)
+	local badge =
+		UIKit.frame({ Name = "Insignia", Size = UDim2.fromOffset(33, 33), Position = title.Position, Parent = panel })
+	UIKit.corner(badge, 9)
+	UIKit.emblem(panel, panel.Name, ink)
+	title.Position += UDim2.fromOffset(43, 0)
+	title.Size -= UDim2.fromOffset(43, 0)
 	title.Font = UIKit.Fonts.Title
-	for i = 0, 2 do
-		local mark = UIKit.frame({
-			Name = "Claw",
-			Position = UDim2.fromOffset(x + 5 + i * 8, y + 6 + i * 3),
-			Size = UDim2.fromOffset(5, 22 - i * 3),
-			Rotation = 19,
-			BackgroundColor3 = ink,
-			Parent = panel,
-		})
-		UIKit.corner(mark, 2)
-	end
 end
 
 -- A compass and a short objective give empty pages a destination.
@@ -282,6 +322,19 @@ function UIKit.meter(parent: GuiObject, fraction: number, ink: Color3): Frame
 end
 
 function UIKit.tab(button: TextButton, active: boolean)
+	local marker = button:FindFirstChild("ActiveLine")
+	if not marker then
+		marker = UIKit.frame({
+			Name = "ActiveLine",
+			Size = UDim2.new(0.5, 0, 0, 3),
+			Position = UDim2.new(0.25, 0, 1, -4),
+			BackgroundColor3 = C.Panel,
+			Parent = button,
+		})
+	end
+	if marker and marker:IsA("Frame") then
+		marker.Visible = active
+	end
 	button.BackgroundColor3 = if active then C.Accent else C.PanelLight
 	button.TextColor3 = if active then C.Panel else C.Muted
 end

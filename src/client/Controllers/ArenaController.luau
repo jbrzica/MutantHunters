@@ -218,6 +218,8 @@ local function drawLobby()
 
 	-- Species picker
 	local list = Instance.new("ScrollingFrame")
+	list.Name = "Roster"
+	list.ScrollBarImageColor3 = C.Accent
 	list.Size = UDim2.fromScale(1, 0.54)
 	list.Position = UDim2.fromScale(0, 0.27)
 	list.BackgroundTransparency = 1
@@ -240,11 +242,12 @@ local function drawLobby()
 		local species = SpeciesConfig.Species[id]
 		local color = if index then C.Green elseif species then AFFINITY_COLOR[species.Affinity] or C.Gray else C.Gray
 		UIKit.button({
+			Name = "Choice" .. i,
 			Text = (if index then string.format("[%d] ", index) else "") .. speciesLine(id) .. (if loaner[id]
 				then "  loan"
 				else ""),
 			BackgroundColor3 = if index then C.Green else C.PanelLight,
-			TextColor3 = if index then C.Text else color,
+			TextColor3 = if index then C.Panel else color,
 			LayoutOrder = i,
 			MaxTextSize = 14,
 			Parent = list,
@@ -556,9 +559,19 @@ local function drawResult()
 	local view = battle
 	local result = tostring(view.Result)
 	local color = if result == "Win" then C.Green elseif result == "Loss" then C.Red else C.Yellow
+	local resultCard = UIKit.frame({
+		Name = "Result",
+		Size = UDim2.fromScale(0.76, 0.49),
+		Position = UDim2.fromScale(0.12, 0.12),
+		BackgroundColor3 = C.PanelLight,
+		Parent = body,
+	})
+	UIKit.corner(resultCard, 12)
+	UIKit.stroke(resultCard, color, 1.5)
 	UIKit.label({
 		Size = UDim2.fromScale(1, 0.16),
 		Position = UDim2.fromScale(0, 0.18),
+		Font = UIKit.Fonts.Title,
 		Text = if result == "Win" then "VICTORY" elseif result == "Loss" then "DEFEAT" else string.upper(result),
 		TextColor3 = color,
 		MaxTextSize = 48,

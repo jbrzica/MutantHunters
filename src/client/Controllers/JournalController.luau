@@ -31,6 +31,7 @@ local C = UIKit.Colors
 
 local dialogueFrame: Frame
 local dialogueName: TextLabel
+local pageLabel: TextLabel
 local dialogueText: TextLabel
 local dialogueButtons: Frame
 local dialogue: any = nil -- the last view the server sent
@@ -76,12 +77,19 @@ local function drawDialogue()
 	UIKit.clearList(dialogueButtons)
 	local lines = dialogue.Lines
 	dialogueName.Text = string.format("%s - %s", tostring(dialogue.Name), tostring(dialogue.Title))
+	pageLabel.Text = string.format("%d / %d", page, #lines)
 	local text = lines[page] or ""
 	if page == #lines and dialogue.QuestName and dialogue.Status == "Available" then
 		text ..= "\n\nQuest: " .. dialogue.QuestName .. " - " .. tostring(dialogue.Summary)
 	end
 	dialogueText.Text = text
 
+	if page > 1 then
+		addDialogueButton("Back", C.PanelLight, 0, function()
+			page -= 1
+			drawDialogue()
+		end)
+	end
 	if page < #lines then
 		addDialogueButton("Next", C.Blue, 1, function()
 			page += 1
@@ -137,7 +145,15 @@ local function buildDialogue(screen: ScreenGui)
 		MaxTextSize = 18,
 		Parent = dialogueFrame,
 	})
+	dialogueName.Size = UDim2.fromScale(0.8, 0.2)
 	UIKit.masthead(dialogueFrame, dialogueName, C.Yellow)
+	pageLabel = UIKit.label({
+		Size = UDim2.fromScale(0.18, 0.19),
+		Position = UDim2.fromScale(0.82, 0),
+		TextColor3 = C.Accent,
+		MaxTextSize = 15,
+		Parent = dialogueFrame,
+	})
 	dialogueText = UIKit.label({
 		Size = UDim2.fromScale(1, 0.5),
 		Position = UDim2.fromScale(0, 0.22),
@@ -235,7 +251,11 @@ local function drawEggs(journal: Types.JournalView)
 		string.format("Eggs %d/%d  |  Species hatched: %d", #journal.Eggs, journal.MaxEggs, journal.SpeciesHatched),
 		C.Yellow
 	)
-	row("Open eggs in the hub or your lab.", C.Muted)
+	if #journal.Eggs == 0 then
+		UIKit.empty(list, nextOrder(), "No eggs in storage", "Once you find an egg, open it in the hub or your lab.")
+	else
+		row("Open eggs in the hub or your lab.", C.Muted)
+	end
 	for _, egg in journal.Eggs do
 		row(string.format("%s  (%s)", egg.Name, egg.Family))
 		local eggId = egg.Id
